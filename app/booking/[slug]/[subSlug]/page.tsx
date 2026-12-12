@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { readBookingSubcategory } from "@/lib/categories-store";
 import { toProxyUrl } from "@/lib/utils/image";
+import StructuredData from "@/components/StructuredData";
+import { subcategoryStructuredData } from "@/lib/booking-structured-data";
 import SubcategoryPageClient from "./SubcategoryPageClient";
 
 export const dynamic = "force-dynamic";
@@ -52,5 +54,5 @@ export default async function BookingSubcategoryPage({ params }: Props) {
     const { slug, subSlug } = await params;
     const { category, subcategory } = await readBookingSubcategory(slug, subSlug);
     if (!category || !subcategory) notFound();
-    return <SubcategoryPageClient category={category} subcategory={subcategory} />;
+    return <><StructuredData data={subcategoryStructuredData(category, subcategory)} /><SubcategoryPageClient category={category} subcategory={subcategory} /></>;
 }

@@ -117,6 +117,9 @@ export default function ContactPage() {
               <Link href="/services" className="mx-auto mt-7 border-b border-[#B8754E] pb-1 text-sm text-[#B0633E] transition-colors hover:text-[#2C1810]">
                 Book an appointment
               </Link>
+              <Link href="/san-antonio-hair-braiding" className="mx-auto mt-3 text-xs font-medium text-[#76675E] underline underline-offset-4 transition-colors hover:text-[#B0633E]">
+                San Antonio salon details
+              </Link>
 
               <div className="mt-7 flex flex-wrap items-center justify-center gap-x-7 gap-y-3 border-t border-[#D9A98B] pt-5 text-[10px] font-medium uppercase tracking-[0.18em]" aria-label="Social media">
                 <a href="https://www.instagram.com/ah_braiding" target="_blank" rel="noopener noreferrer" className="text-[#2C1810] transition-colors hover:text-[#B0633E]">Instagram</a>

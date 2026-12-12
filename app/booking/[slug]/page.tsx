@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { readBookingCategory } from "@/lib/categories-store";
 import { toProxyUrl } from "@/lib/utils/image";
+import StructuredData from "@/components/StructuredData";
+import { categoryStructuredData } from "@/lib/booking-structured-data";
 import CategoryPageClient from "./CategoryPageClient";
 
 export const dynamic = "force-dynamic";
@@ -46,5 +48,5 @@ export default async function BookingCategoryPage({ params }: Props) {
         notFound();
     }
 
-    return <CategoryPageClient category={category} />;
+    return <><StructuredData data={categoryStructuredData(category)} /><CategoryPageClient category={category} /></>;
 }

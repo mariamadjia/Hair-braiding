@@ -35,6 +35,7 @@ export default function Footer({ videoSrc = null }: FooterProps = {}) {
           </div>
 
           <div className="flex w-full flex-wrap justify-center gap-x-6 gap-y-3 text-[11px] font-medium uppercase tracking-[0.18em] sm:text-[13px]">
+            <a href="/san-antonio-hair-braiding" className="transition-opacity hover:opacity-70">SAN ANTONIO SALON</a>
             <a href="https://www.instagram.com/ah_braiding" target="_blank" rel="noopener noreferrer" className="transition-opacity hover:opacity-70">INSTAGRAM</a>
             <a href="https://www.tiktok.com/@sanantoniobraidsadjias" target="_blank" rel="noopener noreferrer" className="transition-opacity hover:opacity-70">TIKTOK</a>
             <a href="https://www.facebook.com/adjias.braiding" target="_blank" rel="noopener noreferrer" className="transition-opacity hover:opacity-70">FACEBOOK</a>
@@ -95,6 +96,7 @@ export default function Footer({ videoSrc = null }: FooterProps = {}) {
             <a href="/gallery" className="hover:opacity-70 transition-opacity">GALLERY</a>
             <a href="/services" className="hover:opacity-70 transition-opacity">SERVICES</a>
             <a href="/contact" className="hover:opacity-70 transition-opacity">CONTACT</a>
+            <a href="/san-antonio-hair-braiding" className="hover:opacity-70 transition-opacity">SAN ANTONIO SALON</a>
             <a href="/privacy" className="hover:opacity-70 transition-opacity">PRIVACY</a>
             <a href="/terms" className="hover:opacity-70 transition-opacity">TERMS</a>
           </nav>
