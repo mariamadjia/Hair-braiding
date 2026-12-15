@@ -14,6 +14,7 @@ export const metadata: Metadata = pageMetadata(
     "Book Your Braiding Appointment",
     "Explore AH Braiding services, choose your style, and book your next braiding appointment in San Antonio, Texas.",
     "/services",
+    "/services/box-braids.png",
 );
 
 export default async function ServicesPage() {

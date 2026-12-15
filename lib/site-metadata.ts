@@ -12,7 +12,7 @@ export function pageMetadata(title: string, description: string, path: string, i
             url: path,
             siteName: "AH Braiding",
             type: "website",
-            images: [{ url: image, width: 1200, height: 630, alt: `${title} at AH Braiding` }],
+            images: [{ url: image, alt: `${title} at AH Braiding` }],
         },
         twitter: {
             card: "summary_large_image",

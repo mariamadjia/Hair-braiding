@@ -4,6 +4,7 @@ import CategoryPageTemplate from '@/components/CategoryPageTemplate';
 import { getCategorySubcategories } from '@/lib/category-page-data';
 import { API_BASE_URL } from '@/lib/config/api';
 import { pageMetadata } from '@/lib/site-metadata';
+import { toProxyUrl } from '@/lib/utils/image';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,10 +25,15 @@ export async function generateMetadata({ params }: { params: Promise<{ categoryS
   const categoryName = await getCategoryName(categorySlug);
   if (!categoryName) return { title: 'Braiding gallery | AH Braiding' };
   const cleanName = categoryName.replace(/\s+styles?$/i, '').trim();
+  const subcategories = await getCategorySubcategories(categorySlug);
+  const previewImage = subcategories.flatMap(style => style.images).find(Boolean)
+    || subcategories.find(style => style.image)?.image
+    || '/social/ah-braiding-cover.jpg';
   return pageMetadata(
     `${cleanName} Gallery`,
     `View ${cleanName} styles created by AH Braiding in San Antonio and find inspiration for your next appointment.`,
     `/${encodeURIComponent(categorySlug)}`,
+    toProxyUrl(previewImage),
   );
 }
 

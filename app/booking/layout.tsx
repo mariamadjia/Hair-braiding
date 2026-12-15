@@ -5,6 +5,7 @@ export const metadata = pageMetadata(
     "Book a Braiding Appointment",
     "Choose a braiding style, size, and length, then request your appointment with AH Braiding in San Antonio.",
     "/services",
+    "/services/box-braids.png",
 );
 
 export default function BookingLayout({ children }: { children: ReactNode }) {

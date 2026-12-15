@@ -18,6 +18,7 @@ export const metadata: Metadata = pageMetadata(
     "Hair Braiding Prices",
     "Browse current AH Braiding price ranges by service and style. Select a style to see exact size and length pricing.",
     "/pricing",
+    "/services/braids.png",
 );
 
 type PriceStyle = {
