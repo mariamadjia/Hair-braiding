@@ -4,6 +4,7 @@ import { readBookingCategory } from "@/lib/categories-store";
 import { toProxyUrl } from "@/lib/utils/image";
 import StructuredData from "@/components/StructuredData";
 import { categoryStructuredData } from "@/lib/booking-structured-data";
+import { fetchCategoryDisplayPhotos } from "@/lib/api/categoryDisplayPhotos";
 import CategoryPageClient from "./CategoryPageClient";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +22,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const description = category.summary?.trim()
         || `Explore ${categoryName} styles, prices, sizes, and lengths. Book your appointment with AH Braiding in San Antonio.`;
     const path = `/booking/${encodeURIComponent(slug)}`;
-    const sourceImage = category.flippingImages?.[0] || category.image;
+    const displayCategories = await fetchCategoryDisplayPhotos().catch(() => []);
+    const displayCategory = displayCategories.find((item: { slug?: string }) => item.slug === slug);
+    const sourceImage = displayCategory?.flippingImages?.find(Boolean)
+        || displayCategory?.fallbackImages?.find(Boolean)
+        || displayCategory?.image
+        || category.flippingImages?.find(Boolean)
+        || category.image
+        || category.subcategories?.flatMap((style) => style.images ?? []).find(Boolean)
+        || category.subcategories?.find((style) => style.image)?.image;
     const image = sourceImage ? toProxyUrl(sourceImage) : "/social/ah-braiding-cover.jpg";
 
     return {
