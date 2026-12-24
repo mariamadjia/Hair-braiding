@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import Navbar from '@/components/Navbar';
@@ -71,7 +72,7 @@ export default function ContactPage() {
         <section className="mx-auto mt-10 max-w-6xl border border-[#D2A98E] bg-[#FFFDF9]/75 p-1.5 shadow-[0_18px_55px_rgba(70,39,24,0.06)] md:p-2">
           <div className="grid border border-[#E7CCBA] lg:grid-cols-[1.04fr_0.96fr]">
             <figure className="relative min-h-[420px] border-b border-[#E7CCBA] bg-[#EFE6DC] p-3 lg:min-h-[620px] lg:border-b-0 lg:border-r">
-              <img src="/contact/salon-clean.png" alt="Interior of AH Braiding salon in San Antonio" className="h-full min-h-[396px] w-full object-cover lg:min-h-[594px]" />
+              <Image src="/contact/salon-clean.png" alt="Interior of AH Braiding salon in San Antonio" width={1202} height={1308} sizes="(max-width: 1023px) 92vw, 590px" className="h-full min-h-[396px] w-full object-cover lg:min-h-[594px]" />
               <figcaption className="absolute bottom-7 left-7 text-[9px] font-semibold uppercase tracking-[0.2em] text-white drop-shadow">
                 San Antonio, Texas
               </figcaption>

@@ -9,6 +9,7 @@ import { ChevronLeft, Ruler, Rows3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { BookingCategory } from "@/lib/booking-types";
 import Navbar from "@/components/Navbar";
+import SmartImage from "@/components/SmartImage";
 import LengthGuideOverlay from "@/components/LengthGuideOverlay";
 import { formatPrice, sortLengthOptionsByPrice } from "@/lib/utils/price";
 import SizeGuideOverlay from "@/components/SizeGuideOverlay";
@@ -189,11 +190,12 @@ export default function CategoryPageClient({ category }: { category: BookingCate
                                 >
                                     <div className="flex items-center gap-4">
                                         {subcategory.image && (
-                                            <img
+                                            <SmartImage
                                                 src={subcategory.image}
                                                 alt={subcategory.name}
-                                                loading="lazy"
-                                                decoding="async"
+                                                width={56}
+                                                height={56}
+                                                sizes="96px"
                                                 className="h-14 w-14 shrink-0 rounded-sm object-cover"
                                             />
                                         )}

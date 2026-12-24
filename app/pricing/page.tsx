@@ -1,3 +1,4 @@
+import { canOptimizeImage } from "@/lib/utils/image";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -33,12 +34,6 @@ type PriceStyle = {
     sizes: string[];
     href: string;
 };
-
-// next/image throws on sources next.config.ts doesn't allow, so anything else
-// falls back to a plain <img> instead of breaking the page.
-function canOptimize(src: string): boolean {
-    return /^(https:\/\/|\/(Gallery|uploads|images|services|api\/gallery\/image|backend-api\/api\/gallery\/image)\/)/.test(src) && !src.includes("?");
-}
 
 function subcategoryStyle(categorySlug: string, style: BookingSubcategory): PriceStyle | null {
     const price = subcategoryPriceRangeLabel(style);
@@ -115,7 +110,7 @@ export default async function PricingPage() {
                                 {styles.map(style => (
                                     <article data-price-style data-search-text={styleSearchText([category.name, style.name, style.summary, ...style.sizes])} key={style.key} className="group grid grid-cols-[72px_minmax(0,1fr)] items-center gap-x-4 gap-y-4 py-5 transition sm:grid-cols-[96px_minmax(0,1fr)_auto] sm:gap-x-8 sm:py-6">
                                         <div className="relative h-[72px] w-[72px] overflow-hidden rounded-lg bg-[#D6B9A7] sm:h-24 sm:w-24">
-                                            {style.image && canOptimize(style.image) ? (
+                                            {style.image && canOptimizeImage(style.image) ? (
                                                 <Image src={style.image} alt={`${style.name} hairstyle`} fill sizes="96px" className="object-cover transition duration-500 group-hover:scale-[1.04]" />
                                             ) : style.image ? (
                                                 <img src={style.image} alt={`${style.name} hairstyle`} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]" />

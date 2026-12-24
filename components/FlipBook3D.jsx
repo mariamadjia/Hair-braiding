@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import Image from 'next/image';
+import Image, { getImageProps } from 'next/image';
 import { useReducedMotion } from 'framer-motion';
 import { BRAID_BOOK_CARE_RITUALS, BRAID_BOOK_COVER, BRAID_BOOK_END_PAGE, BRAID_BOOK_STYLES } from '@/lib/braid-book-data';
 import { API_BASE_URL } from '@/lib/config/api';
@@ -98,6 +98,17 @@ const EndPageContent = ({ endPage, editMode = false, onChange = null }) => {
   );
 };
 
+const PHOTO_PAGE_SIZES = '(max-width: 768px) 50vw, 390px';
+
+// Fetch the same resized copy that PhotoPage will show, not the full-size original.
+const preloadPhoto = (src) => {
+  const { props } = getImageProps({ src, alt: '', fill: true, sizes: PHOTO_PAGE_SIZES });
+  const preload = new window.Image();
+  preload.sizes = props.sizes;
+  preload.srcset = props.srcSet;
+  preload.src = props.src;
+};
+
 const PhotoPage = ({ src, label, subtitle }) => (
   <div style={{ width: '100%', height: '100%', position: 'relative', overflow: 'hidden', background: '#111' }}>
     <Image 
@@ -105,7 +116,7 @@ const PhotoPage = ({ src, label, subtitle }) => (
       alt={`${label} - ${subtitle || 'Protective hairstyle'}`} 
       fill
       style={{ objectFit: 'cover', objectPosition: 'center top' }}
-      sizes="(max-width: 768px) 50vw, 390px"
+      sizes={PHOTO_PAGE_SIZES}
       priority={label === 'Box Braids'}
     />
     <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: 'linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.3) 70%, transparent 100%)', padding: '56px 22px 20px' }}>
@@ -981,8 +992,7 @@ export default function FlipBook3D({
     prevCurrentRef.current = current;
     nextCurrentRef.current = next;
     if (activeSpreads[next]?.image) {
-      const preload = new window.Image();
-      preload.src = activeSpreads[next].image;
+      preloadPhoto(activeSpreads[next].image);
     }
     setFlipDirection(next > current ? 1 : -1);
 
@@ -1018,8 +1028,7 @@ export default function FlipBook3D({
     [current - 1, current + 1].forEach((index) => {
       const src = activeSpreads[index]?.image;
       if (!src) return;
-      const preload = new window.Image();
-      preload.src = src;
+      preloadPhoto(src);
     });
   }, [activeSpreads, current]);
 
@@ -1573,7 +1582,7 @@ export default function FlipBook3D({
                       style={{
                         position: 'absolute',
                         inset: 0,
-                        backgroundImage: 'url("/braid-book/the-braid-book-cover.png")',
+                        backgroundImage: 'url("/braid-book/the-braid-book-cover.webp")',
                         backgroundPosition: 'center',
                         backgroundRepeat: 'no-repeat',
                         backgroundSize: 'cover',
@@ -1602,7 +1611,7 @@ export default function FlipBook3D({
                       style={{
                         position: 'absolute',
                         inset: 0,
-                        backgroundImage: 'url("/braid-book/the-braid-book-back-cover.png")',
+                        backgroundImage: 'url("/braid-book/the-braid-book-back-cover.webp")',
                         backgroundPosition: 'center',
                         backgroundRepeat: 'no-repeat',
                         backgroundSize: 'cover',

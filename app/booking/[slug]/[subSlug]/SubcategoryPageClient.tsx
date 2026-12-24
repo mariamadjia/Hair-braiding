@@ -8,6 +8,7 @@ import { ChevronLeft, ChevronUp, Ruler, Rows3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { BookingCategory, BookingSubcategory, BookingItem, BookingAddOn } from "@/lib/booking-types";
 import Navbar from "@/components/Navbar";
+import SmartImage from "@/components/SmartImage";
 import LengthGuideOverlay from "@/components/LengthGuideOverlay";
 import SizeGuideOverlay from "@/components/SizeGuideOverlay";
 import { guideKeyForSize, useGuideSettings } from "@/lib/guides";
@@ -234,9 +235,13 @@ export default function SubcategoryPageClient({ category, subcategory }: { categ
                 <div className="container mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-4">
                     {heroImage && (
                         <div className="relative h-64 w-full max-w-xl mx-auto mb-6 rounded-sm overflow-hidden">
-                            <img
+                            <SmartImage
                                 src={heroImage}
                                 alt={subcategory.name}
+                                width={576}
+                                height={256}
+                                sizes="(max-width: 640px) 100vw, 576px"
+                                preload
                                 className="object-contain w-full h-full"
                             />
                         </div>
@@ -332,9 +337,12 @@ export default function SubcategoryPageClient({ category, subcategory }: { categ
                             ×
                         </button>
                         <div className="relative aspect-[3/4] w-full overflow-hidden">
-                            <img
+                            <SmartImage
                                 src={photoGallery[photoImageIndex]}
                                 alt={`${photoItem.name} photo ${photoImageIndex + 1}`}
+                                width={512}
+                                height={683}
+                                sizes="(max-width: 768px) 100vw, 512px"
                                 className="object-cover w-full h-full"
                             />
                             {hasMultiplePhotos && (

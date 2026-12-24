@@ -44,6 +44,10 @@ export const toProxyUrl = (imageUrl: string | null | undefined): string => {
   return imageUrl;
 };
 
+// next/image throws on sources next.config.ts doesn't allow, so check before using it.
+export const canOptimizeImage = (src: string): boolean =>
+  /^(https:\/\/|\/(Gallery|uploads|images|services|api\/gallery\/image|backend-api\/api\/gallery\/image)\/)/.test(src) && !src.includes('?');
+
 // Helper function to convert proxy URLs back to backend URLs for saving
 export const fromProxyUrl = (imageUrl: string | null | undefined): string => {
   if (!imageUrl) return '';

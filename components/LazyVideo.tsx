@@ -41,6 +41,10 @@ export default function LazyVideo({
     const video = videoRef.current;
     if (!video) return;
 
+    // The server-rendered tag has no muted attribute, and Safari refuses to
+    // start a video on its own unless it is already marked as muted.
+    video.muted = muted;
+
     if (eager) {
       video.preload = "auto";
       video.load();
@@ -59,20 +63,28 @@ export default function LazyVideo({
     }
 
     let loadTimer: ReturnType<typeof setTimeout> | undefined;
+    let nearScreen = false;
+    const startPlayback = () => {
+      if (!autoPlay || !nearScreen) return;
+      void video.play().catch(() => {
+        // Autoplay can be blocked by browser or battery-saving settings.
+      });
+    };
+    // Safari rejects play() until the video has data, so ask again once it does.
+    video.addEventListener("canplay", startPlayback);
+
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) {
+        nearScreen = entry.isIntersecting;
+        if (nearScreen) {
           loadTimer = setTimeout(() => {
             if (!hasLoadedRef.current) {
               video.preload = "metadata";
+              video.autoplay = autoPlay;
               video.load();
               hasLoadedRef.current = true;
             }
-            if (autoPlay) {
-              void video.play().catch(() => {
-                // Autoplay can be blocked by browser or battery-saving settings.
-              });
-            }
+            startPlayback();
           }, delayMs);
         } else {
           if (loadTimer) clearTimeout(loadTimer);
@@ -89,9 +101,10 @@ export default function LazyVideo({
     return () => {
       if (loadTimer) clearTimeout(loadTimer);
       observer.disconnect();
+      video.removeEventListener("canplay", startPlayback);
       video.pause();
     };
-  }, [autoPlay, delayMs, eager]);
+  }, [autoPlay, delayMs, eager, muted]);
 
   return (
     <video
@@ -99,7 +112,9 @@ export default function LazyVideo({
       className={className}
       style={style}
       preload={eager ? "auto" : "none"}
-      autoPlay={autoPlay}
+      // The autoplay attribute makes browsers download at once, even with preload="none".
+      // Lazy videos get it from the observer above, once they are near the screen.
+      autoPlay={eager && autoPlay}
       loop={loop}
       muted={muted}
       playsInline={playsInline}

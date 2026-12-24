@@ -73,7 +73,7 @@ export const metadata: Metadata = {
     images: ["/social/ah-braiding-cover.jpg"],
   },
   robots: { index: true, follow: true },
-  icons: { icon: "/logo/logo2.PNG", apple: "/logo/logo2.PNG" },
+  icons: { icon: "/logo/icon-96.png", apple: "/logo/apple-icon-180.png" },
 };
 
 export default function RootLayout({

@@ -10,6 +10,7 @@ const defaultItems = [
   {
     type: 'video',
     src: '/welcome/video1.m4v',
+    poster: '/welcome/video1-poster.webp',
     label: 'Join our team',
     alt: 'In-studio bookings',
     link: '/join-us'
@@ -17,6 +18,7 @@ const defaultItems = [
   {
     type: 'video',
     src: '/welcome/video2.m4v',
+    poster: '/welcome/video2-poster.webp',
     label: 'Book an appointment',
     alt: 'Book us now',
     link: '/services'
@@ -24,6 +26,7 @@ const defaultItems = [
   {
     type: 'video',
     src: '/welcome/video4.m4v',
+    poster: '/welcome/video4-poster.webp',
     label: 'Explore gallery',
     alt: 'Explore gallery',
     link: '/gallery'
@@ -76,6 +79,7 @@ export default function Welcome({ items: propItems = defaultItems, editMode = fa
                         <LazyVideo
                           className="w-full h-full object-cover"
                           autoPlay={!reduceMotion}
+                          poster={item.poster}
                           delayMs={index * 350}
                           loop
                           muted
@@ -96,6 +100,7 @@ export default function Welcome({ items: propItems = defaultItems, editMode = fa
                       <LazyVideo
                         className="w-full h-full object-cover"
                         autoPlay={!reduceMotion}
+                        poster={item.poster}
                         delayMs={index * 350}
                         loop
                         muted
@@ -158,6 +163,7 @@ export default function Welcome({ items: propItems = defaultItems, editMode = fa
                   <LazyVideo
                     className="h-full w-full object-cover"
                     autoPlay={!reduceMotion}
+                    poster={item.poster}
                     delayMs={index * 350}
                     loop
                     muted

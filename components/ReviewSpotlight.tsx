@@ -71,7 +71,7 @@ export default function ReviewSpotlight() {
       onBlurCapture={() => setIsPaused(false)}
     >
       <Image
-        src="/services-background.png"
+        src="/services-background.webp"
         alt="Braiding services background"
         fill
         sizes="100vw"

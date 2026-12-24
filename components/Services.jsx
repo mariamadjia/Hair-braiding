@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import SmartImage from "@/components/SmartImage";
 import { toProxyUrl } from "@/lib/utils/image";
 import { ArrowRight, Sparkles } from "lucide-react";
 
@@ -64,7 +65,7 @@ export default async function Services() {
     return (
       <section
         className="relative overflow-hidden bg-[#F6F5F1] bg-cover bg-top pt-24 pb-12 text-neutral-900 dark:bg-neutral-900 dark:text-white md:pt-32 md:pb-16"
-        style={{ backgroundImage: "url('/services-background.png')" }}
+        style={{ backgroundImage: "url('/services-background.webp')" }}
       >
         <div className="pointer-events-none absolute inset-0 bg-[#faf7f1]/15 dark:bg-neutral-950/75" aria-hidden="true" />
         <div className="relative mx-auto w-full px-4 sm:px-6 lg:px-8">
@@ -94,7 +95,7 @@ export default async function Services() {
   return (
     <div
       className="relative overflow-hidden bg-[#F6F5F1] bg-cover bg-top bg-no-repeat dark:bg-neutral-900"
-      style={{ backgroundImage: "url('/services-background.png')" }}
+      style={{ backgroundImage: "url('/services-background.webp')" }}
     >
       <div className="pointer-events-none absolute inset-0 bg-[#fffaf3]/8 dark:bg-neutral-950/75" aria-hidden="true" />
       <section
@@ -144,11 +145,12 @@ export default async function Services() {
                     className="group flex h-[212px] items-stretch gap-4 overflow-hidden rounded-xl border border-[#dfcdbb]/75 bg-[#fffdf9]/82 p-2.5 shadow-[0_8px_24px_rgba(76,45,27,0.07)] backdrop-blur-[3px] transition duration-300 hover:-translate-y-0.5 hover:border-[#cda985] hover:shadow-[0_12px_30px_rgba(76,45,27,0.11)] dark:border-neutral-700 dark:bg-neutral-900/85 sm:grid sm:h-auto sm:grid-cols-[145px_minmax(0,1fr)_125px] sm:items-center sm:gap-4 sm:p-3 md:grid-cols-[170px_minmax(0,1fr)_145px] md:gap-5"
                   >
                     {rawImage ? (
-                      <img
+                      <SmartImage
                         src={toProxyUrl(rawImage)}
                         alt={category.name}
-                        loading="lazy"
-                        decoding="async"
+                        width={340}
+                        height={380}
+                        sizes="(max-width: 639px) 40vw, 170px"
                         className="h-[190px] w-[38%] shrink-0 rounded-lg bg-[#f3eee7] object-cover object-center sm:h-28 sm:w-full sm:object-contain md:h-32"
                       />
                     ) : (
