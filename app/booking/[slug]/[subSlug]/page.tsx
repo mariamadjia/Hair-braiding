@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
+import { Cormorant_Garamond, Figtree } from "next/font/google";
 import { notFound } from "next/navigation";
 import { readBookingSubcategory } from "@/lib/categories-store";
 import { toProxyUrl } from "@/lib/utils/image";
 import StructuredData from "@/components/StructuredData";
 import { subcategoryStructuredData } from "@/lib/booking-structured-data";
 import SubcategoryPageClient from "./SubcategoryPageClient";
+
+const cormorant = Cormorant_Garamond({ variable: "--font-cormorant", subsets: ["latin"], weight: "500" });
+const figtree = Figtree({ variable: "--font-figtree", subsets: ["latin"] });
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -54,5 +58,5 @@ export default async function BookingSubcategoryPage({ params }: Props) {
     const { slug, subSlug } = await params;
     const { category, subcategory } = await readBookingSubcategory(slug, subSlug);
     if (!category || !subcategory) notFound();
-    return <><StructuredData data={subcategoryStructuredData(category, subcategory)} /><SubcategoryPageClient category={category} subcategory={subcategory} /></>;
+    return <><StructuredData data={subcategoryStructuredData(category, subcategory)} /><div className={`${cormorant.variable} ${figtree.variable}`}><SubcategoryPageClient category={category} subcategory={subcategory} /></div></>;
 }

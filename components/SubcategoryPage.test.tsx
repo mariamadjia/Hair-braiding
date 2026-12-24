@@ -1,0 +1,91 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import SubcategoryPageClient from "@/app/booking/[slug]/[subSlug]/SubcategoryPageClient";
+import type { BookingItem } from "@/lib/booking-types";
+
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }), usePathname: () => "/booking/box-braids/knotless" }));
+
+const size = (name: string, extra: Partial<BookingItem> = {}): BookingItem => ({
+  id: name.length, name, price: "", description: "", pricingMode: "BY_LENGTH",
+  lengthOptions: [{ id: 2, name: "Tailbone", price: "320", notes: "$50.00 deposit required" }, { id: 1, name: "Arm Pit", price: "195", notes: "$50 deposit required" }],
+  ...extra,
+});
+const show = (items: BookingItem[]) => {
+  const subcategory = { name: "Knotless", slug: "knotless", items };
+  render(<SubcategoryPageClient category={{ name: "Box Braids Styles", slug: "box-braids", subcategories: [subcategory] } as never} subcategory={subcategory} />);
+};
+const book = (name: string) => fireEvent.click(screen.getByRole("button", { name: `Book now ${name}` }));
+const checkout = () => new URLSearchParams(push.mock.calls[0][0].split("?")[1]);
+
+beforeEach(() => {
+  push.mockReset();
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    if (url.includes("/api/guides")) return Response.json({ lengthGuideEnabled: true, sizeGuideEnabled: false, sizes: [] });
+    if (url.includes("/add-ons")) return Response.json([{ id: 9, name: "Take down", priceCents: 4000, pricingMode: "STARTING_AT" }]);
+    if (url.includes("/quote")) return Response.json({ servicePriceCents: 25000, depositCents: 5000, remainingBalanceCents: 20000 });
+    throw new Error(url);
+  }));
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("size page", () => {
+  it("shows photos in the rows only when every size has one", () => {
+    const photo = { sizePhotos: ["/uploads/a.jpg", "/uploads/b.jpg"] };
+    show([size("Small", photo), size("Medium")]);
+    expect(screen.getByRole("button", { name: "View 2 photos of Small" }).querySelector("img")).toBeNull();
+    cleanup();
+    show([size("Small", photo), size("Medium", photo)]);
+    expect(screen.getByRole("button", { name: "View 2 photos of Small" }).querySelector("img")).not.toBeNull();
+  });
+
+  it("books a length with an add-on", async () => {
+    show([size("Medium")]);
+    book("Medium");
+    const dialog = screen.getByRole("dialog", { name: "Medium Knotless" });
+    const submit = within(dialog).getByRole("button", { name: /^Book now/ });
+    expect(submit).toHaveProperty("disabled", true);
+
+    fireEvent.click(within(dialog).getByRole("radio", { name: /Armpit/ }));
+    expect(submit.textContent).toBe("Book now, $195");
+    expect(within(dialog).getByRole("img", { name: "Drawing of hair at armpit length" })).toBeTruthy();
+    fireEvent.click(await within(dialog).findByRole("checkbox", { name: /Take down/ }));
+    expect(submit.textContent).toBe("Book now, from $235");
+
+    fireEvent.click(submit);
+    expect(Object.fromEntries(checkout())).toMatchObject({ size: "Medium", length: "Arm Pit", lengthOptionId: "1", price: "195", addOns: "9" });
+  });
+
+  it("leaves the drawing out when the choices aren't lengths", () => {
+    show([size("4 Conrows", { lengthOptions: [{ id: 1, name: "Man Bun", price: "60" }] })]);
+    book("4 Cornrows");
+    expect(screen.getByRole("radio", { name: /Man Bun/ })).toBeTruthy();
+    expect(screen.queryByRole("img", { name: /Drawing/ })).toBeNull();
+  });
+
+  it("asks for a foundation and hair texture when a size needs them", () => {
+    show([size("Medium", { foundationChoicesEnabled: true, knotlessPriceAdjustment: "30", hairTextures: ["Body wave", "Deep wave"] })]);
+    book("Medium");
+    const submit = within(screen.getByRole("dialog")).getByRole("button", { name: /^Book now/ });
+    fireEvent.click(screen.getByRole("radio", { name: /Tailbone/ }));
+    expect(submit).toHaveProperty("disabled", true);
+    fireEvent.click(screen.getByRole("radio", { name: /Knotless/ }));
+    fireEvent.change(screen.getByLabelText("Human hair texture"), { target: { value: "Deep wave" } });
+    expect(submit.textContent).toBe("Book now, $350");
+    fireEvent.click(submit);
+    expect(Object.fromEntries(checkout())).toMatchObject({ foundation: "KNOTLESS", texture: "Deep wave", length: "Tailbone" });
+  });
+
+  it("confirms the price and deposit of a fixed-price service", async () => {
+    show([size("Miracle Weaves", { pricingMode: "FIXED", price: "250", lengthOptions: [] })]);
+    book("Miracle Weaves");
+    const submit = within(screen.getByRole("dialog")).getByRole("button", { name: /^Book now/ });
+    await waitFor(() => expect(submit.textContent).toBe("Book now, $250"));
+    expect(screen.getByText("$50 due today, $200 later")).toBeTruthy();
+    fireEvent.click(submit);
+    expect(checkout().get("size")).toBe("");
+  });
+});

@@ -36,6 +36,35 @@ function lengthRank(name: string | undefined): number {
     return LENGTHS.findIndex(length => letters(length) === letters(name ?? ""));
 }
 
+const isSize = (name: string) => SIZES.has(letters(name.replace(/\([^)]*\)/g, "")));
+
+/** A stored length in one spelling ("Arm Pit" becomes "Armpit"). Other options keep their own name. */
+export function lengthLabel(name: string | undefined): string {
+    const length = LENGTHS[lengthRank(name)] ?? styleTitle(name ?? "");
+    return length.charAt(0).toUpperCase() + length.slice(1);
+}
+
+/** "7 lengths", or "3 options" when the choices aren't lengths. Null when there is nothing to choose. */
+export function choiceCount(item: BookingItem): string | null {
+    const count = item.lengthOptions?.length ?? 0;
+    if (hasLengths([item])) return count === 1 ? "1 length" : `${count} lengths`;
+    return count > 1 ? `${count} options` : null;
+}
+
+/** "Medium Knotless" for a size, or the item's own name when it isn't one. */
+export function sizeTitle(item: BookingItem, styleName: string): string {
+    const name = styleTitle(item.name).replace(/(\w)\(/g, "$1 (");
+    return isSize(name) && !name.includes("(") ? `${name} ${styleTitle(styleName)}` : name;
+}
+
+/** Tells clients what they pick on a style's page. Null when there is only one thing to book. */
+export function choiceIntro(items: BookingItem[]): string | null {
+    const lengths = hasLengths(items);
+    if (items.length < 2) return lengths ? "Choose your length when you book." : null;
+    const first = items.every(item => isSize(item.name)) ? "size" : "style";
+    return lengths ? `Choose your ${first}, then your length.` : `Choose your ${first}.`;
+}
+
 /** True when clients pick a braid length, not just a size or another option. */
 export function hasLengths(items: BookingItem[]): boolean {
     return items.some(item => (item.lengthOptions ?? []).some(option => lengthRank(option.name) >= 0));
@@ -44,7 +73,7 @@ export function hasLengths(items: BookingItem[]): boolean {
 /** "6 sizes, shoulder to tailbone". Leaves out whatever the services don't actually list. */
 export function sizeAndLengthSummary(items: BookingItem[]): string | null {
     // Some styles list braid counts ("4 Feed-In Conrows") instead of sizes.
-    const allSizes = items.every(item => SIZES.has(letters(item.name.replace(/\([^)]*\)/g, ""))));
+    const allSizes = items.every(item => isSize(item.name));
     const sizes = allSizes && items.length > 1 ? `${items.length} sizes` : null;
 
     const ranks = items.flatMap(item => (item.lengthOptions ?? []).map(option => lengthRank(option.name))).filter(rank => rank >= 0);

@@ -3,32 +3,42 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ChevronLeft, ChevronUp, Ruler, Rows3 } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, X } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import type { BookingCategory, BookingSubcategory, BookingItem, BookingAddOn } from "@/lib/booking-types";
 import Navbar from "@/components/Navbar";
 import SmartImage from "@/components/SmartImage";
-import LengthGuideOverlay from "@/components/LengthGuideOverlay";
+import HairFigure from "@/components/HairFigure";
 import SizeGuideOverlay from "@/components/SizeGuideOverlay";
 import { guideKeyForSize, useGuideSettings } from "@/lib/guides";
+import { FIGURE_HEIGHT, FIGURE_WIDTH, findGuideLength } from "@/lib/length-guide";
+import { itemPriceRangeLabel } from "@/lib/pricing-ranges";
+import { serviceName } from "@/lib/service-cards";
+import { choiceCount, choiceIntro, lengthLabel, sizeTitle, styleDescription, styleTitle } from "@/lib/style-rows";
 import { formatPrice, sortLengthOptionsByPrice } from "@/lib/utils/price";
 import { toProxyUrl } from "@/lib/utils/image";
 import { API_BASE_URL } from "@/lib/config/api";
+
+const serif = "font-[family-name:var(--font-cormorant)] font-medium";
+const focus = "outline-none focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#B07A24]";
+const darkButton = `${focus} inline-flex items-center justify-center bg-[#2C1810] font-semibold text-white transition-colors hover:bg-[#4A2C1D]`;
+const textLink = `${focus} inline-flex min-h-9 items-center font-semibold text-[#8F5E15] underline underline-offset-4 hover:text-[#744B0E]`;
+const choiceRow = "flex cursor-pointer items-center border-b border-[#EBDCC8] text-[17px] transition-colors has-[:checked]:bg-[#FBF6EE] has-[:focus-visible]:outline-3 has-[:focus-visible]:-outline-offset-3 has-[:focus-visible]:outline-[#B07A24]";
+
+/**
+ * Size photos are stored with their full address. toProxyUrl answers differently on the server and in
+ * the browser for those, which breaks hydration and sends the original file instead of a resized one.
+ */
+function sizePhotoUrl(url: string): string {
+    const proxied = toProxyUrl(url);
+    return proxied.startsWith("/api/proxy-image") && url.startsWith("https://") ? url : proxied;
+}
 
 type ModalQuote = { servicePriceCents: number; depositCents: number; remainingBalanceCents: number };
 
 function sortItemsBySize(items: BookingItem[]): BookingItem[] {
     return [...items].sort((a, b) => (a.displayOrder ?? Number.MAX_SAFE_INTEGER)
         - (b.displayOrder ?? Number.MAX_SAFE_INTEGER));
-}
-
-function itemPriceLabel(item: BookingItem): string {
-    const prices = (item.lengthOptions ?? []).map(option => Number((option.price ?? "").replace(/[^0-9.]/g, ""))).filter(Number.isFinite);
-    if (prices.length === 0) return formatPrice(item.price);
-    const minimum = Math.min(...prices);
-    const maximum = Math.max(...prices);
-    return minimum === maximum ? formatPrice(minimum) : `${formatPrice(minimum)} - ${formatPrice(maximum)}`;
 }
 
 function optionPrice(item: BookingItem, option: NonNullable<BookingItem["lengthOptions"]>[number], foundation: "REGULAR" | "KNOTLESS" | null) {
@@ -40,6 +50,66 @@ function optionPrice(item: BookingItem, option: NonNullable<BookingItem["lengthO
     return regular + (Number((item.knotlessPriceAdjustment || "0").replace(/[^0-9.]/g, "")) || 0);
 }
 
+/** Follows a visually hidden radio input marked "peer". */
+function RadioDot() {
+    return <span className="h-5 w-5 shrink-0 rounded-full border-2 border-[#64483C] bg-white peer-checked:border-[#2C1810] peer-checked:bg-[#2C1810] peer-checked:shadow-[inset_0_0_0_3px_#fff]" aria-hidden="true" />;
+}
+
+function SizeRow({ item, showPhoto, preload, onPhotos, onBook }: { item: BookingItem; showPhoto: boolean; preload: boolean; onPhotos: () => void; onBook: () => void }) {
+    const name = styleTitle(item.name).replace(/(\w)\(/g, "$1 (");
+    const photos = item.sizePhotos?.length ?? 0;
+    const photoCount = `${photos} photo${photos === 1 ? "" : "s"}`;
+    const count = choiceCount(item);
+    const price = <p className="whitespace-nowrap text-lg font-semibold text-[#8F5E15] lg:text-2xl">{itemPriceRangeLabel(item) ?? formatPrice(item.price)}</p>;
+    const heading = <h2 className={`${serif} ${name.length > 14 ? "text-[23px]" : "text-[27px]"} !leading-[1.05] sm:text-[30px] lg:text-4xl`}>{name}</h2>;
+    const bookButton = (
+        <button type="button" onClick={onBook} className={`${darkButton} min-h-11 whitespace-nowrap px-3.5 text-base sm:min-h-12 sm:px-6`}>
+            Book now <span className="sr-only">{name}</span>
+        </button>
+    );
+
+    if (!showPhoto) {
+        return (
+            <article className="flex items-center justify-between gap-3 border border-[#D9BE93] bg-white py-3 pl-4 pr-3 sm:min-h-[104px] sm:gap-8 sm:px-8 sm:py-4">
+                <div className="min-w-0">
+                    {heading}
+                    {(count || photos > 0) && (
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-3.5 sm:mt-1 sm:gap-x-[22px]">
+                            {count && <p className="text-[15px] text-[#503A30] sm:text-[17px]">{count}</p>}
+                            {photos > 0 && <button type="button" onClick={onPhotos} className={`${textLink} text-[15px] sm:text-base`}>View {photoCount} <span className="sr-only">of {name}</span></button>}
+                        </div>
+                    )}
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-8">{price}{bookButton}</div>
+            </article>
+        );
+    }
+
+    return (
+        <article className="grid grid-cols-[104px_minmax(0,1fr)] border border-[#D9BE93] bg-white sm:grid-cols-[180px_minmax(0,1fr)_200px] lg:grid-cols-[220px_minmax(0,1fr)_230px]">
+            <button type="button" onClick={onPhotos} aria-label={`View ${photoCount} of ${name}`} className={`${focus} relative min-h-[120px] cursor-pointer bg-[#F3EADC] sm:min-h-[190px]`}>
+                <SmartImage
+                    src={sizePhotoUrl(item.sizePhotos?.[0] ?? "")}
+                    alt=""
+                    width={600}
+                    height={800}
+                    sizes="(max-width: 639px) 104px, (max-width: 1023px) 180px, 220px"
+                    preload={preload}
+                    className="absolute inset-0 h-full w-full object-cover object-[50%_20%]"
+                />
+                <span className="absolute bottom-0 left-0 bg-[#2C1810] px-[9px] py-[7px] text-sm leading-none text-white">{photoCount}</span>
+            </button>
+            <div className="flex min-w-0 flex-col py-2.5 pl-3.5 pr-3 sm:contents">
+                <div className="min-w-0 sm:flex sm:flex-col sm:justify-center sm:gap-[7px] sm:px-6 lg:px-8">
+                    {heading}
+                    {count && <p className="text-[15px] leading-[1.35] text-[#503A30] sm:text-[17px]">{count}</p>}
+                </div>
+                <div className="mt-auto flex items-center justify-between gap-2 pt-1 sm:my-[22px] sm:flex-col sm:items-stretch sm:justify-center sm:gap-3 sm:border-l sm:border-[#D9BE93] sm:px-6 sm:pt-0 lg:px-8">{price}{bookButton}</div>
+            </div>
+        </article>
+    );
+}
+
 export default function SubcategoryPageClient({ category, subcategory }: { category: BookingCategory; subcategory: BookingSubcategory }) {
     const router = useRouter();
 
@@ -49,7 +119,6 @@ export default function SubcategoryPageClient({ category, subcategory }: { categ
     const [photoImageIndex, setPhotoImageIndex] = useState(0);
     const [selectedTexture, setSelectedTexture] = useState<string | null>(null);
     const [selectedFoundation, setSelectedFoundation] = useState<"REGULAR" | "KNOTLESS" | null>(null);
-    const [showLengthGuide, setShowLengthGuide] = useState(false);
     const [showSizeGuide, setShowSizeGuide] = useState(false);
     const guides = useGuideSettings();
     const [availableAddOns, setAvailableAddOns] = useState<BookingAddOn[]>([]);
@@ -81,14 +150,29 @@ export default function SubcategoryPageClient({ category, subcategory }: { categ
     const selectedSizeGuide = guides?.sizes.find(size => size.guideKey === (selectedItem?.sizeGuideKey || guideKeyForSize(selectedItem?.name)));
     const lengthOptions = sortLengthOptionsByPrice(selectedItem?.lengthOptions);
     const selectedLengthOption = lengthOptions.find((option) => option.id?.toString() === selectedLength);
-    const fixedAddOnTotal = availableAddOns.filter(addOn => selectedAddOnIds.includes(addOn.id) && addOn.pricingMode === "FIXED").reduce((sum, addOn) => sum + addOn.priceCents, 0);
+    const selectedAddOns = availableAddOns.filter(addOn => selectedAddOnIds.includes(addOn.id));
+    const addOnTotal = selectedAddOns.reduce((sum, addOn) => sum + addOn.priceCents, 0) / 100;
+    // A "starting at" add-on makes the total a minimum, so the button says "from".
+    const totalPrefix = selectedAddOns.some(addOn => addOn.pricingMode === "STARTING_AT") ? "from " : "";
+
+    // The drawing only makes sense for body lengths, not options like "Man Bun".
+    const guideLengths = lengthOptions.map(option => findGuideLength(option.name)).filter(length => length !== undefined);
+    const selectedGuideLength = findGuideLength(selectedLengthOption?.name);
+    const drawnLength = guides?.lengthGuideEnabled === false ? undefined : selectedGuideLength ?? guideLengths[0];
+    const depositNote = (selectedLengthOption?.notes || lengthOptions.find(option => option.notes)?.notes || "Deposit required").replace(/\.00\b/, "");
+
+    const title = styleTitle(subcategory.name);
+    const description = styleDescription(category.slug, subcategory);
+    const intro = choiceIntro(items);
+    // Mixing rows with and without a photo looks unfinished, so show photos only when every size has one.
+    const showPhotos = items.length > 0 && items.every(item => item.sizePhotos?.length);
     const photoItem = photoItemIndex !== null ? items[photoItemIndex] : null;
     
     const photoGallery = (photoItem?.sizePhotos?.length ? photoItem.sizePhotos : 
         photoItem?.images?.length ? photoItem.images : 
         photoItem?.image ? [photoItem.image] : [])
         .filter(Boolean)
-        .map(toProxyUrl);
+        .map(sizePhotoUrl);
     
     const hasMultiplePhotos = photoGallery.length > 1;
 
@@ -101,7 +185,7 @@ export default function SubcategoryPageClient({ category, subcategory }: { categ
         setSelectedFoundation(null);
         setModalQuote(null);
         setQuoteError(null);
-        setShowLengthGuide(false);
+        setShowSizeGuide(false);
     };
 
     const closeModal = () => {
@@ -109,7 +193,7 @@ export default function SubcategoryPageClient({ category, subcategory }: { categ
         setSelectedLength(null);
         setSelectedTexture(null);
         setSelectedFoundation(null);
-        setShowLengthGuide(false);
+        setShowSizeGuide(false);
         setAvailableAddOns([]);
         setSelectedAddOnIds([]);
         setModalQuote(null);
@@ -178,8 +262,6 @@ export default function SubcategoryPageClient({ category, subcategory }: { categ
             if (e.key === "Escape") {
                 if (showSizeGuide) {
                     setShowSizeGuide(false);
-                } else if (showLengthGuide) {
-                    setShowLengthGuide(false);
                 } else if (photoItemIndex !== null) {
                     closePhotoModal();
                 } else if (selectedItemIndex !== null) {
@@ -198,7 +280,7 @@ export default function SubcategoryPageClient({ category, subcategory }: { categ
         };
         window.addEventListener("keydown", handleKeyDown);
         return () => window.removeEventListener("keydown", handleKeyDown);
-    }, [photoItemIndex, selectedItemIndex, hasMultiplePhotos, showLengthGuide, showSizeGuide]);
+    }, [photoItemIndex, selectedItemIndex, hasMultiplePhotos, showSizeGuide]);
 
     const handleModalSelect = () => {
         if (!selectedItem || !selectedLength) return;
@@ -229,287 +311,240 @@ export default function SubcategoryPageClient({ category, subcategory }: { categ
     };
 
     return (
-        <>
+        <div className="font-[family-name:var(--font-figtree)] text-[#2A150D] lining-nums">
             <Navbar />
-            <section className="relative overflow-hidden bg-[#F6F5F1] py-24 md:py-32 text-neutral-900">
-                <div className="container mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-4">
-                    {heroImage && (
-                        <div className="relative h-64 w-full max-w-xl mx-auto mb-6 rounded-sm overflow-hidden">
+            <main className="min-h-[calc(100dvh-62px)] bg-white">
+                <header className="mx-auto w-full max-w-[1104px] px-4 pb-[18px] pt-1.5 text-center sm:px-8 sm:pb-9 sm:pt-6">
+                    <Link href={`/booking/${category.slug}`} className={`${focus} inline-flex min-h-11 items-center gap-1 font-semibold text-[#8F5E15] hover:text-[#744B0E]`}>
+                        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                        All {serviceName(category.name).toLowerCase()}
+                    </Link>
+                    <div className="mt-0.5 flex items-center gap-4 text-left sm:mt-2 sm:justify-center sm:gap-10">
+                        {heroImage && (
                             <SmartImage
                                 src={heroImage}
-                                alt={subcategory.name}
-                                width={576}
-                                height={256}
-                                sizes="(max-width: 640px) 100vw, 576px"
+                                alt={`${title} hairstyle`}
+                                width={600}
+                                height={800}
+                                sizes="(max-width: 639px) 112px, 220px"
                                 preload
-                                className="object-contain w-full h-full"
+                                className="h-[140px] w-28 shrink-0 bg-[#F3EADC] object-cover object-[50%_25%] sm:h-[270px] sm:w-[220px]"
                             />
+                        )}
+                        <div className="min-w-0">
+                            <h1 className={`${serif} ${title.length > 16 ? "text-[30px]" : "text-[38px]"} leading-[1.05] sm:text-[52px] lg:text-[64px]`}>{title}</h1>
+                            {description && <p className="mt-1.5 text-base leading-[1.4] text-[#503A30] sm:mt-3 sm:text-[19px]">{description}</p>}
+                            {intro && <p className="mt-1.5 text-base leading-[1.4] text-[#8F5E15] sm:text-[19px]">{intro}</p>}
                         </div>
-                    )}
-                    <div className="space-y-2">
-                        <p className="text-xs uppercase tracking-[0.4em] text-neutral-500 mb-4">{category.name}</p>
-                        <h1 className="text-4xl md:text-6xl font-light tracking-tight text-neutral-900">
-                            {subcategory.name}
-                        </h1>
                     </div>
-                    <div className="flex items-center justify-center gap-3 pt-6">
-                        <Button
-                            asChild
-                            variant="outline"
-                            className="rounded-none border border-neutral-300 bg-transparent px-6 py-2.5 text-xs font-medium uppercase tracking-[0.25em] text-neutral-700 transition hover:border-neutral-900 hover:text-neutral-900"
-                        >
-                            <Link href={`/booking/${category.slug}`}>
-                                <ChevronLeft className="h-3 w-3 mr-2" />
-                                Back to {category.name}
-                            </Link>
-                        </Button>
-                    </div>
-                </div>
-                <div className="pointer-events-none absolute -top-20 right-10 h-56 w-56 rounded-full bg-amber-100/30 blur-3xl" aria-hidden="true" />
-            </section>
+                </header>
 
-
-            <section className="bg-[#F6F5F1] pb-24 md:pb-32">
-                <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-5xl space-y-6">
-                    {items.map((item, index) => {
-                        
-                        return (
-                        <div
-                            key={`${item.name}-${index}`}
-                            className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 rounded-sm border border-neutral-200/60 bg-[#F6F5F1] py-6 px-6 md:px-8 transition-all duration-300 hover:bg-white/50"
-                        >
-                            <div className="w-full text-neutral-900">
-                                <span className="block text-base md:text-lg font-light tracking-wide">
-                                    {item.name}
-                                </span>
-                                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs md:text-sm text-neutral-600 font-light">
-                                    {item.lengthOptions && item.lengthOptions.length > 0 && (
-                                        <span className="font-medium">
-                                            {itemPriceLabel(item)}
-                                        </span>
-                                    )}
-                                    {item.lengthOptions && item.lengthOptions.length > 0 && (
-                                        <span className="text-neutral-500">• {item.lengthOptions.length} length {item.lengthOptions.length === 1 ? 'option' : 'options'}</span>
-                                    )}
-                                </div>
-                            </div>
-                            <div className="flex items-center gap-2 md:gap-3 shrink-0">
-                                {item.sizePhotos && item.sizePhotos.length > 0 && (
-                                    <button
-                                        type="button"
-                                        onClick={() => openPhotoModal(index)}
-                                        className="rounded-none border border-neutral-300 bg-transparent px-4 md:px-5 py-2 text-[10px] font-medium uppercase tracking-[0.25em] text-neutral-700 transition hover:border-neutral-900 hover:text-neutral-900 whitespace-nowrap"
-                                    >
-                                        View Photo
-                                    </button>
-                                )}
-                                <Button
-                                    className="rounded-none bg-[#2C1810] text-white px-4 py-2 text-[10px] md:text-xs uppercase tracking-wider font-semibold hover:bg-[#1a0f0a] transition-colors shrink-0 whitespace-nowrap"
-                                    onClick={() => openModalForItem(index)}
-                                >
-                                    Book Now
-                                </Button>
-                            </div>
-                        </div>
-                    );
-                    })}
-                </div>
-            </section>
+                <section aria-label="Sizes" className="mx-auto flex w-full max-w-[1104px] flex-col gap-2.5 px-4 pb-7 sm:gap-4 sm:px-8 sm:pb-[72px]">
+                    {items.map((item, index) => (
+                        <SizeRow
+                            key={item.id ?? `${item.name}-${index}`}
+                            item={item}
+                            showPhoto={showPhotos}
+                            preload={index < 3}
+                            onPhotos={() => openPhotoModal(index)}
+                            onBook={() => openModalForItem(index)}
+                        />
+                    ))}
+                </section>
+            </main>
 
             {photoItem && photoGallery.length > 0 && (
-                <div 
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4" 
+                <div
+                    className="fixed inset-0 z-[60] flex items-center justify-center bg-[#1C0E08]/60 px-4"
                     onClick={closePhotoModal}
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="photo-modal-title"
                 >
-                    <div
-                        className="relative w-full max-w-lg overflow-hidden rounded-sm bg-white shadow-[0_20px_60px_rgb(0,0,0,0.3)]"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <button
-                            type="button"
-                            onClick={closePhotoModal}
-                            className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-neutral-800 shadow-md hover:bg-white transition"
-                            aria-label="Close photo"
-                        >
-                            ×
-                        </button>
-                        <div className="relative aspect-[3/4] w-full overflow-hidden">
+                    <div className="relative w-full max-w-lg bg-white" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-between gap-4 py-2 pl-5 pr-2">
+                            <h2 id="photo-modal-title" className={`${serif} text-[28px] !leading-[1.05]`}>{sizeTitle(photoItem, subcategory.name)}</h2>
+                            <button type="button" onClick={closePhotoModal} className={`${focus} flex h-11 w-11 shrink-0 items-center justify-center`} aria-label="Close photos">
+                                <X className="h-5 w-5" aria-hidden="true" />
+                            </button>
+                        </div>
+                        <div className="relative aspect-[3/4] max-h-[calc(100dvh-9rem)] w-full overflow-hidden bg-[#F3EADC]">
                             <SmartImage
                                 src={photoGallery[photoImageIndex]}
-                                alt={`${photoItem.name} photo ${photoImageIndex + 1}`}
-                                width={512}
-                                height={683}
+                                alt={`${sizeTitle(photoItem, subcategory.name)}, photo ${photoImageIndex + 1}`}
+                                width={900}
+                                height={1200}
                                 sizes="(max-width: 768px) 100vw, 512px"
-                                className="object-cover w-full h-full"
+                                className="h-full w-full object-cover"
                             />
                             {hasMultiplePhotos && (
                                 <>
-                                    <button
-                                        type="button"
-                                        onClick={showPrevPhoto}
-                                        className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-black/30 px-3 py-1.5 text-sm font-semibold text-white shadow-md hover:bg-black/50 backdrop-blur-sm"
-                                        aria-label="Previous photo"
-                                    >
-                                        ‹
+                                    <button type="button" onClick={showPrevPhoto} className={`${darkButton} absolute left-3 top-1/2 h-11 w-11 -translate-y-1/2`} aria-label="Previous photo">
+                                        <ChevronLeft className="h-5 w-5" aria-hidden="true" />
                                     </button>
-                                    <button
-                                        type="button"
-                                        onClick={showNextPhoto}
-                                        className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-black/30 px-3 py-1.5 text-sm font-semibold text-white shadow-md hover:bg-black/50 backdrop-blur-sm"
-                                        aria-label="Next photo"
-                                    >
-                                        ›
+                                    <button type="button" onClick={showNextPhoto} className={`${darkButton} absolute right-3 top-1/2 h-11 w-11 -translate-y-1/2`} aria-label="Next photo">
+                                        <ChevronRight className="h-5 w-5" aria-hidden="true" />
                                     </button>
-                                    <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1">
-                                        {photoGallery.map((_, idx) => (
-                                            <span
-                                                key={idx}
-                                                className={`h-1.5 w-6 rounded-full transition ${
-                                                    idx === photoImageIndex ? "bg-neutral-900" : "bg-neutral-300"
-                                                }`}
-                                            />
-                                        ))}
-                                    </div>
+                                    <p className="absolute bottom-0 left-0 bg-[#2C1810] px-3 py-2 text-sm leading-none text-white">{photoImageIndex + 1} of {photoGallery.length}</p>
                                 </>
                             )}
                         </div>
-                        <div className="p-6 bg-white">
-                            <h3 id="photo-modal-title" className="text-base font-light tracking-wide text-neutral-900">{photoItem.name}</h3>
-                            {photoItem.description?.includes("\n") && (
-                                <p className="mt-2 text-sm text-neutral-600 font-light whitespace-pre-line">{photoItem.description}</p>
-                            )}
-                        </div>
+                        {photoItem.description?.includes("\n") && (
+                            <p className="whitespace-pre-line px-5 py-4 text-base text-[#503A30]">{photoItem.description}</p>
+                        )}
                     </div>
                 </div>
             )}
 
             {selectedItem && (selectedItem.pricingMode === "FIXED" || lengthOptions.length > 0) && (
-                <div 
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 py-4 md:py-8"
+                <div
+                    className="fixed inset-0 z-[60] flex items-end justify-center bg-[#1C0E08]/60 sm:items-center sm:p-6"
                     onClick={closeModal}
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="options-modal-title"
                 >
-                    <div
-                        className={`relative flex h-[min(600px,calc(100dvh-2rem))] max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col rounded-xl bg-white text-neutral-900 shadow-[0_20px_60px_rgb(0,0,0,0.3)] transition-transform duration-300 lg:h-[min(720px,calc(100dvh-2rem))] ${showLengthGuide || showSizeGuide ? "overflow-hidden lg:-translate-x-[17rem] lg:overflow-visible" : "overflow-hidden"}`}
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <style jsx>{`
-                            .scrollbar-hide::-webkit-scrollbar {
-                                display: none;
-                            }
-                            .scrollbar-hide {
-                                -ms-overflow-style: none;
-                                scrollbar-width: none;
-                            }
-                        `}</style>
-                        <div className="relative shrink-0 border-b border-neutral-200/60 bg-white px-6 py-5 pr-16 text-left md:px-8 md:py-6">
-                            <button type="button" onClick={closeModal} className="absolute right-5 top-5 flex h-10 w-10 items-center justify-center rounded-full text-2xl leading-none text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-700 focus:outline-none focus:ring-2 focus:ring-neutral-900" aria-label="Close modal">×</button>
-                            <h2 id="options-modal-title" className="text-xl font-light tracking-wide text-neutral-900 md:text-2xl">{selectedItem.name}</h2>
-                            {selectedItem.description && (
-                                <p className="text-sm text-neutral-600 font-light whitespace-pre-line">
-                                    {selectedItem.description}
-                                </p>
-                            )}
-                            <p className="mt-3 text-sm font-medium text-neutral-900">{selectedItem.pricingMode === "FIXED" ? "Confirm your service." : "Choose your preferred length."}</p>
-                            <div className="mt-2 flex flex-wrap gap-x-5">
-                            {guides?.sizeGuideEnabled && selectedSizeGuide?.imageUrl && <button type="button" onClick={() => setShowSizeGuide(true)} className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-[#2C1810] underline underline-offset-4"><Rows3 className="h-4 w-4" /> View size guide</button>}
-                            {guides?.lengthGuideEnabled && <button type="button" onClick={() => setShowLengthGuide(true)} className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-[#2C1810] underline decoration-[#2C1810]/40 underline-offset-4 transition hover:decoration-[#2C1810] focus:outline-none focus:ring-2 focus:ring-[#2C1810] focus:ring-offset-2">
-                                <Ruler className="h-4 w-4" /> View length guide
-                            </button>}
+                    <div className={`relative flex max-h-[calc(100dvh-1rem)] w-full flex-col bg-white sm:max-h-full ${drawnLength ? "sm:max-w-[680px]" : "sm:max-w-[480px]"}`} onClick={(e) => e.stopPropagation()}>
+                        <div className="relative shrink-0 border-b border-[#D9BE93] px-4 pb-1 pt-3 sm:px-7 sm:pb-3 sm:pt-[22px]">
+                            <h2 id="options-modal-title" className={`${serif} pr-11 text-[28px] !leading-[1.05] sm:text-4xl`}>{sizeTitle(selectedItem, subcategory.name)}</h2>
+                            {selectedItem.description && <p className="mt-1 whitespace-pre-line text-base text-[#503A30]">{selectedItem.description}</p>}
+                            <div className="flex min-h-11 flex-wrap items-center gap-x-[18px]">
+                                <p className="text-base text-[#503A30]">{selectedItem.pricingMode === "FIXED" ? "Confirm your service." : guideLengths.length > 0 ? "Choose your length." : "Choose your option."}</p>
+                                {guides?.sizeGuideEnabled && selectedSizeGuide?.imageUrl && <button type="button" onClick={() => setShowSizeGuide(true)} className={`${textLink} min-h-11`}>Size guide</button>}
                             </div>
+                            <button type="button" onClick={closeModal} className={`${focus} absolute right-1.5 top-1.5 flex h-11 w-11 items-center justify-center sm:right-3 sm:top-3`} aria-label="Close">
+                                <X className="h-5 w-5" aria-hidden="true" />
+                            </button>
                         </div>
 
-                        <div className="relative flex-1 space-y-2 overflow-y-auto px-6 py-4 md:px-8 scrollbar-hide">
-                            {selectedItem.pricingMode === "FIXED" && <div className="rounded-xl border-2 border-[#2C1810] bg-[#FAF7F2] px-5 py-5"><div className="flex items-center justify-between gap-4"><div className="flex items-start gap-4"><span className="mt-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[#2C1810]"><span className="h-2.5 w-2.5 rounded-full bg-[#2C1810]" /></span><div><p className="font-medium text-neutral-900">{selectedItem.name}</p><p className="mt-1 text-sm text-neutral-500">{quoteLoading ? "Confirming deposit…" : modalQuote ? `${formatPrice(modalQuote.depositCents / 100)} deposit required` : "Deposit required"}</p></div></div><p className="text-xl font-medium text-neutral-900">{modalQuote ? formatPrice(modalQuote.servicePriceCents / 100) : formatPrice(selectedItem.price)}</p></div>{quoteError && <p role="alert" className="mt-4 text-sm text-red-600">{quoteError}</p>}</div>}
-                            {selectedItem.foundationChoicesEnabled && <div className="mb-5 space-y-3 border-b border-neutral-200 pb-5"><p className="text-sm font-medium text-neutral-900">Choose your braid foundation.</p><div className="grid grid-cols-2 gap-3">{([['REGULAR', 'Regular'], ['KNOTLESS', 'Knotless']] as const).map(([value, label]) => { const selected = selectedFoundation === value; return <button key={value} type="button" onClick={() => setSelectedFoundation(value)} className={`min-h-16 rounded-lg border p-4 text-left transition focus:outline-none focus:ring-2 focus:ring-[#2C1810] focus:ring-offset-2 ${selected ? 'border-[#2C1810] bg-[#FAF7F2]' : 'border-neutral-200 hover:border-neutral-400'}`}><span className="flex items-center gap-2 text-sm font-semibold"><span className={`flex h-4 w-4 items-center justify-center rounded-full border-2 ${selected ? 'border-[#2C1810] bg-[#2C1810] text-white' : 'border-neutral-300'}`}>{selected ? '✓' : ''}</span>{label}</span>{value === 'KNOTLESS' && <span className="mt-1 block pl-6 text-xs text-neutral-600">{selectedItem.knotlessPricingMode === "SEPARATE" ? "Individual prices" : `+${formatPrice(selectedItem.knotlessPriceAdjustment || '0')}`}</span>}</button>; })}</div>{selectedFoundation && <p className="text-xs text-neutral-600">{selectedFoundation === 'KNOTLESS' ? 'Knotless' : 'Regular'} selected · Prices updated</p>}</div>}
-                            {lengthOptions.map((option, idx) => {
-                                const optionKey = option.id?.toString() ?? `option-${idx}`;
-                                const isSelected = selectedLength === optionKey;
-                                return (
-                                    <div key={optionKey} className={`overflow-hidden rounded-xl bg-white transition ${isSelected ? "border-2 border-[#2C1810] shadow-sm" : "border border-neutral-200 hover:border-neutral-400"}`}>
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setSelectedLength(optionKey);
-                                                if (selectedItem?.hairTextures?.length) {
-                                                    setSelectedTexture((prev) => prev ?? selectedItem.hairTextures?.[0] ?? null);
-                                                }
-                                            }}
-                                            className="flex min-h-20 w-full items-center justify-between px-5 py-4 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2C1810]"
-                                        >
-                                            <div className="flex items-start gap-4">
-                                                <span
-                                                    className={`mt-[3px] inline-flex h-4 w-4 items-center justify-center rounded-full border-2 transition ${
-                                                        isSelected ? "border-neutral-900" : "border-neutral-300"
-                                                    }`}
-                                                >
-                                                    {isSelected && <span className="h-2 w-2 rounded-full bg-neutral-900" />}
-                                                </span>
-                                                <div className="space-y-1">
-                                                    {option.name && (
-                                                        <div className="text-sm font-medium tracking-wide text-neutral-900">{option.name === "Arm Pit" ? "Armpit" : option.name}</div>
-                                                    )}
-                                                    <div className="text-xs font-light text-neutral-500">{option.notes || "Deposit required"}</div>
-                                                </div>
-                                            </div>
-                                            <span className="flex items-center gap-3">{option.price && <span className="text-base font-medium text-neutral-900">{formatPrice(optionPrice(selectedItem, option, selectedFoundation))}</span>}{isSelected && <ChevronUp className="h-5 w-5 text-[#2C1810]" />}</span>
-                                        </button>
-                                        {isSelected && (loadingAddOns || availableAddOns.length > 0) && (
-                                            <div className="mx-5 border-t border-[#E5DDD8] pb-5 pt-5">
-                                                <div className="mb-2 flex items-center justify-between"><p className="text-sm font-medium text-neutral-900">Add-ons <span className="font-normal text-neutral-500">(optional)</span></p>{loadingAddOns && <span className="text-xs text-neutral-400">Loading…</span>}</div>
-                                                <div className="space-y-0.5">{availableAddOns.map(addOn => <label key={addOn.id} className="flex min-h-12 cursor-pointer items-center gap-3 px-1"><input type="checkbox" checked={selectedAddOnIds.includes(addOn.id)} onChange={event => setSelectedAddOnIds(current => event.target.checked ? [...current, addOn.id] : current.filter(id => id !== addOn.id))} className="h-5 w-5 rounded border-neutral-300 accent-[#2C1810]" /><span className="min-w-0 flex-1"><span className="block text-sm text-neutral-900">{addOn.name}</span>{addOn.description && <span className="block truncate text-xs text-neutral-500">{addOn.description}</span>}</span><span className="text-sm font-medium text-neutral-900">{addOn.pricingMode === "STARTING_AT" ? "From " : ""}{formatPrice(addOn.priceCents / 100)}{addOn.pricingMode === "STARTING_AT" ? "+" : ""}</span></label>)}</div>
-                                                {availableAddOns.some(addOn => selectedAddOnIds.includes(addOn.id) && addOn.confirmationRequired) && <p className="mt-3 border-t border-neutral-100 pt-3 text-xs text-neutral-500">Starting prices are confirmed by the salon before your appointment.</p>}
-                                            </div>
-                                        )}
-                                        {isSelected && selectedItem?.hairTextures?.length ? (
-                                            <div className="mx-5 border-t border-neutral-200 pb-4 pt-4">
-                                                <div className="bg-neutral-50 p-4">
-                                                    <label className="block text-[10px] font-medium uppercase tracking-[0.3em] text-neutral-600 mb-2">
-                                                        Select Human Hair Texture
-                                                    </label>
-                                                    <select
-                                                        value={selectedTexture ?? ""}
-                                                        onChange={(event) => setSelectedTexture(event.target.value || null)}
-                                                        className="w-full rounded-none border border-neutral-300 bg-white px-4 py-2.5 text-sm font-light text-neutral-900 transition focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900 hover:border-neutral-400"
-                                                    >
-                                                        {selectedItem.hairTextures.map((texture) => (
-                                                            <option key={texture} value={texture}>
-                                                                {texture}
-                                                            </option>
-                                                        ))}
-                                                    </select>
-                                                </div>
-                                            </div>
-                                        ) : null}
+                        <div className="min-h-0 flex-1 overflow-y-auto">
+                            {subcategory.lengthGuideNoteEnabled && subcategory.lengthGuideNote && (
+                                <p className="border-b border-[#D9BE93] bg-[#FBF6EE] px-4 py-3 text-base leading-[1.4] text-[#503A30] sm:px-7">{subcategory.lengthGuideNote}</p>
+                            )}
+
+                            {selectedItem.pricingMode === "FIXED" && (
+                                <div className="px-4 py-5 sm:px-7">
+                                    <p className="flex items-baseline justify-between gap-4 text-[17px]">
+                                        <span>Price</span>
+                                        <span className="text-2xl font-semibold text-[#8F5E15]">{formatPrice(modalQuote ? modalQuote.servicePriceCents / 100 : selectedItem.price)}</span>
+                                    </p>
+                                    {quoteError && <p role="alert" className="mt-3 text-base text-red-700">{quoteError}</p>}
+                                </div>
+                            )}
+
+                            {selectedItem.foundationChoicesEnabled && (
+                                <fieldset className="border-b border-[#D9BE93]">
+                                    <legend className="px-4 pb-2 pt-3 text-base text-[#503A30] sm:px-7">Choose your braid foundation.</legend>
+                                    {([["REGULAR", "Regular"], ["KNOTLESS", "Knotless"]] as const).map(([value, label]) => (
+                                        <label key={value} className={`${choiceRow} min-h-12 gap-3.5 px-4 last:border-b-0 sm:px-7`}>
+                                            <input type="radio" name="foundation" value={value} checked={selectedFoundation === value} onChange={() => setSelectedFoundation(value)} className="peer sr-only" />
+                                            <RadioDot />
+                                            <span className="flex-1">{label}</span>
+                                            {value === "KNOTLESS" && <span className="text-[#64483C]">{selectedItem.knotlessPricingMode === "SEPARATE" ? "Own prices" : `+${formatPrice(selectedItem.knotlessPriceAdjustment || "0")}`}</span>}
+                                        </label>
+                                    ))}
+                                </fieldset>
+                            )}
+
+                            {lengthOptions.length > 0 && (
+                                <div className="flex">
+                                    {drawnLength && (
+                                        <div className="flex w-[132px] shrink-0 items-center justify-center bg-[#F6EFE5] p-2 sm:w-[236px] sm:p-4">
+                                            <svg
+                                                viewBox={`0 0 ${FIGURE_WIDTH} ${FIGURE_HEIGHT}`}
+                                                className="max-h-[320px] w-full sm:max-h-[414px]"
+                                                role="img"
+                                                aria-label={selectedGuideLength ? `Drawing of hair at ${lengthLabel(selectedLengthOption?.name).toLowerCase()} length` : "Drawing of hair from behind"}
+                                            >
+                                                <HairFigure length={drawnLength} />
+                                                {selectedGuideLength && <line x1="6" x2="354" y1={selectedGuideLength.y} y2={selectedGuideLength.y} stroke="#8F5E15" strokeWidth="4" strokeDasharray="10 7" />}
+                                            </svg>
+                                        </div>
+                                    )}
+                                    <div role="radiogroup" aria-label={guideLengths.length > 0 ? "Length" : "Option"} className="min-w-0 flex-1">
+                                        {lengthOptions.map((option, index) => {
+                                            const optionKey = option.id?.toString() ?? `option-${index}`;
+                                            return (
+                                                <label key={optionKey} className={`${choiceRow} min-h-12 gap-2.5 px-3.5 last:border-b-0 sm:min-h-16 sm:gap-3.5 sm:px-6`}>
+                                                    <input
+                                                        type="radio"
+                                                        name="length"
+                                                        value={optionKey}
+                                                        checked={selectedLength === optionKey}
+                                                        onChange={() => {
+                                                            setSelectedLength(optionKey);
+                                                            if (selectedItem.hairTextures?.length) {
+                                                                setSelectedTexture((prev) => prev ?? selectedItem.hairTextures?.[0] ?? null);
+                                                            }
+                                                        }}
+                                                        className="peer sr-only"
+                                                    />
+                                                    <RadioDot />
+                                                    <span className="min-w-0 flex-1">{lengthLabel(option.name)}</span>
+                                                    {option.price && <span className="font-semibold">{formatPrice(optionPrice(selectedItem, option, selectedFoundation))}</span>}
+                                                </label>
+                                            );
+                                        })}
                                     </div>
-                                );
-                            })}
-                            {lengthOptions.length === 0 && selectedItem?.hairTextures?.length ? (
-                                <div className="rounded-none border border-neutral-200 bg-neutral-50 p-4">
-                                    <label className="mb-2 block text-[10px] font-medium uppercase tracking-[0.3em] text-neutral-600" htmlFor="texture-only-selection">Select Human Hair Texture</label>
-                                    <select id="texture-only-selection" value={selectedTexture ?? ""} onChange={(event) => setSelectedTexture(event.target.value || null)} className="w-full rounded-none border border-neutral-300 bg-white px-4 py-2.5 text-sm text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900">
+                                </div>
+                            )}
+
+                            {selectedItem.hairTextures?.length ? (
+                                <div className="border-t border-[#D9BE93] px-4 py-3 sm:px-7">
+                                    <label className="block text-base text-[#503A30]" htmlFor="hair-texture">Human hair texture</label>
+                                    <select id="hair-texture" value={selectedTexture ?? ""} onChange={(event) => setSelectedTexture(event.target.value || null)} className={`${focus} mt-1.5 min-h-12 w-full border border-[#D9BE93] bg-white px-3 text-[17px]`}>
                                         {selectedItem.hairTextures.map(texture => <option key={texture} value={texture}>{texture}</option>)}
                                     </select>
                                 </div>
                             ) : null}
+
+                            {selectedLengthOption && (loadingAddOns || availableAddOns.length > 0) && (
+                                <div className="border-t border-[#D9BE93]" role="group" aria-label="Add-ons">
+                                    {availableAddOns.length === 0 && <p className="flex min-h-14 items-center px-4 text-base text-[#64483C] sm:min-h-16 sm:px-7">Loading add-ons…</p>}
+                                    {availableAddOns.map(addOn => (
+                                        <label key={addOn.id} className={`${choiceRow} min-h-14 gap-3.5 px-4 py-2 last:border-b-0 sm:min-h-16 sm:px-7`}>
+                                            <input
+                                                type="checkbox"
+                                                checked={selectedAddOnIds.includes(addOn.id)}
+                                                onChange={event => setSelectedAddOnIds(current => event.target.checked ? [...current, addOn.id] : current.filter(id => id !== addOn.id))}
+                                                className="peer sr-only"
+                                            />
+                                            <span className="flex h-5 w-5 shrink-0 items-center justify-center border-2 border-[#64483C] text-white peer-checked:border-[#2C1810] peer-checked:bg-[#2C1810]" aria-hidden="true"><Check className="h-3.5 w-3.5" strokeWidth={3} /></span>
+                                            <span className="min-w-0 flex-1 leading-[1.3]">
+                                                {addOn.name} <span className="text-[#64483C]">(optional)</span>
+                                                {addOn.description && <span className="block text-[15px] text-[#64483C]">{addOn.description}</span>}
+                                            </span>
+                                            <span className="font-semibold">{addOn.pricingMode === "STARTING_AT" ? "from " : ""}{formatPrice(addOn.priceCents / 100)}</span>
+                                        </label>
+                                    ))}
+                                    {selectedAddOns.some(addOn => addOn.confirmationRequired) && <p className="px-4 pb-3 pt-2 text-[15px] text-[#64483C] sm:px-7">The salon confirms starting prices before your appointment.</p>}
+                                </div>
+                            )}
                         </div>
 
-                        <div className="relative shrink-0 border-t border-neutral-200 bg-white p-4 shadow-[0_-12px_24px_rgba(0,0,0,0.08)] md:px-8">
-                            {selectedItem.pricingMode === "FIXED" && modalQuote && <p className="mb-3 text-center text-xs text-neutral-600">{formatPrice(modalQuote.depositCents / 100)} due today · {formatPrice(modalQuote.remainingBalanceCents / 100)} remaining</p>}
-                            <Button type="button" disabled={!selectedLength || (selectedItem.foundationChoicesEnabled ? !selectedFoundation : false) || (selectedItem.hairTextures?.length ? !selectedTexture : false) || (selectedItem.pricingMode === "FIXED" && (!modalQuote || quoteLoading))} onClick={handleModalSelect} className="w-full rounded-lg bg-[#2C1810] py-3 text-xs font-semibold uppercase tracking-wider text-white transition-colors hover:bg-[#1a0f0a] disabled:cursor-not-allowed disabled:bg-neutral-300 disabled:text-neutral-500 disabled:hover:bg-neutral-300">
-                                Book Now{selectedItem.pricingMode === "FIXED" && modalQuote ? ` · ${formatPrice(modalQuote.servicePriceCents / 100)}` : selectedLengthOption?.price ? ` · ${formatPrice(optionPrice(selectedItem, selectedLengthOption, selectedFoundation) + fixedAddOnTotal / 100)}` : ""}
-                            </Button>
+                        <div className="shrink-0 border-t border-[#D9BE93] px-4 pb-4 pt-3 sm:px-7 sm:pb-6 sm:pt-[18px]">
+                            <button
+                                type="button"
+                                disabled={!selectedLength || (selectedItem.foundationChoicesEnabled ? !selectedFoundation : false) || (selectedItem.hairTextures?.length ? !selectedTexture : false) || (selectedItem.pricingMode === "FIXED" && (!modalQuote || quoteLoading))}
+                                onClick={handleModalSelect}
+                                className={`${darkButton} min-h-[52px] w-full text-[17px] disabled:cursor-not-allowed disabled:bg-[#EBE3DA] disabled:text-[#64483C]`}
+                            >
+                                Book now{selectedItem.pricingMode === "FIXED"
+                                    ? modalQuote ? `, ${formatPrice(modalQuote.servicePriceCents / 100)}` : ""
+                                    : selectedLengthOption?.price ? `, ${totalPrefix}${formatPrice(optionPrice(selectedItem, selectedLengthOption, selectedFoundation) + addOnTotal)}` : ""}
+                            </button>
+                            <p className="mt-2 text-center text-[15px] leading-[1.4] text-[#64483C]">
+                                {selectedItem.pricingMode !== "FIXED"
+                                    ? depositNote
+                                    : modalQuote
+                                        ? `${formatPrice(modalQuote.depositCents / 100)} due today, ${formatPrice(modalQuote.remainingBalanceCents / 100)} later`
+                                        : quoteLoading ? "Confirming your deposit…" : "Deposit required"}
+                            </p>
                         </div>
-                        {showLengthGuide && <LengthGuideOverlay selectedLength={selectedLengthOption?.name} note={subcategory.lengthGuideNoteEnabled ? subcategory.lengthGuideNote : null} onClose={() => setShowLengthGuide(false)} onShowSize={guides?.sizeGuideEnabled && selectedSizeGuide?.imageUrl ? () => { setShowLengthGuide(false); setShowSizeGuide(true); } : undefined} />}
-                        {showSizeGuide && selectedSizeGuide && <SizeGuideOverlay profile={selectedSizeGuide} onClose={() => setShowSizeGuide(false)} onShowLength={guides?.lengthGuideEnabled ? () => { setShowSizeGuide(false); setShowLengthGuide(true); } : undefined} />}
+                        {showSizeGuide && selectedSizeGuide && <SizeGuideOverlay profile={selectedSizeGuide} onClose={() => setShowSizeGuide(false)} cover />}
                     </div>
                 </div>
             )}
-        </>
+        </div>
     );
 }
