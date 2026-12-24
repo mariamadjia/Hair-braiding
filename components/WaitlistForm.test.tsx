@@ -3,7 +3,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import WaitlistForm from "@/app/academy/WaitlistForm";
 
 const fill = () => {
-  fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Ada Test" } });
+  fireEvent.change(screen.getByLabelText("First name"), { target: { value: "Ada " } });
+  fireEvent.change(screen.getByLabelText("Last name"), { target: { value: "Test" } });
   fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "2105550100" } });
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ada@example.com" } });
   fireEvent.click(screen.getByRole("button", { name: "Join the waitlist" }));
@@ -34,7 +35,7 @@ describe("WaitlistForm", () => {
     fill();
 
     expect((await screen.findByRole("alert")).textContent).toBe("Enter a phone number with the area code.");
-    expect((screen.getByLabelText("Your name") as HTMLInputElement).value).toBe("Ada Test");
+    expect((screen.getByLabelText("Last name") as HTMLInputElement).value).toBe("Test");
   });
 
   it("never says someone joined when saving failed", async () => {

@@ -4,9 +4,9 @@ import { type FormEvent, useState } from "react";
 import { API_BASE_URL } from "@/lib/config/api";
 import { ACADEMY_CLASSES, type AcademyClassId } from "@/lib/academy";
 
-const emptyForm = { name: "", phone: "", email: "", website: "" };
+const emptyForm = { firstName: "", lastName: "", phone: "", email: "", website: "" };
 const field =
-  "mt-1.5 h-[52px] w-full rounded-none border-0 border-b border-[#E0AE98] bg-[#9A4226] px-0.5 text-[17px] text-white outline-none focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#FBE5DA]";
+  "mt-1.5 h-[52px] w-full rounded-none border-0 border-b border-[#9A4226] bg-white px-0.5 text-[17px] text-[#2A150D] outline-none focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#9A4226]";
 const label = "block text-[15px] font-medium";
 
 export default function WaitlistForm({
@@ -28,11 +28,12 @@ export default function WaitlistForm({
     if (sending) return;
     setSending(true);
     setError("");
+    const { firstName, lastName, ...contact } = form;
     try {
       const response = await fetch(`${API_BASE_URL}/api/class-waitlist`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, classKey: classId }),
+        body: JSON.stringify({ ...contact, name: `${firstName.trim()} ${lastName.trim()}`, classKey: classId }),
       });
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
@@ -40,7 +41,7 @@ export default function WaitlistForm({
         throw new Error(response.status < 500 && typeof body.error === "string" ? body.error : "");
       }
       setJoined({
-        firstName: form.name.trim().split(/\s+/)[0],
+        firstName: firstName.trim(),
         className: ACADEMY_CLASSES.find((item) => item.id === classId)!.name,
       });
       setForm(emptyForm);
@@ -58,10 +59,10 @@ export default function WaitlistForm({
         <h3 className="font-[family-name:var(--font-bodoni)] text-[40px] font-medium leading-[1.15] wrap-anywhere">
           You&rsquo;re on the list, {joined.firstName}.
         </h3>
-        <p className="mx-auto mb-6 mt-3.5 max-w-[340px] text-[#FBE5DA]">
+        <p className="mx-auto mb-6 mt-3.5 max-w-[340px] text-[#503A30]">
           We&rsquo;ll contact you about {joined.className} as soon as dates are set.
         </p>
-        <button type="button" onClick={() => setJoined(null)} className="h-12 cursor-pointer border border-current px-5">
+        <button type="button" onClick={() => setJoined(null)} className="h-12 cursor-pointer border border-[#9A4226] px-5 font-semibold text-[#9A4226]">
           Join another waitlist
         </button>
       </div>
@@ -70,10 +71,17 @@ export default function WaitlistForm({
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-[18px]">
-      <label className={label}>
-        Your name
-        <input required maxLength={100} autoComplete="name" value={form.name} onChange={change("name")} className={field} />
-      </label>
+      {/* The backend stores one name of up to 100 characters. */}
+      <div className="grid gap-[18px] sm:grid-cols-2">
+        <label className={label}>
+          First name
+          <input required maxLength={49} pattern=".*\S.*" title="Enter your first name" autoComplete="given-name" value={form.firstName} onChange={change("firstName")} className={field} />
+        </label>
+        <label className={label}>
+          Last name
+          <input required maxLength={50} pattern=".*\S.*" title="Enter your last name" autoComplete="family-name" value={form.lastName} onChange={change("lastName")} className={field} />
+        </label>
+      </div>
       <div className="grid gap-[18px] sm:grid-cols-2">
         <label className={label}>
           Phone
@@ -98,18 +106,18 @@ export default function WaitlistForm({
         <input name="website" tabIndex={-1} autoComplete="off" value={form.website} onChange={change("website")} />
       </div>
       {error && (
-        <p role="alert" className="bg-white px-4 py-3 text-[16px] font-medium text-[#9A4226]">
+        <p role="alert" className="border border-[#9A4226] px-4 py-3 text-[16px] font-medium text-[#9A4226]">
           {error}
         </p>
       )}
       <button
         type="submit"
         disabled={sending}
-        className="mt-2 h-[58px] cursor-pointer bg-white text-[18px] font-semibold text-[#9A4226] outline-none transition-colors hover:bg-[#FBE5DA] focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#FBE5DA] disabled:cursor-wait disabled:opacity-80"
+        className="mt-2 h-[58px] cursor-pointer bg-[#9A4226] text-[18px] font-semibold text-white outline-none transition-colors hover:bg-[#7F351D] focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#9A4226] disabled:cursor-wait disabled:opacity-80"
       >
         {sending ? "Saving your spot…" : "Join the waitlist"}
       </button>
-      <p className="text-center text-[15px] text-[#FBE5DA]">No payment today.</p>
+      <p className="text-center text-[15px] text-[#503A30]">No payment today.</p>
     </form>
   );
 }

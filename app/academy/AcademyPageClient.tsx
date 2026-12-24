@@ -105,7 +105,7 @@ export default function AcademyPageClient() {
           </div>
         </section>
 
-        <section id="included" className="grid bg-[#FAE8DD] md:grid-cols-2">
+        <section id="included" className="grid md:grid-cols-2">
           <div className="relative h-[720px] max-h-[120vw]">
             <Image
               src="/academy/hearts.jpg"
@@ -120,7 +120,7 @@ export default function AcademyPageClient() {
               Come with an idea. Leave with a skill.
             </h2>
             {ACADEMY_BENEFITS.map((item) => (
-              <div key={item.title} className="border-t border-[#E3BCA9] py-5">
+              <div key={item.title} className="border-t border-[#EBCDBE] py-5">
                 <h3 className={`${serif} text-[28px] leading-[1.3] text-[#9A4226]`}>{item.title}</h3>
                 <p>{item.copy}</p>
               </div>
@@ -128,10 +128,10 @@ export default function AcademyPageClient() {
           </div>
         </section>
 
-        <section id="waitlist" className="bg-[#9A4226] px-[5%] py-[104px] text-white">
+        <section id="waitlist" className="px-[5%] py-[104px]">
           <div className="mx-auto max-w-[640px]">
             <h2 className={`${serif} text-center text-[clamp(46px,6.4vw,92px)] leading-[1.02] tracking-[-0.02em]`}>Save your chair</h2>
-            <p className="mx-auto mb-12 mt-5 max-w-[460px] text-center text-[19px] text-[#FBE5DA]">
+            <p className="mx-auto mb-12 mt-5 max-w-[460px] text-center text-[19px] text-[#503A30]">
               Join the waitlist to get early-bird pricing before classes begin in February 2027.
             </p>
             <WaitlistForm classId={classId} onClassChange={setClassId} />
