@@ -1,5 +1,6 @@
 "use client";
 
+import LengthFigure from "@/components/LengthFigure";
 import { useState, useEffect } from "react";
 import type { BookingCategory, BookingSubcategory, CategoriesData, BookingItem } from "@/lib/booking-types";
 import { emptyItem } from "../utils";
@@ -114,23 +115,20 @@ export function SubcategoryEditor({ cat, sub, token, headers, mutate, setSelecti
         setGuidesDirty(true);
     };
 
-    const uploadGuideImage = async (file: File, guideKey?: string) => {
+    const uploadGuideImage = async (file: File, guideKey: string) => {
         const validation = validateFile(file);
         if (!validation.valid) { setSaveError(validation.error); return; }
-        const target = guideKey || "length";
-        setUploadingGuide(target); setSaveError(null);
+        setUploadingGuide(guideKey); setSaveError(null);
         try {
             const compressed = await compressImage(file, { maxWidth: 1800, maxHeight: 1800, quality: 0.88, format: "image/webp" });
             const body = new FormData();
             body.append("file", compressed);
-            body.append("title", guideKey ? `${guideKey} size guide` : "Length guide");
+            body.append("title", `${guideKey} size guide`);
             const response = await fetch(`${API_BASE_URL}/api/gallery/upload`, { method: "POST", headers: guideAuthHeaders, body });
             if (!response.ok) throw new Error(`Guide upload failed (${response.status})`);
             const uploaded = await response.json();
             if (!uploaded.imageUrl) throw new Error("Upload completed without an image URL.");
-            updateGuides(current => guideKey
-                ? { ...current, sizes: current.sizes.map(size => size.guideKey === guideKey ? { ...size, imageUrl: uploaded.imageUrl } : size) }
-                : { ...current, lengthGuideImageUrl: uploaded.imageUrl });
+            updateGuides(current => ({ ...current, sizes: current.sizes.map(size => size.guideKey === guideKey ? { ...size, imageUrl: uploaded.imageUrl } : size) }));
         } catch (error) {
             setSaveError(error instanceof Error ? error.message : "Could not upload guide image.");
         } finally { setUploadingGuide(null); }
@@ -946,7 +944,7 @@ export function SubcategoryEditor({ cat, sub, token, headers, mutate, setSelecti
                             <div className={`${mobileSections.guides ? "block" : "hidden"} border-t border-neutral-200 p-4 sm:p-6 dark:border-neutral-800`}>
                             <div className="space-y-3">
                                 {([
-                                    { kind: "length" as const, title: "Length guide", subtitle: "One image shared by all sizes", enabled: guideSettings.lengthGuideEnabled, ready: Boolean(guideSettings.lengthGuideImageUrl), status: guideSettings.lengthGuideImageUrl ? "Ready" : "No image", icon: Ruler },
+                                    { kind: "length" as const, title: "Length guide", subtitle: "Interactive figure shared by all sizes", enabled: guideSettings.lengthGuideEnabled, ready: true, status: "Ready", icon: Ruler },
                                     { kind: "size" as const, title: "Size guide", subtitle: "Individual images for each size", enabled: guideSettings.sizeGuideEnabled, ready: guideSettings.sizes.every(size => Boolean(size.imageUrl)), status: guideSettings.sizes.every(size => Boolean(size.imageUrl)) ? "Ready" : `Incomplete · ${guideSettings.sizes.filter(size => size.imageUrl).length} of ${guideSettings.sizes.length}`, icon: Images }
                                 ]).map(row => <div key={row.kind} className="flex flex-wrap items-center gap-3 border-b border-neutral-200 px-1 py-3.5 last:border-b-0 dark:border-neutral-800 sm:flex-nowrap">
                                     <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-800"><row.icon className="h-5 w-5" /></span>
@@ -964,13 +962,12 @@ export function SubcategoryEditor({ cat, sub, token, headers, mutate, setSelecti
 
             {guideSettings && editingGuide && <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/45 p-2 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="guide-editor-title" onMouseDown={event => { if (event.target === event.currentTarget) cancelGuideEditor(); }}>
                 <div className="flex max-h-[calc(100dvh-1rem)] w-full max-w-5xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl dark:bg-neutral-900 sm:max-h-[90vh] sm:rounded-2xl">
-                    <div className="z-10 flex shrink-0 items-start justify-between border-b border-neutral-200 bg-white px-5 py-4 dark:border-neutral-700 dark:bg-neutral-900 sm:px-6"><div><h3 id="guide-editor-title" className="text-lg font-semibold">Edit {editingGuide} guide</h3><p className="mt-1 text-sm text-neutral-500">{editingGuide === "length" ? "Upload the one image customers use to compare hair lengths." : "Upload the image that belongs to each size."}</p></div><button type="button" onClick={cancelGuideEditor} aria-label="Close editor" className="rounded-lg p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800"><X className="h-5 w-5" /></button></div>
+                    <div className="z-10 flex shrink-0 items-start justify-between border-b border-neutral-200 bg-white px-5 py-4 dark:border-neutral-700 dark:bg-neutral-900 sm:px-6"><div><h3 id="guide-editor-title" className="text-lg font-semibold">Edit {editingGuide} guide</h3><p className="mt-1 text-sm text-neutral-500">{editingGuide === "length" ? "Customers tap a length on this figure to see where it falls." : "Upload the image that belongs to each size."}</p></div><button type="button" onClick={cancelGuideEditor} aria-label="Close editor" className="rounded-lg p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800"><X className="h-5 w-5" /></button></div>
                     <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-6">
                         {saveError && <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">{saveError}</div>}
                         {editingGuide === "length" ? <div className="mx-auto grid max-w-4xl gap-4 lg:grid-cols-2 lg:items-start">
                             <div className="rounded-xl border border-neutral-200 p-4 dark:border-neutral-700">
-                                {guideSettings.lengthGuideImageUrl ? <img src={toProxyUrl(guideSettings.lengthGuideImageUrl)} alt="Length guide preview" className="mx-auto h-72 w-full rounded-lg object-contain" /> : <div className="flex h-72 items-center justify-center rounded-lg border border-dashed border-neutral-300 text-sm text-neutral-400 dark:border-neutral-700">No image uploaded</div>}
-                                <div className="mt-3 flex gap-2"><label className="flex min-h-10 flex-1 cursor-pointer items-center justify-center rounded-lg border border-neutral-300 text-sm font-semibold dark:border-neutral-600">{uploadingGuide === "length" ? "Uploading…" : guideSettings.lengthGuideImageUrl ? "Replace image" : "Upload image"}<input type="file" accept="image/*" disabled={uploadingGuide !== null} className="hidden" onChange={event => { const file = event.target.files?.[0]; if (file) void uploadGuideImage(file); event.target.value = ""; }} /></label>{guideSettings.lengthGuideImageUrl && <button type="button" onClick={() => updateGuides(current => ({ ...current, lengthGuideImageUrl: null, lengthGuideEnabled: false }))} className="rounded-lg px-3 text-sm font-medium text-red-700">Remove</button>}</div>
+                                <div className="flex h-[400px] rounded-lg bg-[#F6F5F1] p-3"><LengthFigure /></div>
                             </div>
                             <section className="rounded-xl border border-neutral-200 p-4 dark:border-neutral-700" aria-labelledby="length-guide-note-title">
                                 <div className="flex items-start gap-4">

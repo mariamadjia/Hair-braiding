@@ -10,7 +10,7 @@ import type { BookingCategory, BookingSubcategory, BookingItem, BookingAddOn } f
 import Navbar from "@/components/Navbar";
 import LengthGuideOverlay from "@/components/LengthGuideOverlay";
 import SizeGuideOverlay from "@/components/SizeGuideOverlay";
-import { guideImageUrl, guideKeyForSize, useGuideSettings } from "@/lib/guides";
+import { guideKeyForSize, useGuideSettings } from "@/lib/guides";
 import { formatPrice, sortLengthOptionsByPrice } from "@/lib/utils/price";
 import { toProxyUrl } from "@/lib/utils/image";
 import { API_BASE_URL } from "@/lib/config/api";
@@ -410,7 +410,7 @@ export default function SubcategoryPageClient({ category, subcategory }: { categ
                             <p className="mt-3 text-sm font-medium text-neutral-900">{selectedItem.pricingMode === "FIXED" ? "Confirm your service." : "Choose your preferred length."}</p>
                             <div className="mt-2 flex flex-wrap gap-x-5">
                             {guides?.sizeGuideEnabled && selectedSizeGuide?.imageUrl && <button type="button" onClick={() => setShowSizeGuide(true)} className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-[#2C1810] underline underline-offset-4"><Rows3 className="h-4 w-4" /> View size guide</button>}
-                            {guides?.lengthGuideEnabled && guides.lengthGuideImageUrl && <button type="button" onClick={() => setShowLengthGuide(true)} className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-[#2C1810] underline decoration-[#2C1810]/40 underline-offset-4 transition hover:decoration-[#2C1810] focus:outline-none focus:ring-2 focus:ring-[#2C1810] focus:ring-offset-2">
+                            {guides?.lengthGuideEnabled && <button type="button" onClick={() => setShowLengthGuide(true)} className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-[#2C1810] underline decoration-[#2C1810]/40 underline-offset-4 transition hover:decoration-[#2C1810] focus:outline-none focus:ring-2 focus:ring-[#2C1810] focus:ring-offset-2">
                                 <Ruler className="h-4 w-4" /> View length guide
                             </button>}
                             </div>
@@ -497,8 +497,8 @@ export default function SubcategoryPageClient({ category, subcategory }: { categ
                                 Book Now{selectedItem.pricingMode === "FIXED" && modalQuote ? ` · ${formatPrice(modalQuote.servicePriceCents / 100)}` : selectedLengthOption?.price ? ` · ${formatPrice(optionPrice(selectedItem, selectedLengthOption, selectedFoundation) + fixedAddOnTotal / 100)}` : ""}
                             </Button>
                         </div>
-                        {showLengthGuide && guides?.lengthGuideImageUrl && <LengthGuideOverlay imageUrl={guideImageUrl(guides.lengthGuideImageUrl)} note={subcategory.lengthGuideNoteEnabled ? subcategory.lengthGuideNote : null} onClose={() => setShowLengthGuide(false)} onShowSize={guides.sizeGuideEnabled && selectedSizeGuide?.imageUrl ? () => { setShowLengthGuide(false); setShowSizeGuide(true); } : undefined} />}
-                        {showSizeGuide && selectedSizeGuide && <SizeGuideOverlay profile={selectedSizeGuide} onClose={() => setShowSizeGuide(false)} onShowLength={guides?.lengthGuideEnabled && guides.lengthGuideImageUrl ? () => { setShowSizeGuide(false); setShowLengthGuide(true); } : undefined} />}
+                        {showLengthGuide && <LengthGuideOverlay selectedLength={selectedLengthOption?.name} note={subcategory.lengthGuideNoteEnabled ? subcategory.lengthGuideNote : null} onClose={() => setShowLengthGuide(false)} onShowSize={guides?.sizeGuideEnabled && selectedSizeGuide?.imageUrl ? () => { setShowLengthGuide(false); setShowSizeGuide(true); } : undefined} />}
+                        {showSizeGuide && selectedSizeGuide && <SizeGuideOverlay profile={selectedSizeGuide} onClose={() => setShowSizeGuide(false)} onShowLength={guides?.lengthGuideEnabled ? () => { setShowSizeGuide(false); setShowLengthGuide(true); } : undefined} />}
                     </div>
                 </div>
             )}

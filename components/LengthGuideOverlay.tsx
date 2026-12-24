@@ -1,9 +1,10 @@
 "use client";
 
-import { ArrowLeft, ZoomIn } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import LengthFigure from "@/components/LengthFigure";
 import { Button } from "@/components/ui/button";
 
-export default function LengthGuideOverlay({ onClose, imageUrl = "/images/length-guide.png", onShowSize, note }: { onClose: () => void; imageUrl?: string; onShowSize?: () => void; note?: string | null }) {
+export default function LengthGuideOverlay({ onClose, selectedLength, onShowSize, note }: { onClose: () => void; selectedLength?: string | null; onShowSize?: () => void; note?: string | null }) {
     return (
         <div
             className="fixed inset-0 z-[60] flex flex-col bg-white text-neutral-900 lg:absolute lg:inset-auto lg:left-[calc(100%+1rem)] lg:top-0 lg:h-full lg:w-[32rem] lg:overflow-hidden lg:rounded-xl lg:border lg:border-neutral-200 lg:shadow-[0_20px_60px_rgb(0,0,0,0.3)]"
@@ -29,20 +30,11 @@ export default function LengthGuideOverlay({ onClose, imageUrl = "/images/length
             </nav>}
 
             <div className="flex min-h-0 flex-1 flex-col overflow-auto bg-[#F6F5F1] px-3 py-4 sm:px-6">
-                <p className="mb-3 flex items-center justify-center gap-2 text-xs text-neutral-500">
-                    <ZoomIn className="h-4 w-4" /> Pinch to zoom
-                </p>
+                <p className="mb-3 text-center text-sm text-neutral-600">Tap a length to see where it falls.</p>
                 {note && <div className="mb-4 rounded-xl border border-[#9a5f62] bg-[#fff8f7] px-4 py-3 text-sm leading-relaxed text-neutral-800" role="note">
                     <span className="font-semibold">NB:</span> {note}
                 </div>}
-                <div className="m-auto flex max-w-4xl items-center justify-center overflow-auto rounded-xl bg-white p-2 shadow-sm sm:p-4">
-                    <img
-                        src={imageUrl}
-                        alt="Hair length guide showing shoulder, armpit, bra-strap, mid-back, waist, hip, tailbone, classic, and mid-thigh lengths"
-                        className="h-auto max-h-[calc(100dvh-10.5rem)] w-auto max-w-full object-contain [touch-action:pinch-zoom]"
-                        draggable={false}
-                    />
-                </div>
+                <LengthFigure selectedLength={selectedLength} />
             </div>
 
             <footer className="shrink-0 border-t border-neutral-200 bg-white p-4 shadow-[0_-10px_24px_rgba(0,0,0,0.06)] sm:px-8">
