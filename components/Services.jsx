@@ -111,16 +111,10 @@ export default async function Services({ bookingCategories = [] }) {
         )}
       </section>
 
-      <section className="bg-[#2C1810] px-4 py-6 text-white sm:px-8 sm:py-[52px]">
-        <div className="mx-auto flex max-w-[1040px] flex-wrap items-center justify-between gap-x-6 gap-y-3.5">
-          <div>
-            <h2 className={`${serif} text-[28px] leading-[1.1] sm:text-[42px]`}>Not sure what to choose?</h2>
-            <p className="mt-2 text-[17px] text-[#EBDCC8]">We&apos;re here to help you find the perfect style.</p>
-          </div>
-          <Link href="/contact" className={`${focus} inline-flex min-h-12 items-center justify-center bg-white px-8 font-semibold text-[#2A150D] transition-colors hover:bg-[#EBDCC8]`}>
-            Contact us
-          </Link>
-        </div>
+      <section className="px-4 pb-9 pt-1 text-center sm:px-8 sm:pb-20 sm:pt-0">
+        <h2 className={`${serif} text-[28px] leading-[1.1] sm:text-[42px]`}>Not sure what to choose?</h2>
+        <p className="mb-4 mt-1.5 text-base text-[#503A30] dark:text-neutral-300 sm:mb-6 sm:mt-2 sm:text-[17px]">We&apos;re here to help you find the perfect style.</p>
+        <Link href="/contact" className={`${darkButton} min-h-12 px-8`}>Contact us</Link>
       </section>
     </div>
   );
