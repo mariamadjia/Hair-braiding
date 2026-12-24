@@ -6,7 +6,7 @@ import { ACADEMY_CLASSES, type AcademyClassId } from "@/lib/academy";
 
 const emptyForm = { firstName: "", lastName: "", phone: "", email: "", website: "" };
 const field =
-  "mt-1.5 h-[52px] w-full rounded-none border-0 border-b border-[#9A4226] bg-white px-0.5 text-[17px] text-[#2A150D] outline-none focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#9A4226]";
+  "mt-1.5 h-[52px] w-full rounded-none border-0 border-b border-[#8F5E15] bg-white px-0.5 text-[17px] text-[#2A150D] outline-none focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#8F5E15]";
 const label = "block text-[15px] font-medium";
 
 export default function WaitlistForm({
@@ -62,7 +62,7 @@ export default function WaitlistForm({
         <p className="mx-auto mb-6 mt-3.5 max-w-[340px] text-[#503A30]">
           We&rsquo;ll contact you about {joined.className} as soon as dates are set.
         </p>
-        <button type="button" onClick={() => setJoined(null)} className="h-12 cursor-pointer border border-[#9A4226] px-5 font-semibold text-[#9A4226]">
+        <button type="button" onClick={() => setJoined(null)} className="h-12 cursor-pointer border border-[#8F5E15] px-5 font-semibold text-[#8F5E15]">
           Join another waitlist
         </button>
       </div>
@@ -106,14 +106,14 @@ export default function WaitlistForm({
         <input name="website" tabIndex={-1} autoComplete="off" value={form.website} onChange={change("website")} />
       </div>
       {error && (
-        <p role="alert" className="border border-[#9A4226] px-4 py-3 text-[16px] font-medium text-[#9A4226]">
+        <p role="alert" className="border border-[#8F5E15] px-4 py-3 text-[16px] font-medium text-[#8F5E15]">
           {error}
         </p>
       )}
       <button
         type="submit"
         disabled={sending}
-        className="mt-2 h-[58px] cursor-pointer bg-[#9A4226] text-[18px] font-semibold text-white outline-none transition-colors hover:bg-[#7F351D] focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#9A4226] disabled:cursor-wait disabled:opacity-80"
+        className="mt-2 h-[58px] cursor-pointer bg-[#8F5E15] text-[18px] font-semibold text-white outline-none transition-colors enabled:hover:bg-[#744B0E] focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#8F5E15] disabled:cursor-wait disabled:opacity-80"
       >
         {sending ? "Saving your spot…" : "Join the waitlist"}
       </button>
