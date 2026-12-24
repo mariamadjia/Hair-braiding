@@ -56,7 +56,7 @@ export default function WaitlistForm({
   if (joined) {
     return (
       <div role="status" className="py-8 text-center">
-        <h3 className="font-[family-name:var(--font-bodoni)] text-[40px] font-medium leading-[1.15] wrap-anywhere">
+        <h3 className="font-[family-name:var(--font-cormorant)] text-[46px] font-medium leading-[1.15] wrap-anywhere">
           You&rsquo;re on the list, {joined.firstName}.
         </h3>
         <p className="mx-auto mb-6 mt-3.5 max-w-[340px] text-[#503A30]">

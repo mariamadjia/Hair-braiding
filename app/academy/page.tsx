@@ -1,12 +1,12 @@
-import { Bodoni_Moda, Figtree } from "next/font/google";
+import { Cormorant_Garamond, Figtree } from "next/font/google";
 import { pageMetadata } from "@/lib/site-metadata";
 import AcademyPageClient from "./AcademyPageClient";
 
-const bodoni = Bodoni_Moda({
-  variable: "--font-bodoni",
+const cormorant = Cormorant_Garamond({
+  variable: "--font-cormorant",
   subsets: ["latin"],
+  weight: "500",
   style: ["normal", "italic"],
-  axes: ["opsz"],
 });
 const figtree = Figtree({ variable: "--font-figtree", subsets: ["latin"] });
 
@@ -19,7 +19,7 @@ export const metadata = pageMetadata(
 
 export default function AcademyPage() {
   return (
-    <div className={`${bodoni.variable} ${figtree.variable}`}>
+    <div className={`${cormorant.variable} ${figtree.variable}`}>
       <AcademyPageClient />
     </div>
   );
