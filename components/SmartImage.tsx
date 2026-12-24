@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import Image from "next/image";
 import { canOptimizeImage } from "@/lib/utils/image";
 
@@ -8,6 +9,7 @@ interface SmartImageProps {
   height: number;
   sizes: string;
   className?: string;
+  style?: CSSProperties;
   preload?: boolean;
 }
 

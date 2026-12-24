@@ -1,27 +1,23 @@
+const block = "animate-pulse bg-[#F3EADC] motion-reduce:animate-none dark:bg-neutral-800";
+
 export default function ServicesLoading() {
   return (
-    <div className="min-h-screen bg-[#F6F5F1] dark:bg-neutral-900 pt-24 md:pt-32">
-      <div className="container mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-        <div className="mb-14 text-center">
-          <div className="mx-auto mb-4 h-4 w-28 animate-pulse rounded bg-neutral-200 dark:bg-neutral-700" />
-          <div className="mx-auto h-12 w-72 animate-pulse rounded bg-neutral-200 dark:bg-neutral-700" />
-        </div>
-
-        <div className="divide-y divide-[#ecdcc0] dark:divide-neutral-700">
-          {[1, 2, 3, 4, 5, 6, 7].map((item) => (
-            <div
-              key={item}
-              className="flex items-center justify-between py-8 md:py-10"
-            >
-              <div className="flex items-center gap-4">
-                <div className="h-14 w-14 animate-pulse rounded-sm bg-neutral-200 dark:bg-neutral-700" />
-                <div className="h-6 w-40 animate-pulse rounded bg-neutral-200 dark:bg-neutral-700" />
-              </div>
-
-              <div className="h-9 w-24 animate-pulse rounded bg-neutral-200 dark:bg-neutral-700" />
+    <div role="status" aria-label="Loading services" className="min-h-screen bg-white dark:bg-neutral-950">
+      <div className="h-[62px] bg-[#2C1810] md:h-[70px]" />
+      <div className="flex flex-col items-center gap-3 px-4 pb-[18px] pt-[22px] sm:pb-11 sm:pt-[60px]">
+        <div className={`${block} h-10 w-72 max-w-full sm:h-16 sm:w-[480px]`} />
+        <div className={`${block} h-5 w-64 max-w-full sm:w-96`} />
+      </div>
+      <div className="mx-auto flex max-w-[1104px] flex-col gap-2.5 px-4 sm:gap-5 sm:px-8">
+        {Array.from({ length: 7 }, (_, index) => (
+          <div key={index} className="grid grid-cols-[104px_minmax(0,1fr)] border border-[#D9BE93] dark:border-neutral-700 sm:grid-cols-[200px_minmax(0,1fr)] lg:grid-cols-[300px_minmax(0,1fr)]">
+            <div className={`${block} h-[140px] sm:h-[210px] lg:h-[250px]`} />
+            <div className="flex flex-col justify-center gap-3 px-4 sm:px-9">
+              <div className={`${block} h-7 w-36 sm:h-10 sm:w-56`} />
+              <div className={`${block} h-4 w-full max-w-sm`} />
             </div>
-          ))}
-        </div>
+          </div>
+        ))}
       </div>
     </div>
   );

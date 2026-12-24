@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Cormorant_Garamond, Figtree } from "next/font/google";
 import Navbar from "@/components/Navbar";
 import Services from "@/components/Services";
 import FooterWrapper from "@/components/FooterWrapper";
@@ -6,6 +7,9 @@ import StructuredData from "@/components/StructuredData";
 import { readBookingData } from "@/lib/categories-store";
 import { salonId } from "@/lib/structured-data";
 import { pageMetadata } from "@/lib/site-metadata";
+
+const cormorant = Cormorant_Garamond({ variable: "--font-cormorant", subsets: ["latin"], weight: "500" });
+const figtree = Figtree({ variable: "--font-figtree", subsets: ["latin"] });
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -51,7 +55,9 @@ export default async function ServicesPage() {
         <>
             <StructuredData data={servicesStructuredData} />
             <Navbar />
-            <Services />
+            <main className={`${cormorant.variable} ${figtree.variable}`}>
+                <Services bookingCategories={categories} />
+            </main>
             <FooterWrapper />
         </>
     );
