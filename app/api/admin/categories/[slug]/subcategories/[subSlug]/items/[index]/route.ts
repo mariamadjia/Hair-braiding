@@ -1,17 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
-import { backendAuthHeaders, isAuthorized } from "@/lib/utils/admin-route";
+import { backendAuthHeaders, isAuthorized, revalidatePublicServices } from "@/lib/utils/admin-route";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
-
-function revalidatePublicBookingPages(slug: string, subSlug: string) {
-    revalidatePath("/services");
-    revalidatePath("/booking");
-    revalidatePath("/booking/[slug]", "page");
-    revalidatePath("/booking/[slug]/[subSlug]", "page");
-    revalidatePath(`/booking/${slug}`);
-    revalidatePath(`/booking/${slug}/${subSlug}`);
-}
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ slug: string; subSlug: string; index: string }> }) {
     console.log('[DELETE ITEM] Request received');
@@ -47,7 +37,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ s
         }
         
         console.log('[DELETE ITEM] Item deleted successfully');
-        revalidatePublicBookingPages(slug, subSlug);
+        revalidatePublicServices(slug, subSlug);
         return NextResponse.json({ success: true, archived: true });
     } catch (error) {
         console.error('[DELETE ITEM] Failed to delete item:', error);

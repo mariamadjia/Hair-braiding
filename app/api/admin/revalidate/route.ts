@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
+import { revalidatePublicServices } from "@/lib/utils/admin-route";
 
 function isAuthorized(req: NextRequest) {
     const authHeader = req.headers.get("authorization");
@@ -11,10 +11,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    revalidatePath("/services");
-    revalidatePath("/booking");
-    revalidatePath("/booking/[slug]", "page");
-    revalidatePath("/booking/[slug]/[subSlug]", "page");
+    revalidatePublicServices();
 
     return NextResponse.json({ revalidated: true });
 }

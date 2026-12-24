@@ -44,3 +44,19 @@ export function itemPriceRangeLabel(item: BookingItem): string | null {
 export function subcategoryPriceRangeLabel(subcategory: BookingSubcategory): string | null {
     return priceRangeLabel((subcategory.items ?? []).flatMap(itemPrices));
 }
+
+const LENGTH_NAME = /shoulder|arm\s*-?pit|bra\b|back|waist|hip|tailbone|butt|length/i;
+
+/** Says what a price range depends on, or null when there is only one price. */
+export function priceVariationLabel(items: BookingItem[]): string | null {
+    if (new Set(items.flatMap(itemPrices)).size < 2) return null;
+    const bySize = items.filter(item => itemPrices(item).length > 0).length > 1;
+    const byLength = items.some(item => {
+        const lengths = (item.lengthOptions ?? []).filter(option => LENGTH_NAME.test(option.name ?? ""));
+        return lengths.length > 1;
+    });
+    if (bySize && byLength) return "Varies by size and length";
+    if (bySize) return "Varies by size";
+    if (byLength) return "Varies by length";
+    return "Varies by option";
+}

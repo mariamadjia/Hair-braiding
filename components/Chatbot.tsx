@@ -7,8 +7,12 @@ import { X, Send, Image as ImageIcon, MessageCircle } from 'lucide-react';
 import { API_BASE_URL } from '@/lib/config/api';
 import { IMAGE_UPLOAD_ACCEPT, normalizeImageForUpload } from '@/lib/utils/imageUpload';
 
+// The greeting covers the lower right corner, where these pages keep their links.
+const PAGES_WITHOUT_GREETING = ['/checkout', '/pricing'];
+
 export default function Chatbot() {
   const pathname = usePathname();
+  const greetingAllowed = !PAGES_WITHOUT_GREETING.includes(pathname ?? '');
   const [isOpen, setIsOpen] = useState(false);
   const [showWelcome, setShowWelcome] = useState(true);
   const [showPrompt, setShowPrompt] = useState(false);
@@ -32,7 +36,7 @@ export default function Chatbot() {
 
   // Let the assistant peek in once, then quietly return to the idle launcher.
   useEffect(() => {
-    if (!isMounted || isOpen || pathname === '/checkout' || hasPlayedGreeting.current) return;
+    if (!isMounted || isOpen || !greetingAllowed || hasPlayedGreeting.current) return;
 
     hasPlayedGreeting.current = true;
     const appearTimer = window.setTimeout(() => setShowPrompt(true), 4500);
@@ -41,8 +45,9 @@ export default function Chatbot() {
     return () => {
       window.clearTimeout(appearTimer);
       window.clearTimeout(disappearTimer);
+      setShowPrompt(false);
     };
-  }, [isOpen, isMounted, pathname]);
+  }, [isOpen, isMounted, greetingAllowed]);
 
   // Don't render on admin pages (after all hooks)
   if (pathname?.startsWith('/admin')) {
@@ -135,7 +140,7 @@ export default function Chatbot() {
     return (
       <>
         {/* Assistant peeks in, greets the visitor, then fades back to idle. */}
-        {showPrompt && pathname !== '/checkout' && (
+        {showPrompt && greetingAllowed && (
           <div className="chat-assistant-peek fixed bottom-7 right-3 z-40 h-[310px] w-[235px] origin-bottom-right motion-reduce:animate-none sm:right-5">
             <div className="absolute bottom-[164px] right-0 z-20 w-[200px] rounded-2xl rounded-br-md border border-[#eadfd4] bg-[#fffaf5] px-4 py-3 shadow-[0_12px_35px_rgba(44,24,16,.16)]">
               <button
@@ -168,7 +173,7 @@ export default function Chatbot() {
             setShowWelcome(true);
             setShowPrompt(false);
           }}
-          className={`fixed bottom-6 z-50 rounded-full border border-white/20 bg-gradient-to-br from-[#2C1810] to-[#4a3828] p-4 text-white shadow-[0_10px_28px_rgba(44,24,16,.3)] transition-all duration-500 hover:scale-110 hover:shadow-2xl ${showPrompt ? 'right-[158px]' : 'right-6'}`}
+          className={`fixed bottom-6 z-50 rounded-full border border-white/20 bg-gradient-to-br from-[#2C1810] to-[#4a3828] p-4 text-white shadow-[0_10px_28px_rgba(44,24,16,.3)] transition-all duration-500 hover:scale-110 hover:shadow-2xl ${showPrompt && greetingAllowed ? 'right-[158px]' : 'right-6'}`}
           aria-label="Open chat"
         >
           <MessageCircle className="h-6 w-6" strokeWidth={1.8} />
