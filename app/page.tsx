@@ -4,13 +4,17 @@ import Services from "@/components/Services"
 import HeroWrapper from "@/components/HeroWrapper"
 import Welcome from "@/components/Welcome"
 import Gallery from "@/components/Gallery"
-import FlipBook from "@/components/FlipBook3D"
+import BraidBook from "@/components/braid-book/BraidBook"
 import ReviewSpotlight from "@/components/ReviewSpotlight"
 import FooterWrapper from "@/components/FooterWrapper"
 import StructuredData from "@/components/StructuredData"
+import { bookingPrices } from "@/lib/braid-book"
+import { readBookingData } from "@/lib/categories-store"
 import { salonStructuredData } from "@/lib/structured-data"
 
-export default function Home() {
+export default async function Home() {
+  const prices = bookingPrices(await readBookingData({ revalidateSeconds: 300 }));
+
   return (
     <>
       <StructuredData data={salonStructuredData} />
@@ -19,7 +23,7 @@ export default function Home() {
       <HeroWrapper />
       <Welcome />
       <Gallery />
-      <FlipBook />
+      <BraidBook prices={prices} />
       <ReviewSpotlight />
       <FooterWrapper />
     </>

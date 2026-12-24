@@ -44,6 +44,7 @@ export async function readBookingData(options?: { revalidateSeconds?: number }):
             ...(options?.revalidateSeconds
                 ? { next: { revalidate: options.revalidateSeconds } }
                 : { cache: "no-store" as const }),
+            signal: AbortSignal.timeout(15000),
         });
         
         if (!response.ok) {

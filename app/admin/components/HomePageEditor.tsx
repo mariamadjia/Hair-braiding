@@ -6,9 +6,9 @@ import Hero from "@/components/Hero";
 import Welcome from "@/components/Welcome";
 import Gallery from "@/components/Gallery";
 import Footer from "@/components/Footer";
-import FlipBook3D from "@/components/FlipBook3D";
 import { API_BASE_URL } from "@/lib/config/api";
-import { BRAID_BOOK_COVER, BRAID_BOOK_END_PAGE, BRAID_BOOK_STYLES } from "@/lib/braid-book-data";
+import { cleanBraidBook, DEFAULT_BRAID_BOOK, parseBraidBook } from "@/lib/braid-book";
+import { BraidBookEditor } from "./BraidBookEditor";
 import {
   fetchCategoryDisplayPhotos,
   getDisplayImages,
@@ -38,18 +38,6 @@ interface HeroImage {
   focalPosition: 'top' | 'center' | 'bottom';
 }
 
-interface BraidBookStyle {
-  id: number;
-  title: string;
-  name: string;
-  image: string;
-  subtitle: string;
-  wearTime: string;
-  styleLink: string;
-  preserveTips: string[];
-  bestFor: string[];
-}
-
 export function HomePageEditor() {
   const [heroImages, setHeroImages] = useState<HeroImage[]>([]);
   const [heroVideoSrc, setHeroVideoSrc] = useState<string>('');
@@ -66,13 +54,8 @@ export function HomePageEditor() {
   const [footerVideoSrc, setFooterVideoSrc] = useState('/Footer/IMG_2004.m4v');
   const [isFooterVideoEditOpen, setIsFooterVideoEditOpen] = useState(false);
   const [footerVideoUploading, setFooterVideoUploading] = useState(false);
-  const [braidBookStyles, setBraidBookStyles] = useState<BraidBookStyle[]>(
-    () => structuredClone(BRAID_BOOK_STYLES) as BraidBookStyle[]
-  );
-  const [braidBookCover, setBraidBookCover] = useState(() => ({ ...BRAID_BOOK_COVER }));
-  const [braidBookEndPage, setBraidBookEndPage] = useState(() => structuredClone(BRAID_BOOK_END_PAGE));
+  const [braidBook, setBraidBook] = useState(DEFAULT_BRAID_BOOK);
   const [savingBraidBook, setSavingBraidBook] = useState(false);
-  const [expandedBraidStyle, setExpandedBraidStyle] = useState<number | null>(null);
   const [welcomeItems, setWelcomeItems] = useState<WelcomeItem[]>([
     { type: 'video', src: '/welcome/video1.m4v', label: 'Join us Today', alt: 'In-studio bookings', link: '/join-us' },
     { type: 'video', src: '/welcome/video2.m4v', label: 'Book us now', alt: 'Book us now', link: '/services' },
@@ -372,19 +355,7 @@ export function HomePageEditor() {
         }
       }
 
-      if (data.braidBookStyles) {
-        const parsed = JSON.parse(data.braidBookStyles);
-        const styles = Array.isArray(parsed) ? parsed : parsed?.styles;
-        if (Array.isArray(styles) && styles.length > 0) {
-          setBraidBookStyles(styles);
-        }
-        if (!Array.isArray(parsed) && parsed?.cover) {
-          setBraidBookCover({ ...BRAID_BOOK_COVER, ...parsed.cover });
-        }
-        if (!Array.isArray(parsed) && parsed?.endPage) {
-          setBraidBookEndPage({ ...BRAID_BOOK_END_PAGE, ...parsed.endPage });
-        }
-      }
+      if (data.braidBookStyles) setBraidBook(parseBraidBook(data.braidBookStyles));
     } catch (error) {
       console.error("Failed to load homepage settings:", error);
       throw error;
@@ -1040,21 +1011,11 @@ export function HomePageEditor() {
     }
   };
 
-  const updateBraidBookStyle = (
-    index: number,
-    field: keyof BraidBookStyle,
-    value: string | string[]
-  ) => {
-    setBraidBookStyles((styles) =>
-      styles.map((style, styleIndex) =>
-        styleIndex === index
-          ? { ...style, [field]: value, ...(field === 'name' ? { title: value as string } : {}) }
-          : style
-      )
-    );
-  };
-
   const saveBraidBookStyles = async () => {
+    if (braidBook.styles.some((style) => !style.name.trim())) {
+      setStatusMessage('Every style in the Braid Book needs a name. Add it, then save again.');
+      return;
+    }
     setSavingBraidBook(true);
     setStatusMessage('');
     try {
@@ -1065,7 +1026,7 @@ export function HomePageEditor() {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ braidBookStyles: JSON.stringify({ cover: braidBookCover, styles: braidBookStyles, endPage: braidBookEndPage }) }),
+        body: JSON.stringify({ braidBookStyles: JSON.stringify(cleanBraidBook(braidBook)) }),
       });
       if (!response.ok) throw new Error(`Braid Book save failed (${response.status})`);
       const saved = await response.json();
@@ -1096,12 +1057,10 @@ export function HomePageEditor() {
       if (!response.ok) throw new Error(`Image upload failed (${response.status})`);
       const uploaded = await response.json();
       const imageUrl = uploaded.imageUrl || uploaded.url;
-      if (styleId === 0) {
-        setBraidBookCover((current) => ({ ...current, image: imageUrl }));
-      } else {
-        const index = braidBookStyles.findIndex((style) => style.id === styleId);
-        if (index >= 0) updateBraidBookStyle(index, 'image', imageUrl);
-      }
+      setBraidBook((book) => ({
+        ...book,
+        styles: book.styles.map((style) => (style.id === styleId ? { ...style, image: imageUrl } : style)),
+      }));
       setStatusMessage('Image uploaded. Save the Braid Book to publish it.');
     } catch (error) {
       console.error('Failed to upload Braid Book image:', error);
@@ -1214,7 +1173,7 @@ export function HomePageEditor() {
                     Braid Book Editor
                   </h2>
                   <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-                    Edit the eight public book spreads, care tips, images, and booking destinations.
+                    Turn to a page, change it below, then save. Nothing changes on the website until you save.
                   </p>
                 </div>
                 <button
@@ -1227,104 +1186,17 @@ export function HomePageEditor() {
                 </button>
               </div>
 
-              <div className="overflow-hidden rounded-lg border border-neutral-200 bg-[#F6F5F1] dark:border-neutral-700">
-                {/* @ts-ignore - shared JavaScript component exposes admin-only props */}
-                <FlipBook3D
-                  editMode
-                  styles={braidBookStyles}
-                  cover={braidBookCover}
-                  onChangeCover={(field: string, value: string) => setBraidBookCover((current) => ({ ...current, [field]: value }))}
-                  endPage={braidBookEndPage}
-                  onChangeEndPage={(field: string, value: string | string[][]) => setBraidBookEndPage((current) => ({ ...current, [field]: value }))}
-                  onChangeStyle={(id: number, field: string, value: string | string[]) => {
-                    const index = braidBookStyles.findIndex((style) => style.id === id);
-                    if (index >= 0) updateBraidBookStyle(index, field as keyof BraidBookStyle, value);
-                  }}
-                  onImageFile={(id: number, file: File) => void uploadBraidBookImage(id, file)}
-                  onSave={() => void saveBraidBookStyles()}
-                  isSaving={savingBraidBook}
-                />
+              <BraidBookEditor
+                content={braidBook}
+                onChange={setBraidBook}
+                onImageFile={(id, file) => void uploadBraidBookImage(id, file)}
+              />
+              <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
+                <p className="text-sm text-neutral-500 dark:text-neutral-400" aria-live="polite">{statusMessage}</p>
+                <button type="button" onClick={() => void saveBraidBookStyles()} disabled={savingBraidBook} className="min-h-11 rounded-sm bg-neutral-900 px-5 text-sm font-medium text-white hover:bg-neutral-800 disabled:cursor-wait disabled:opacity-60 dark:bg-white dark:text-neutral-900">
+                  {savingBraidBook ? 'Saving…' : 'Save Braid Book'}
+                </button>
               </div>
-
-              {expandedBraidStyle !== null && (() => {
-                const index = braidBookStyles.findIndex((style) => style.id === expandedBraidStyle);
-                const style = braidBookStyles[index];
-                if (!style || index < 0) return null;
-                return (
-                  <div className="mt-5 rounded-lg border border-neutral-200 bg-neutral-50 p-4 dark:border-neutral-700 dark:bg-neutral-900">
-                    <div className="mb-4 flex items-center justify-between gap-3">
-                      <div>
-                        <h3 className="font-semibold text-neutral-900 dark:text-white">Edit {style.name}</h3>
-                        <p className="text-xs text-neutral-500">Changes appear in the book immediately.</p>
-                      </div>
-                      <button type="button" onClick={() => setExpandedBraidStyle(null)} aria-label="Close spread editor" className="h-10 w-10 rounded border border-neutral-300 dark:border-neutral-600">×</button>
-                    </div>
-                    <div className="grid gap-4 md:grid-cols-2">
-                          {([
-                            ['name', 'Style name'],
-                            ['subtitle', 'Photo subtitle'],
-                            ['wearTime', 'Wear time'],
-                            ['image', 'Image URL'],
-                            ['styleLink', 'Booking link'],
-                          ] as const).map(([field, label]) => (
-                            <label key={field} className={field === 'image' || field === 'styleLink' ? 'md:col-span-2' : ''}>
-                              <span className="mb-1 block text-xs font-medium text-neutral-600 dark:text-neutral-300">{label}</span>
-                              <input
-                                value={style[field]}
-                                onChange={(event) => updateBraidBookStyle(index, field, event.target.value)}
-                                className="min-h-11 w-full rounded border border-neutral-300 bg-white px-3 text-sm text-neutral-900 focus:border-neutral-900 dark:border-neutral-600 dark:bg-neutral-900 dark:text-white"
-                              />
-                            </label>
-                          ))}
-                          <label>
-                            <span className="mb-1 block text-xs font-medium text-neutral-600 dark:text-neutral-300">Best for — one per line</span>
-                            <textarea
-                              rows={4}
-                              value={style.bestFor.join('\n')}
-                              onChange={(event) => updateBraidBookStyle(index, 'bestFor', event.target.value.split('\n').filter(Boolean))}
-                              className="w-full rounded border border-neutral-300 bg-white p-3 text-sm dark:border-neutral-600 dark:bg-neutral-900 dark:text-white"
-                            />
-                          </label>
-                          <label>
-                            <span className="mb-1 block text-xs font-medium text-neutral-600 dark:text-neutral-300">Care tips — one per line</span>
-                            <textarea
-                              rows={4}
-                              value={style.preserveTips.join('\n')}
-                              onChange={(event) => updateBraidBookStyle(index, 'preserveTips', event.target.value.split('\n').filter(Boolean))}
-                              className="w-full rounded border border-neutral-300 bg-white p-3 text-sm dark:border-neutral-600 dark:bg-neutral-900 dark:text-white"
-                            />
-                          </label>
-                    </div>
-                    <div className="mt-4 flex flex-wrap justify-between gap-3 border-t border-neutral-200 pt-4 dark:border-neutral-700">
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          disabled={index === 0}
-                          onClick={() => setBraidBookStyles((items) => {
-                            const next = [...items];
-                            [next[index - 1], next[index]] = [next[index], next[index - 1]];
-                            return next;
-                          })}
-                          className="min-h-11 rounded border border-neutral-300 px-4 text-sm disabled:opacity-30 dark:border-neutral-600"
-                        >Move earlier</button>
-                        <button
-                          type="button"
-                          disabled={index === braidBookStyles.length - 1}
-                          onClick={() => setBraidBookStyles((items) => {
-                            const next = [...items];
-                            [next[index], next[index + 1]] = [next[index + 1], next[index]];
-                            return next;
-                          })}
-                          className="min-h-11 rounded border border-neutral-300 px-4 text-sm disabled:opacity-30 dark:border-neutral-600"
-                        >Move later</button>
-                      </div>
-                      <button type="button" onClick={() => void saveBraidBookStyles()} disabled={savingBraidBook} className="min-h-11 rounded bg-neutral-900 px-5 text-sm font-medium text-white disabled:opacity-60 dark:bg-white dark:text-neutral-900">
-                        {savingBraidBook ? 'Saving…' : 'Save changes'}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })()}
             </div>
           </section>
 
