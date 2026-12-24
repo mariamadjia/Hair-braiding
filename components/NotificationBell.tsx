@@ -213,19 +213,22 @@ export function NotificationBell({
         setError("");
         try {
             const headers = { Authorization: `Bearer ${token}` };
-            const [response, chatsResponse, applicationsResponse] = await Promise.all([
+            const [response, chatsResponse, applicationsResponse, waitlistResponse] = await Promise.all([
                 fetch("/api/appointments", { headers, cache: "no-store" }),
                 fetch(`${API_BASE_URL}/api/chat/messages`, { headers, cache: "no-store" }),
                 fetch(`${API_BASE_URL}/api/admin/braider-applications`, { headers, cache: "no-store" }),
+                fetch(`${API_BASE_URL}/api/admin/class-waitlist`, { headers, cache: "no-store" }),
             ]);
             const body = await response.json().catch(() => null);
             if (!response.ok) throw new Error(body?.error || "Notifications could not be loaded.");
             setAppointments(Array.isArray(body) ? body : body?.content ?? []);
             const chats = chatsResponse.ok ? await chatsResponse.json().catch(() => []) : [];
             const applications = applicationsResponse.ok ? await applicationsResponse.json().catch(() => []) : [];
+            const waitlist = waitlistResponse.ok ? await waitlistResponse.json().catch(() => []) : [];
             setInboxItems([
                 ...(Array.isArray(chats) ? chats : []),
                 ...(Array.isArray(applications) ? applications : []),
+                ...(Array.isArray(waitlist) ? waitlist : []),
             ]);
         } catch (err) {
             setError(err instanceof Error ? err.message : "Notifications could not be loaded.");
@@ -278,8 +281,8 @@ export function NotificationBell({
             id: "inbox-unread",
             title: inboxUnreadCount === 1 ? "New inbox message" : `${inboxUnreadCount} new inbox items`,
             description: inboxUnreadCount === 1
-                ? "A website message or braider application is waiting for you."
-                : "Website messages or braider applications are waiting for you.",
+                ? "A website message, braider application or class sign-up is waiting for you."
+                : "Website messages, braider applications or class sign-ups are waiting for you.",
             timestamp: newestTimestamp,
             actionLabel: "Open inbox",
             icon: Inbox,

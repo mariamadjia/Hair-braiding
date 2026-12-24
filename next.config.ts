@@ -66,6 +66,10 @@ const nextConfig: NextConfig = {
         search: '',
       },
       {
+        pathname: '/academy/**',
+        search: '',
+      },
+      {
         pathname: '/chatbot-robot.png',
         search: '',
       },

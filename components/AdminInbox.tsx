@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   BriefcaseBusiness,
   Check,
+  GraduationCap,
   Loader2,
   Mail,
   MessageCircle,
@@ -40,9 +41,20 @@ type Application = {
   createdAt: string;
   photos: string[];
 };
+type WaitlistEntry = {
+  id: number;
+  name: string;
+  email: string;
+  phone: string;
+  className: string;
+  status: string;
+  read: boolean;
+  adminNotes?: string;
+  createdAt: string;
+};
 type Item = {
   key: string;
-  kind: "CHAT" | "APPLICATION";
+  kind: "CHAT" | "APPLICATION" | "WAITLIST";
   id: number;
   name: string;
   email: string;
@@ -52,7 +64,19 @@ type Item = {
   read: boolean;
   chat?: Chat;
   application?: Application;
+  waitlist?: WaitlistEntry;
 };
+
+const KIND_LABELS = {
+  CHAT: "Website message",
+  APPLICATION: "Braider application",
+  WAITLIST: "Class waitlist",
+} as const;
+const KIND_ICONS = {
+  CHAT: MessageCircle,
+  APPLICATION: BriefcaseBusiness,
+  WAITLIST: GraduationCap,
+} as const;
 
 const date = (value: string) =>
   new Intl.DateTimeFormat("en-US", {
@@ -61,9 +85,10 @@ const date = (value: string) =>
   }).format(new Date(`${value.replace(/Z$/, "")}Z`));
 
 export default function AdminInbox({ onUnreadCountChange }: { onUnreadCountChange?: (count: number) => void }) {
-  const [tab, setTab] = useState<"ALL" | "CHAT" | "APPLICATION">("ALL");
+  const [tab, setTab] = useState<"ALL" | Item["kind"]>("ALL");
   const [chats, setChats] = useState<Chat[]>([]),
-    [applications, setApplications] = useState<Application[]>([]);
+    [applications, setApplications] = useState<Application[]>([]),
+    [waitlist, setWaitlist] = useState<WaitlistEntry[]>([]);
   const [selected, setSelected] = useState<string | null>(null),
     [loading, setLoading] = useState(true),
     [saving, setSaving] = useState(false),
@@ -79,7 +104,7 @@ export default function AdminInbox({ onUnreadCountChange }: { onUnreadCountChang
     setLoading(true);
     setError("");
     try {
-      const [chatResponse, applicationResponse] = await Promise.all([
+      const [chatResponse, applicationResponse, waitlistResponse] = await Promise.all([
         fetch(`${API_BASE_URL}/api/chat/messages`, {
           headers: headers(),
           cache: "no-store",
@@ -88,11 +113,19 @@ export default function AdminInbox({ onUnreadCountChange }: { onUnreadCountChang
           headers: headers(),
           cache: "no-store",
         }),
+        fetch(`${API_BASE_URL}/api/admin/class-waitlist`, {
+          headers: headers(),
+          cache: "no-store",
+        }),
       ]);
       if (!chatResponse.ok || !applicationResponse.ok)
         throw new Error("Inbox could not be loaded.");
       setChats(await chatResponse.json());
       setApplications(await applicationResponse.json());
+      // Messages and applications stay usable if only the waitlist fails.
+      if (!waitlistResponse.ok)
+        throw new Error("The class waitlist could not be loaded.");
+      setWaitlist(await waitlistResponse.json());
     } catch (reason) {
       setError(
         reason instanceof Error ? reason.message : "Inbox could not be loaded.",
@@ -107,9 +140,10 @@ export default function AdminInbox({ onUnreadCountChange }: { onUnreadCountChang
   useEffect(() => {
     onUnreadCountChange?.(
       chats.filter((chat) => !chat.read).length +
-        applications.filter((application) => !application.read).length,
+        applications.filter((application) => !application.read).length +
+        waitlist.filter((entry) => !entry.read).length,
     );
-  }, [applications, chats, onUnreadCountChange]);
+  }, [applications, chats, waitlist, onUnreadCountChange]);
   const items = useMemo<Item[]>(
     () =>
       [
@@ -137,10 +171,22 @@ export default function AdminInbox({ onUnreadCountChange }: { onUnreadCountChang
           read: application.read,
           application,
         })),
+        ...waitlist.map((entry) => ({
+          key: `WAITLIST-${entry.id}`,
+          kind: "WAITLIST" as const,
+          id: entry.id,
+          name: entry.name,
+          email: entry.email,
+          phone: entry.phone,
+          preview: entry.className,
+          createdAt: entry.createdAt,
+          read: entry.read,
+          waitlist: entry,
+        })),
       ]
         .filter((item) => tab === "ALL" || item.kind === tab)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-    [chats, applications, tab],
+    [chats, applications, waitlist, tab],
   );
   const current =
     items.find((item) => item.key === selected) ?? items[0] ?? null;
@@ -169,6 +215,24 @@ export default function AdminInbox({ onUnreadCountChange }: { onUnreadCountChang
       setSaving(false);
     }
   };
+  const patchWaitlist = async (id: number, body: Record<string, unknown>) => {
+    setSaving(true);
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/admin/class-waitlist/${id}`,
+        { method: "PATCH", headers: headers(), body: JSON.stringify(body) },
+      );
+      if (!response.ok) throw new Error();
+      const updated = await response.json();
+      setWaitlist((values) =>
+        values.map((value) => (value.id === id ? updated : value)),
+      );
+    } catch {
+      setError("The waitlist could not be updated.");
+    } finally {
+      setSaving(false);
+    }
+  };
   const open = async (item: Item) => {
     setSelected(item.key);
     if (item.read) return;
@@ -182,7 +246,9 @@ export default function AdminInbox({ onUnreadCountChange }: { onUnreadCountChang
           value.id === item.id ? { ...value, read: true } : value,
         ),
       );
-    } else await patchApplication(item.id, { read: true });
+    } else if (item.kind === "WAITLIST")
+      await patchWaitlist(item.id, { read: true });
+    else await patchApplication(item.id, { read: true });
   };
   if (loading)
     return (
@@ -196,7 +262,7 @@ export default function AdminInbox({ onUnreadCountChange }: { onUnreadCountChang
         <div>
           <h2 className="font-serif text-3xl">Inbox</h2>
           <p className="mt-1 text-sm text-neutral-500">
-            Website messages and braider applications in one place.
+            Website messages, braider applications and the class waitlist in one place.
           </p>
         </div>
         <Button variant="outline" onClick={() => void load()}>
@@ -209,21 +275,23 @@ export default function AdminInbox({ onUnreadCountChange }: { onUnreadCountChang
           {error}
         </div>
       )}
-      <div className="mb-4 flex gap-5 border-b">
-        {(["ALL", "CHAT", "APPLICATION"] as const).map((value) => (
+      <div className="mb-4 flex gap-5 overflow-x-auto border-b">
+        {(["ALL", "CHAT", "APPLICATION", "WAITLIST"] as const).map((value) => (
           <button
             key={value}
             onClick={() => {
               setTab(value);
               setSelected(null);
             }}
-            className={`border-b-2 px-1 pb-3 text-sm font-semibold ${tab === value ? "border-[#8B4D30] text-[#7A4028]" : "border-transparent text-neutral-500"}`}
+            className={`shrink-0 border-b-2 px-1 pb-3 text-sm font-semibold ${tab === value ? "border-[#8B4D30] text-[#7A4028]" : "border-transparent text-neutral-500"}`}
           >
             {value === "ALL"
               ? "All"
               : value === "CHAT"
                 ? "Website messages"
-                : "Braider applications"}
+                : value === "APPLICATION"
+                  ? "Braider applications"
+                  : `Class waitlist (${waitlist.length})`}
           </button>
         ))}
       </div>
@@ -234,7 +302,9 @@ export default function AdminInbox({ onUnreadCountChange }: { onUnreadCountChang
               No messages yet.
             </p>
           ) : (
-            items.map((item) => (
+            items.map((item) => {
+              const KindIcon = KIND_ICONS[item.kind];
+              return (
               <button
                 key={item.key}
                 onClick={() => void open(item)}
@@ -242,11 +312,7 @@ export default function AdminInbox({ onUnreadCountChange }: { onUnreadCountChang
               >
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-2 text-sm font-semibold">
-                    {item.kind === "CHAT" ? (
-                      <MessageCircle className="h-4 w-4" />
-                    ) : (
-                      <BriefcaseBusiness className="h-4 w-4" />
-                    )}
+                    <KindIcon className="h-4 w-4 shrink-0" />
                     {item.name}
                   </span>
                   {!item.read && (
@@ -264,7 +330,8 @@ export default function AdminInbox({ onUnreadCountChange }: { onUnreadCountChang
                   {date(item.createdAt)}
                 </p>
               </button>
-            ))
+              );
+            })
           )}
         </aside>
         <section className="min-w-0 overflow-y-auto p-5 sm:p-7">
@@ -272,9 +339,7 @@ export default function AdminInbox({ onUnreadCountChange }: { onUnreadCountChang
             <>
               <div className="border-b pb-5">
                 <p className="text-xs font-semibold uppercase tracking-[.16em] text-[#9A5A3A]">
-                  {current.kind === "CHAT"
-                    ? "Website message"
-                    : "Braider application"}
+                  {KIND_LABELS[current.kind]}
                 </p>
                 <h3 className="mt-1 font-serif text-3xl">{current.name}</h3>
                 <p className="mt-2 text-sm text-neutral-500">
@@ -330,6 +395,13 @@ export default function AdminInbox({ onUnreadCountChange }: { onUnreadCountChang
                   onPatch={(body) => void patchApplication(current.id, body)}
                 />
               )}
+              {current.waitlist && (
+                <WaitlistView
+                  entry={current.waitlist}
+                  saving={saving}
+                  onPatch={(body) => void patchWaitlist(current.id, body)}
+                />
+              )}
             </>
           ) : (
             <div className="flex h-full items-center justify-center text-sm text-neutral-500">
@@ -351,11 +423,6 @@ function ApplicationView({
   saving: boolean;
   onPatch: (body: Record<string, unknown>) => void;
 }) {
-  const [notes, setNotes] = useState(application.adminNotes ?? "");
-  useEffect(
-    () => setNotes(application.adminNotes ?? ""),
-    [application.id, application.adminNotes],
-  );
   return (
     <div className="mt-6 space-y-6">
       <dl className="grid gap-4 rounded-xl bg-neutral-50 p-5 sm:grid-cols-2">
@@ -415,6 +482,66 @@ function ApplicationView({
           </div>
         </div>
       )}
+      <PrivateNotes
+        key={application.id}
+        saved={application.adminNotes}
+        saving={saving}
+        onSave={(adminNotes) => onPatch({ adminNotes })}
+      />
+    </div>
+  );
+}
+
+function WaitlistView({
+  entry,
+  saving,
+  onPatch,
+}: {
+  entry: WaitlistEntry;
+  saving: boolean;
+  onPatch: (body: Record<string, unknown>) => void;
+}) {
+  return (
+    <div className="mt-6 space-y-6">
+      <dl className="rounded-xl bg-neutral-50 p-5">
+        <dt className="text-xs text-neutral-500">Class</dt>
+        <dd className="font-medium">{entry.className}</dd>
+      </dl>
+      <label className="block">
+        <span className="text-sm font-semibold">Waitlist status</span>
+        <select
+          value={entry.status}
+          onChange={(event) => onPatch({ status: event.target.value })}
+          className="mt-2 block h-11 w-full max-w-xs rounded-lg border px-3"
+        >
+          <option value="NEW">New</option>
+          <option value="CONTACTED">Contacted</option>
+          <option value="ENROLLED">Enrolled</option>
+          <option value="CLOSED">Not interested</option>
+        </select>
+      </label>
+      <PrivateNotes
+        key={entry.id}
+        saved={entry.adminNotes}
+        saving={saving}
+        onSave={(adminNotes) => onPatch({ adminNotes })}
+      />
+    </div>
+  );
+}
+
+function PrivateNotes({
+  saved,
+  saving,
+  onSave,
+}: {
+  saved?: string;
+  saving: boolean;
+  onSave: (notes: string) => void;
+}) {
+  const [notes, setNotes] = useState(saved ?? "");
+  return (
+    <div>
       <label className="block">
         <span className="text-sm font-semibold">Private notes</span>
         <textarea
@@ -423,19 +550,15 @@ function ApplicationView({
           rows={5}
           className="mt-2 w-full rounded-xl border p-4"
         />
-        <Button
-          className="mt-2"
-          disabled={saving}
-          onClick={() => onPatch({ adminNotes: notes })}
-        >
-          {saving ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          ) : (
-            <Check className="mr-2 h-4 w-4" />
-          )}
-          Save notes
-        </Button>
       </label>
+      <Button className="mt-2" disabled={saving} onClick={() => onSave(notes)}>
+        {saving ? (
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+        ) : (
+          <Check className="mr-2 h-4 w-4" />
+        )}
+        Save notes
+      </Button>
     </div>
   );
 }

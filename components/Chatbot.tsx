@@ -8,7 +8,7 @@ import { API_BASE_URL } from '@/lib/config/api';
 import { IMAGE_UPLOAD_ACCEPT, normalizeImageForUpload } from '@/lib/utils/imageUpload';
 
 // The greeting covers the lower right corner, where these pages keep their links.
-const PAGES_WITHOUT_GREETING = ['/checkout', '/pricing'];
+const PAGES_WITHOUT_GREETING = ['/checkout', '/pricing', '/academy'];
 
 export default function Chatbot() {
   const pathname = usePathname();

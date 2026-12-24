@@ -1,0 +1,115 @@
+"use client";
+
+import { type FormEvent, useState } from "react";
+import { API_BASE_URL } from "@/lib/config/api";
+import { ACADEMY_CLASSES, type AcademyClassId } from "@/lib/academy";
+
+const emptyForm = { name: "", phone: "", email: "", website: "" };
+const field =
+  "mt-1.5 h-[52px] w-full rounded-none border-0 border-b border-[#E0AE98] bg-[#9A4226] px-0.5 text-[17px] text-white outline-none focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#FBE5DA]";
+const label = "block text-[15px] font-medium";
+
+export default function WaitlistForm({
+  classId,
+  onClassChange,
+}: {
+  classId: AcademyClassId;
+  onClassChange: (id: AcademyClassId) => void;
+}) {
+  const [form, setForm] = useState(emptyForm);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const [joined, setJoined] = useState<{ firstName: string; className: string } | null>(null);
+  const change = (key: keyof typeof emptyForm) => (event: { target: { value: string } }) =>
+    setForm((current) => ({ ...current, [key]: event.target.value }));
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (sending) return;
+    setSending(true);
+    setError("");
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/class-waitlist`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...form, classKey: classId }),
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        // The backend explains what to fix for 4xx answers; anything else is a problem on our side.
+        throw new Error(response.status < 500 && typeof body.error === "string" ? body.error : "");
+      }
+      setJoined({
+        firstName: form.name.trim().split(/\s+/)[0],
+        className: ACADEMY_CLASSES.find((item) => item.id === classId)!.name,
+      });
+      setForm(emptyForm);
+    } catch (reason) {
+      const message = reason instanceof Error && !(reason instanceof TypeError) ? reason.message : "";
+      setError(message || "We couldn't save your spot. Please try again, or call us at (210) 812-8121.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  if (joined) {
+    return (
+      <div role="status" className="py-8 text-center">
+        <h3 className="font-[family-name:var(--font-bodoni)] text-[40px] font-medium leading-[1.15] wrap-anywhere">
+          You&rsquo;re on the list, {joined.firstName}.
+        </h3>
+        <p className="mx-auto mb-6 mt-3.5 max-w-[340px] text-[#FBE5DA]">
+          We&rsquo;ll contact you about {joined.className} as soon as dates are set.
+        </p>
+        <button type="button" onClick={() => setJoined(null)} className="h-12 cursor-pointer border border-current px-5">
+          Join another waitlist
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-[18px]">
+      <label className={label}>
+        Your name
+        <input required maxLength={100} autoComplete="name" value={form.name} onChange={change("name")} className={field} />
+      </label>
+      <div className="grid gap-[18px] sm:grid-cols-2">
+        <label className={label}>
+          Phone
+          <input required type="tel" maxLength={30} autoComplete="tel" value={form.phone} onChange={change("phone")} className={field} />
+        </label>
+        <label className={label}>
+          Email
+          <input required type="email" maxLength={160} autoComplete="email" value={form.email} onChange={change("email")} className={field} />
+        </label>
+      </div>
+      <label className={label}>
+        Class
+        <select value={classId} onChange={(event) => onClassChange(event.target.value as AcademyClassId)} className={field}>
+          {ACADEMY_CLASSES.map((item) => (
+            <option key={item.id} value={item.id} className="bg-white text-[#2A150D]">
+              {item.name}, {item.price}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div aria-hidden="true" className="absolute -left-[9999px]">
+        <input name="website" tabIndex={-1} autoComplete="off" value={form.website} onChange={change("website")} />
+      </div>
+      {error && (
+        <p role="alert" className="bg-white px-4 py-3 text-[16px] font-medium text-[#9A4226]">
+          {error}
+        </p>
+      )}
+      <button
+        type="submit"
+        disabled={sending}
+        className="mt-2 h-[58px] cursor-pointer bg-white text-[18px] font-semibold text-[#9A4226] outline-none transition-colors hover:bg-[#FBE5DA] focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#FBE5DA] disabled:cursor-wait disabled:opacity-80"
+      >
+        {sending ? "Saving your spot…" : "Join the waitlist"}
+      </button>
+      <p className="text-center text-[15px] text-[#FBE5DA]">No payment today.</p>
+    </form>
+  );
+}
