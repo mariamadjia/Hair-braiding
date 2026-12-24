@@ -33,13 +33,12 @@ afterEach(() => {
 });
 
 describe("size page", () => {
-  it("shows photos in the rows only when every size has one", () => {
-    const photo = { sizePhotos: ["/uploads/a.jpg", "/uploads/b.jpg"] };
-    show([size("Small", photo), size("Medium")]);
-    expect(screen.getByRole("button", { name: "View 2 photos of Small" }).querySelector("img")).toBeNull();
-    cleanup();
-    show([size("Small", photo), size("Medium", photo)]);
-    expect(screen.getByRole("button", { name: "View 2 photos of Small" }).querySelector("img")).not.toBeNull();
+  it("links to a size's photos without showing them in the row", () => {
+    show([size("Small", { sizePhotos: ["/uploads/a.jpg", "/uploads/b.jpg"] }), size("Medium")]);
+    expect(screen.queryByRole("img", { name: /Small/ })).toBeNull();
+    expect(screen.getAllByRole("button", { name: /^View/ })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "View 2 photos of Small" }));
+    expect(screen.getByRole("img", { name: "Small Knotless, photo 1" })).toBeTruthy();
   });
 
   it("books a length with an add-on", async () => {

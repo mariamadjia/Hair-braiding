@@ -55,56 +55,27 @@ function RadioDot() {
     return <span className="h-5 w-5 shrink-0 rounded-full border-2 border-[#64483C] bg-white peer-checked:border-[#2C1810] peer-checked:bg-[#2C1810] peer-checked:shadow-[inset_0_0_0_3px_#fff]" aria-hidden="true" />;
 }
 
-function SizeRow({ item, showPhoto, preload, onPhotos, onBook }: { item: BookingItem; showPhoto: boolean; preload: boolean; onPhotos: () => void; onBook: () => void }) {
+function SizeRow({ item, onPhotos, onBook }: { item: BookingItem; onPhotos: () => void; onBook: () => void }) {
     const name = styleTitle(item.name).replace(/(\w)\(/g, "$1 (");
     const photos = item.sizePhotos?.length ?? 0;
-    const photoCount = `${photos} photo${photos === 1 ? "" : "s"}`;
     const count = choiceCount(item);
-    const price = <p className="whitespace-nowrap text-lg font-semibold text-[#8F5E15] lg:text-2xl">{itemPriceRangeLabel(item) ?? formatPrice(item.price)}</p>;
-    const heading = <h2 className={`${serif} ${name.length > 14 ? "text-[23px]" : "text-[27px]"} !leading-[1.05] sm:text-[30px] lg:text-4xl`}>{name}</h2>;
-    const bookButton = (
-        <button type="button" onClick={onBook} className={`${darkButton} min-h-11 whitespace-nowrap px-3.5 text-base sm:min-h-12 sm:px-6`}>
-            Book now <span className="sr-only">{name}</span>
-        </button>
-    );
-
-    if (!showPhoto) {
-        return (
-            <article className="flex items-center justify-between gap-3 border border-[#D9BE93] bg-white py-3 pl-4 pr-3 sm:min-h-[104px] sm:gap-8 sm:px-8 sm:py-4">
-                <div className="min-w-0">
-                    {heading}
-                    {(count || photos > 0) && (
-                        <div className="mt-0.5 flex flex-wrap items-center gap-x-3.5 sm:mt-1 sm:gap-x-[22px]">
-                            {count && <p className="text-[15px] text-[#503A30] sm:text-[17px]">{count}</p>}
-                            {photos > 0 && <button type="button" onClick={onPhotos} className={`${textLink} text-[15px] sm:text-base`}>View {photoCount} <span className="sr-only">of {name}</span></button>}
-                        </div>
-                    )}
-                </div>
-                <div className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-8">{price}{bookButton}</div>
-            </article>
-        );
-    }
 
     return (
-        <article className="grid grid-cols-[104px_minmax(0,1fr)] border border-[#D9BE93] bg-white sm:grid-cols-[180px_minmax(0,1fr)_200px] lg:grid-cols-[220px_minmax(0,1fr)_230px]">
-            <button type="button" onClick={onPhotos} aria-label={`View ${photoCount} of ${name}`} className={`${focus} relative min-h-[120px] cursor-pointer bg-[#F3EADC] sm:min-h-[190px]`}>
-                <SmartImage
-                    src={sizePhotoUrl(item.sizePhotos?.[0] ?? "")}
-                    alt=""
-                    width={600}
-                    height={800}
-                    sizes="(max-width: 639px) 104px, (max-width: 1023px) 180px, 220px"
-                    preload={preload}
-                    className="absolute inset-0 h-full w-full object-cover object-[50%_20%]"
-                />
-                <span className="absolute bottom-0 left-0 bg-[#2C1810] px-[9px] py-[7px] text-sm leading-none text-white">{photoCount}</span>
-            </button>
-            <div className="flex min-w-0 flex-col py-2.5 pl-3.5 pr-3 sm:contents">
-                <div className="min-w-0 sm:flex sm:flex-col sm:justify-center sm:gap-[7px] sm:px-6 lg:px-8">
-                    {heading}
-                    {count && <p className="text-[15px] leading-[1.35] text-[#503A30] sm:text-[17px]">{count}</p>}
-                </div>
-                <div className="mt-auto flex items-center justify-between gap-2 pt-1 sm:my-[22px] sm:flex-col sm:items-stretch sm:justify-center sm:gap-3 sm:border-l sm:border-[#D9BE93] sm:px-6 sm:pt-0 lg:px-8">{price}{bookButton}</div>
+        <article className="flex items-center justify-between gap-3 border border-[#D9BE93] bg-white py-3 pl-4 pr-3 sm:min-h-[104px] sm:gap-8 sm:px-8 sm:py-4">
+            <div className="min-w-0">
+                <h2 className={`${serif} ${name.length > 14 ? "text-[23px]" : "text-[27px]"} !leading-[1.05] sm:text-[30px] lg:text-4xl`}>{name}</h2>
+                {(count || photos > 0) && (
+                    <div className="mt-0.5 flex min-h-9 flex-wrap items-center gap-x-3.5 sm:gap-x-[22px]">
+                        {count && <p className="text-[15px] text-[#503A30] sm:text-[17px]">{count}</p>}
+                        {photos > 0 && <button type="button" onClick={onPhotos} className={`${textLink} text-[15px] sm:text-base`}>View {photos} photo{photos === 1 ? "" : "s"} <span className="sr-only">of {name}</span></button>}
+                    </div>
+                )}
+            </div>
+            <div className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-8">
+                <p className="whitespace-nowrap text-lg font-semibold text-[#8F5E15] lg:text-2xl">{itemPriceRangeLabel(item) ?? formatPrice(item.price)}</p>
+                <button type="button" onClick={onBook} className={`${darkButton} min-h-11 whitespace-nowrap px-[18px] text-base sm:min-h-12 lg:min-w-[166px]`}>
+                    Book now <span className="sr-only">{name}</span>
+                </button>
             </div>
         </article>
     );
@@ -164,8 +135,6 @@ export default function SubcategoryPageClient({ category, subcategory }: { categ
     const title = styleTitle(subcategory.name);
     const description = styleDescription(category.slug, subcategory);
     const intro = choiceIntro(items);
-    // Mixing rows with and without a photo looks unfinished, so show photos only when every size has one.
-    const showPhotos = items.length > 0 && items.every(item => item.sizePhotos?.length);
     const photoItem = photoItemIndex !== null ? items[photoItemIndex] : null;
     
     const photoGallery = (photoItem?.sizePhotos?.length ? photoItem.sizePhotos : 
@@ -344,8 +313,6 @@ export default function SubcategoryPageClient({ category, subcategory }: { categ
                         <SizeRow
                             key={item.id ?? `${item.name}-${index}`}
                             item={item}
-                            showPhoto={showPhotos}
-                            preload={index < 3}
                             onPhotos={() => openPhotoModal(index)}
                             onBook={() => openModalForItem(index)}
                         />
