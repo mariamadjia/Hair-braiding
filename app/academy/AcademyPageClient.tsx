@@ -105,26 +105,28 @@ export default function AcademyPageClient() {
           </div>
         </section>
 
-        <section id="included" className="grid md:grid-cols-2">
-          <div className="relative h-[720px] max-h-[120vw]">
-            <Image
-              src="/academy/hearts.jpg"
-              alt="Teal braids with two hearts braided into the side"
-              fill
-              sizes="(max-width: 767px) 100vw, 50vw"
-              className="object-cover object-[60%_30%]"
-            />
-          </div>
-          <div className="flex flex-col justify-center px-[5vw] py-[72px]">
-            <h2 className={`${serif} mb-8 text-[clamp(38px,4vw,58px)] leading-[1.06] tracking-[-0.015em]`}>
-              Come with an idea. Leave with a skill.
-            </h2>
-            {ACADEMY_BENEFITS.map((item) => (
-              <div key={item.title} className="border-t border-[#EBCDBE] py-5">
-                <h3 className={`${serif} text-[28px] leading-[1.3] text-[#9A4226]`}>{item.title}</h3>
-                <p>{item.copy}</p>
-              </div>
-            ))}
+        <section id="included" className="scroll-mt-4 px-[5%]">
+          <div className={`${container} grid items-center gap-x-[clamp(40px,6vw,88px)] gap-y-14 md:grid-cols-[1.15fr_1fr]`}>
+            <div className="relative h-[440px] lg:h-[620px]">
+              <Image
+                src="/academy/hearts.jpg"
+                alt="Teal braids with two hearts braided into the side"
+                fill
+                sizes="(max-width: 767px) 90vw, 650px"
+                className="object-cover object-[60%_30%]"
+              />
+            </div>
+            <div>
+              <h2 className={`${serif} mb-8 text-[clamp(38px,4.4vw,64px)] leading-[1.06] tracking-[-0.015em]`}>
+                Come with an idea. Leave with a skill.
+              </h2>
+              {ACADEMY_BENEFITS.map((item) => (
+                <div key={item.title} className="border-t border-[#EBCDBE] py-5">
+                  <h3 className={`${serif} text-[30px] leading-[1.25] text-[#9A4226]`}>{item.title}</h3>
+                  <p>{item.copy}</p>
+                </div>
+              ))}
+            </div>
           </div>
         </section>
 
