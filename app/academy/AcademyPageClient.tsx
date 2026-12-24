@@ -10,7 +10,8 @@ const serif = "font-[family-name:var(--font-cormorant)] font-medium";
 const focus = "outline-none focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#B07A24]";
 const container = "mx-auto max-w-[1296px]";
 // On phones, text sits on a white card that overlaps the photo above it.
-const phoneCard = "max-md:relative max-md:mx-5 max-md:-mt-[90px] max-md:border max-md:border-[#8F5E15] max-md:bg-white max-md:px-5";
+// The z-index is needed: Safari paints a reordered photo over the card without it.
+const phoneCard = "max-md:relative max-md:z-[1] max-md:mx-5 max-md:-mt-[90px] max-md:border max-md:border-[#8F5E15] max-md:bg-white max-md:px-5";
 const pageLinks = [
   { href: "#classes", label: "Classes" },
   { href: "#included", label: "What you get" },
