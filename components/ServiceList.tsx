@@ -15,6 +15,8 @@ export interface ServiceCard {
   styles: number;
 }
 
+const stylesLabel = (count: number) => (count === 1 ? "1 style" : `${count} styles`);
+
 /** "From $90 • 7 styles". On the narrowest phones the count goes on its own line. */
 function PriceAndStyles({ price, styles }: Pick<ServiceCard, "price" | "styles">) {
   return (
@@ -24,7 +26,7 @@ function PriceAndStyles({ price, styles }: Pick<ServiceCard, "price" | "styles">
       {styles > 0 && (
         <span className="block whitespace-nowrap min-[350px]:inline">
           {price && <span className="hidden min-[350px]:inline">• </span>}
-          {styles === 1 ? "1 style" : `${styles} styles`}
+          {stylesLabel(styles)}
         </span>
       )}
     </>
@@ -94,9 +96,7 @@ function ServicePicker({ services }: { services: ServiceCard[] }) {
             >
               <span className="min-w-0 flex-1">
                 <span className={`${serif} block text-[34px] !leading-[1.05] text-[#2A2523] dark:text-white`}>{service.name}</span>
-                <span className="mt-1 block text-[17px] text-[#5F5854] dark:text-neutral-300">
-                  <PriceAndStyles price={service.price} styles={service.styles} />
-                </span>
+                {service.price && <span className={`${priceText} mt-1 block text-[17px] dark:text-[#EFE5DD]`}>{service.price}</span>}
               </span>
               {isShown && (
                 <svg width="10" height="18" viewBox="0 0 10 18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="shrink-0 text-[#6B4433] dark:text-[#EFE5DD]">
@@ -109,7 +109,7 @@ function ServicePicker({ services }: { services: ServiceCard[] }) {
       </div>
 
       <div className="flex flex-col">
-        <div className="relative min-h-[420px] flex-1 overflow-hidden bg-[#F1EEEB] dark:bg-neutral-800">
+        <div className="relative min-h-[440px] flex-1 overflow-hidden bg-[#F1EEEB] dark:bg-neutral-800">
           {services.map((service) =>
             service.photo ? (
               <SmartImage
@@ -124,14 +124,20 @@ function ServicePicker({ services }: { services: ServiceCard[] }) {
               />
             ) : null,
           )}
-          <h2 className={`${serif} absolute left-0 top-0 bg-white px-3.5 pb-2.5 pt-1.5 text-[25px] leading-none text-[#2A2523] dark:bg-neutral-950 dark:text-white`}>{shown.name}</h2>
         </div>
-        <div className="mt-[18px] flex min-h-12 items-center justify-between gap-4">
-          <p aria-live="polite" className="text-[19px] leading-[1.35] text-[#5F5854] dark:text-neutral-300">
-            <span className="sr-only">{shown.name}: </span>
-            {shown.description}
-          </p>
-          <Link href={`/booking/${shown.slug}`} prefetch={true} className={`${softButton} shrink-0`}>
+        <div className="mt-[18px] flex items-center justify-between gap-5">
+          <div aria-live="polite" className="min-w-0">
+            <h2 className={`${serif} text-4xl !leading-[1.05] text-[#2A2523] dark:text-white`}>{shown.name}</h2>
+            <p className="mt-[5px] text-[17px] leading-[1.4] text-[#5F5854] dark:text-neutral-300">{shown.description}</p>
+            {shown.styles > 0 && (
+              <p className="mt-[3px] text-[17px] font-semibold leading-[1.4] text-[#2A2523] dark:text-white">{stylesLabel(shown.styles)}</p>
+            )}
+          </div>
+          <Link
+            href={`/booking/${shown.slug}`}
+            prefetch={true}
+            className={`${focus} inline-flex h-12 shrink-0 items-center whitespace-nowrap bg-[#6B4433] px-[26px] text-[17px] font-medium text-white transition-colors hover:bg-[#573628]`}
+          >
             See styles <span className="sr-only">for {shown.name}</span>
           </Link>
         </div>

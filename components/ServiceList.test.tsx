@@ -26,6 +26,8 @@ it("shows a service's photo first and leaves the page only from See styles", () 
   expect(shown()).toEqual(["Faux Locs", "Faux Locs hairstyle", "/booking/locs"]);
   expect(locs.getAttribute("aria-pressed")).toBe("true");
   expect(picker.getByText("About Faux Locs")).toBeTruthy();
+  // The number of styles is only under the photo, not repeated in the list.
+  expect(picker.getAllByText(/\d+ styles?$/).map((count) => count.textContent)).toEqual(["1 style"]);
 });
 
 it("keeps a Select link for every service in the phone list", () => {
