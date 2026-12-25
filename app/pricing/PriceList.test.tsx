@@ -8,7 +8,7 @@ vi.mock("./pricing.module.css", () => ({ default: {} }));
 
 const style = (key: string, name: string): PriceStyle => ({
     key, name, photo: `/${key}.jpg`, photoPosition: "50% 7%", price: "$100 – $200", href: `/booking/service/${key}`, searchText: name.toLowerCase(),
-    table: { heading: "Length", columns: ["Jumbo", "Small"], rows: [{ label: "Waist", prices: ["$100", null] }] },
+    table: { heading: "Length", columns: ["Jumbo", "Small"], rows: [{ label: "Waist", choice: { length: "Waist" }, prices: [{ price: "$100", choice: { service: "1", option: "2" } }, null] }] },
 });
 const sections = [
     { slug: "box-braids", name: "Box Braids", styles: [style("knotless", "Knotless"), style("bora", "Bora Bora")] },
@@ -33,6 +33,9 @@ it("opens one style at a time with its photo, prices and booking link", () => {
     expect(screen.getAllByRole("table")).toHaveLength(1);
     expect(screen.getAllByRole("cell").map(cell => cell.textContent)).toEqual(["$100", "–Not offered"]);
     expect(screen.getByRole("link", { name: /Book now/ }).getAttribute("href")).toBe("/booking/service/bora");
+
+    expect(screen.getByRole("link", { name: "Book Bora Bora, Waist, Jumbo, $100" }).getAttribute("href")).toBe("/booking/service/bora?service=1&option=2");
+    expect(screen.getByRole("link", { name: "Waist" }).getAttribute("href")).toBe("/booking/service/bora?length=Waist");
 
     fireEvent.click(screen.getByRole("button", { name: /Bora Bora/ }));
     expect(opened()).toEqual([]);

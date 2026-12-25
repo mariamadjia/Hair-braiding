@@ -14,6 +14,7 @@ import SizeGuideOverlay from "@/components/SizeGuideOverlay";
 import { darkButton, darkRowButton, focus, lineButton, priceText, serif, textLink } from "@/lib/booking-styles";
 import { guideKeyForSize, useGuideSettings } from "@/lib/guides";
 import { FIGURE_HEIGHT, FIGURE_WIDTH, findGuideLength } from "@/lib/length-guide";
+import type { BookingChoice } from "@/lib/price-table";
 import { itemPriceRangeLabel } from "@/lib/pricing-ranges";
 import { serviceName } from "@/lib/service-cards";
 import { choiceCount, choiceIntro, lengthLabel, sizeTitle, styleTitle } from "@/lib/style-rows";
@@ -81,14 +82,25 @@ function SizeRow({ item, onPhotos, onBook }: { item: BookingItem; onPhotos: () =
     );
 }
 
-export default function SubcategoryPageClient({ category, subcategory }: { category: BookingCategory; subcategory: BookingSubcategory }) {
-    const router = useRouter();
+/** Nothing is chosen yet, except a length the client already tapped on the pricing page. */
+function firstLength(item: BookingItem | undefined, choice: BookingChoice): string | null {
+    if (!item?.lengthOptions?.length) return "__fixed__";
+    const option = item.lengthOptions.find(option => choice.option ? option.id?.toString() === choice.option : Boolean(choice.length) && lengthLabel(option.name) === choice.length);
+    return option?.id?.toString() ?? null;
+}
 
-    const [selectedItemIndex, setSelectedItemIndex] = useState<number | null>(null);
-    const [selectedLength, setSelectedLength] = useState<string | null>(null);
+export default function SubcategoryPageClient({ category, subcategory, choice = {} }: { category: BookingCategory; subcategory: BookingSubcategory; choice?: BookingChoice }) {
+    const router = useRouter();
+    const items = sortItemsBySize(subcategory.items ?? []);
+    // A price tapped on the pricing page opens its size straight away.
+    const chosenIndex = choice.service ? items.findIndex(item => item.id?.toString() === choice.service) : -1;
+    const chosenItem = items[chosenIndex];
+
+    const [selectedItemIndex, setSelectedItemIndex] = useState<number | null>(chosenItem ? chosenIndex : null);
+    const [selectedLength, setSelectedLength] = useState<string | null>(chosenItem ? firstLength(chosenItem, choice) : null);
     const [photoItemIndex, setPhotoItemIndex] = useState<number | null>(null);
     const [photoImageIndex, setPhotoImageIndex] = useState(0);
-    const [selectedTexture, setSelectedTexture] = useState<string | null>(null);
+    const [selectedTexture, setSelectedTexture] = useState<string | null>(chosenItem?.hairTextures?.[0] ?? null);
     const [selectedFoundation, setSelectedFoundation] = useState<"REGULAR" | "KNOTLESS" | null>(null);
     const [showSizeGuide, setShowSizeGuide] = useState(false);
     const guides = useGuideSettings();
@@ -98,7 +110,6 @@ export default function SubcategoryPageClient({ category, subcategory }: { categ
     const [modalQuote, setModalQuote] = useState<ModalQuote | null>(null);
     const [quoteError, setQuoteError] = useState<string | null>(null);
     const [quoteLoading, setQuoteLoading] = useState(false);
-    const items = sortItemsBySize(subcategory.items ?? []);
     const subcategoryGalleryImageUrls =
         subcategory.galleryImages && subcategory.galleryImages.length > 0
             ? subcategory.galleryImages
@@ -148,7 +159,7 @@ export default function SubcategoryPageClient({ category, subcategory }: { categ
         const item = items[index];
         
         setSelectedItemIndex(index);
-        setSelectedLength(item?.lengthOptions?.length ? null : "__fixed__");
+        setSelectedLength(firstLength(item, choice));
         setSelectedTexture(item?.hairTextures?.[0] ?? null);
         setSelectedFoundation(null);
         setModalQuote(null);

@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
 import type { BookingItem } from "./booking-types";
-import { priceTable } from "./price-table";
+import { priceTable as fullTable } from "./price-table";
 
 const fixed = (name: string, price: string): BookingItem => ({ name, price, description: "", pricingMode: "FIXED" });
 const byLength = (name: string, options: Record<string, string>, extra: Partial<BookingItem> = {}): BookingItem => ({
     name, price: "999", description: "", pricingMode: "BY_LENGTH",
     lengthOptions: Object.entries(options).map(([option, price]) => ({ name: option, price })), ...extra,
 });
+
+/** The table without its booking choices, to compare what clients read. */
+const priceTable = (items: BookingItem[]) => {
+    const table = fullTable(items);
+    return table && { ...table, rows: table.rows.map(row => ({ label: row.label, prices: row.prices.map(cell => cell?.price ?? null) })) };
+};
 
 describe("priceTable", () => {
     it("is empty when there is only one price", () => {
@@ -47,5 +53,14 @@ describe("priceTable", () => {
     it("shows both prices when knotless costs more", () => {
         const table = priceTable([byLength("Small", { Waist: "300", Hip: "320" }, { foundationChoicesEnabled: true, knotlessPriceAdjustment: "20" })]);
         expect(table?.rows[0].prices).toEqual(["$300 – $320"]);
+    });
+
+    it("knows what each row and price books", () => {
+        const item = (id: number, name: string): BookingItem => ({ ...byLength(name, {}), id, lengthOptions: [{ id: id * 10, name: "Waist", price: "200" }, { id: id * 10 + 1, name: "Hip", price: "220" }] });
+        const sizes = fullTable([item(1, "Small"), item(2, "Large")]);
+        expect(sizes?.rows[0].choice).toEqual({ length: "Waist" });
+        expect(sizes?.rows[1].prices.map(cell => cell?.choice)).toEqual([{ service: "2", option: "21" }, { service: "1", option: "11" }]);
+        expect(fullTable([item(1, "2 Conrows"), item(2, "4 Conrows")])?.rows[1].choice).toEqual({ service: "2" });
+        expect(fullTable([item(3, "Flip-Over")])?.rows[1].choice).toEqual({ service: "3", option: "31" });
     });
 });

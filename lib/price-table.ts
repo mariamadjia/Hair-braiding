@@ -2,11 +2,16 @@ import type { BookingItem, LengthOption } from "@/lib/booking-types";
 import { itemPriceRangeLabel, itemPrices } from "@/lib/pricing-ranges";
 import { isSize, lengthLabel, lengthRank, styleTitle } from "@/lib/style-rows";
 
+/** What a booking link has already chosen. The style's page reads it from the address. */
+export type BookingChoice = { service?: string; option?: string; length?: string };
+
+export type PriceCell = { price: string; choice: BookingChoice };
+
 export type PriceTable = {
     /** What the row names are, such as "Length". */
     heading: string;
     columns: string[];
-    rows: Array<{ label: string; prices: Array<string | null> }>;
+    rows: Array<{ label: string; choice: BookingChoice; prices: Array<PriceCell | null> }>;
 };
 
 const SIZE_ORDER = ["jumbo", "large", "medium", "smedium", "small", "xsmall"];
@@ -36,19 +41,28 @@ export function priceTable(allItems: BookingItem[]): PriceTable | null {
     const areLengths = names.every(name => lengthRank(name) >= 0);
     if (areLengths) names.sort((a, b) => lengthRank(a) - lengthRank(b));
 
-    const price = (index: number, name: string) => {
+    const cell = (index: number, name: string): PriceCell | null => {
         const option = options[index].find(candidate => lengthLabel(candidate.name) === name);
-        return option ? optionPrice(items[index], option) : null;
+        const price = option && optionPrice(items[index], option);
+        return price ? { price, choice: { service: items[index].id?.toString(), option: option.id?.toString() } } : null;
     };
     const itemHeading = items.every(item => isSize(item.name)) ? "Size" : "Style";
 
     if (items.length === 1) {
-        return { heading: areLengths ? "Length" : "Option", columns: ["Price"], rows: names.map(name => ({ label: name, prices: [price(0, name)] })) };
+        return { heading: areLengths ? "Length" : "Option", columns: ["Price"], rows: names.map(name => ({ label: name, choice: cell(0, name)!.choice, prices: [cell(0, name)] })) };
     }
 
     // Without choices in common there is nothing to line up, so each item gets one line.
     if (options.some(list => list.length === 0) || names.length === all.length) {
-        return { heading: itemHeading, columns: ["Price"], rows: items.map(item => ({ label: itemName(item), prices: [itemPriceRangeLabel(item)] })) };
+        return {
+            heading: itemHeading,
+            columns: ["Price"],
+            rows: items.map((item, index) => {
+                const only = options[index].length === 1 ? options[index][0].id?.toString() : undefined;
+                const choice = { service: item.id?.toString(), option: only };
+                return { label: itemName(item), choice, prices: [{ price: itemPriceRangeLabel(item)!, choice }] };
+            }),
+        };
     }
 
     // Plain sizes are short enough to be column titles. Longer names go down the side.
@@ -56,8 +70,12 @@ export function priceTable(allItems: BookingItem[]): PriceTable | null {
         return {
             heading: areLengths ? "Length" : "Option",
             columns: items.map(itemName),
-            rows: names.map(name => ({ label: name, prices: items.map((_, index) => price(index, name)) })),
+            rows: names.map(name => ({ label: name, choice: { length: name }, prices: items.map((_, index) => cell(index, name)) })),
         };
     }
-    return { heading: itemHeading, columns: names, rows: items.map((item, index) => ({ label: itemName(item), prices: names.map(name => price(index, name)) })) };
+    return {
+        heading: itemHeading,
+        columns: names,
+        rows: items.map((item, index) => ({ label: itemName(item), choice: { service: item.id?.toString() }, prices: names.map(name => cell(index, name)) })),
+    };
 }

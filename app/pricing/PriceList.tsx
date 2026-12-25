@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ChevronDown, Search } from "lucide-react";
 
 import { darkButton, focus, priceText, serif } from "@/lib/booking-styles";
-import type { PriceTable } from "@/lib/price-table";
+import type { BookingChoice, PriceTable } from "@/lib/price-table";
 import { matchesStyleSearch } from "@/lib/style-search";
 import { canOptimizeImage } from "@/lib/utils/image";
 import css from "./pricing.module.css";
@@ -23,6 +23,9 @@ export type PriceStyle = {
 };
 
 export type PriceSection = { slug: string; name: string; styles: PriceStyle[] };
+
+/** Links fill their whole cell, so there is no dead space along a row. */
+const cellLink = `${focus} flex min-h-10 items-center transition-colors hover:bg-[#8F5E15] hover:text-white active:bg-[#8F5E15] active:text-white focus-visible:-outline-offset-2`;
 
 const calmMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -64,6 +67,12 @@ function StylePhoto({ style }: { style: PriceStyle }) {
     );
 }
 
+/** The style's booking page with this choice already made. */
+function choiceHref(href: string, choice: BookingChoice): string {
+    const query = new URLSearchParams(Object.entries(choice).filter((entry): entry is [string, string] => Boolean(entry[1]))).toString();
+    return query ? `${href}?${query}` : href;
+}
+
 function Prices({ style }: { style: PriceStyle }) {
     const { table } = style;
     const wide = (table?.columns.length ?? 0) > 3;
@@ -80,11 +89,23 @@ function Prices({ style }: { style: PriceStyle }) {
                     </thead>
                     <tbody>
                         {table.rows.map(row => (
-                            <tr key={row.label} className="border-t border-[#E6E2DF]">
-                                <th scope="row" className={`py-2 text-left font-medium ${wide ? "text-[13px] sm:text-[15px]" : "text-[15px]"}`}>{row.label}</th>
+                            <tr key={row.label} className="border-t border-[#E6E2DF] transition-colors hover:bg-[#FBF4E8]">
+                                <th scope="row" className={`p-0 text-left font-medium ${wide ? "text-[13px] sm:text-[15px]" : "text-[15px]"}`}>
+                                    <Link href={choiceHref(style.href, row.choice)} prefetch={false} rel="nofollow" className={`${cellLink} justify-start`}>{row.label}</Link>
+                                </th>
                                 {row.prices.map((price, index) => (
-                                    <td key={table.columns[index]} className={`py-2 pl-1 text-right ${wide ? "text-sm sm:text-base" : "text-base"}`}>
-                                        {price ?? <><span aria-hidden="true" className="text-[#5F5854]">–</span><span className="sr-only">Not offered</span></>}
+                                    <td key={table.columns[index]} className={`p-0 text-right ${wide ? "text-sm sm:text-base" : "text-base"}`}>
+                                        {price ? (
+                                            <Link
+                                                href={choiceHref(style.href, price.choice)}
+                                                prefetch={false}
+                                                rel="nofollow"
+                                                aria-label={`Book ${[style.name, row.label, table.columns.length > 1 && table.columns[index], price.price].filter(Boolean).join(", ")}`}
+                                                className={`${cellLink} ml-1 justify-end text-[#6B4433] hover:shadow-[5px_0_0_#8F5E15] active:shadow-[5px_0_0_#8F5E15]`}
+                                            >
+                                                {price.price}
+                                            </Link>
+                                        ) : <><span aria-hidden="true" className="text-[#5F5854]">–</span><span className="sr-only">Not offered</span></>}
                                     </td>
                                 ))}
                             </tr>
@@ -172,7 +193,7 @@ export default function PriceList({ sections }: { sections: PriceSection[] }) {
             <div className="min-w-0">
                 <header className="px-4 pt-6 sm:px-8 lg:px-12 lg:pt-11 xl:px-16">
                     <h1 className={`${serif} text-[42px] leading-[1.05] lg:text-[54px]`}>Braiding prices</h1>
-                    <p className="mt-1.5 text-base text-[#5F5854] sm:text-lg">Tap a style to see it, with every size and length.</p>
+                    <p className="mt-1.5 text-base text-[#5F5854] sm:text-lg">Tap a style to see it, then tap a price to book.</p>
                     <label className="relative mt-4 block">
                         <span className="sr-only">Search a style</span>
                         <Search className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#8F5E15]" aria-hidden="true" />

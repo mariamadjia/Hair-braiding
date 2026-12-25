@@ -54,9 +54,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     };
 }
 
-export default async function BookingSubcategoryPage({ params }: Props) {
+type Search = Record<string, string | string[] | undefined>;
+
+export default async function BookingSubcategoryPage({ params, searchParams }: Props & { searchParams: Promise<Search> }) {
     const { slug, subSlug } = await params;
+    const search = await searchParams;
+    const chosen = (key: string) => typeof search[key] === "string" ? search[key] : undefined;
     const { category, subcategory } = await readBookingSubcategory(slug, subSlug);
     if (!category || !subcategory) notFound();
-    return <><StructuredData data={subcategoryStructuredData(category, subcategory)} /><div className={`${cormorant.variable} ${figtree.variable}`}><SubcategoryPageClient category={category} subcategory={subcategory} /></div></>;
+    return <><StructuredData data={subcategoryStructuredData(category, subcategory)} /><div className={`${cormorant.variable} ${figtree.variable}`}><SubcategoryPageClient category={category} subcategory={subcategory} choice={{ service: chosen("service"), option: chosen("option"), length: chosen("length") }} /></div></>;
 }

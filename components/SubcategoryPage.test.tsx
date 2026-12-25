@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import SubcategoryPageClient from "@/app/booking/[slug]/[subSlug]/SubcategoryPageClient";
 import type { BookingItem } from "@/lib/booking-types";
+import type { BookingChoice } from "@/lib/price-table";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }), usePathname: () => "/booking/box-braids/knotless" }));
@@ -11,9 +12,9 @@ const size = (name: string, extra: Partial<BookingItem> = {}): BookingItem => ({
   lengthOptions: [{ id: 2, name: "Tailbone", price: "320", notes: "$50.00 deposit required" }, { id: 1, name: "Arm Pit", price: "195", notes: "$50 deposit required" }],
   ...extra,
 });
-const show = (items: BookingItem[]) => {
+const show = (items: BookingItem[], choice?: BookingChoice) => {
   const subcategory = { name: "Knotless", slug: "knotless", items };
-  render(<SubcategoryPageClient category={{ name: "Box Braids Styles", slug: "box-braids", subcategories: [subcategory] } as never} subcategory={subcategory} />);
+  render(<SubcategoryPageClient category={{ name: "Box Braids Styles", slug: "box-braids", subcategories: [subcategory] } as never} subcategory={subcategory} choice={choice} />);
 };
 const book = (name: string) => fireEvent.click(screen.getByRole("button", { name: `Book now ${name}` }));
 const checkout = () => new URLSearchParams(push.mock.calls[0][0].split("?")[1]);
@@ -56,6 +57,25 @@ describe("size page", () => {
 
     fireEvent.click(submit);
     expect(Object.fromEntries(checkout())).toMatchObject({ size: "Medium", length: "Arm Pit", lengthOptionId: "1", price: "195", addOns: "9" });
+  });
+
+  it("opens on the size and length tapped on the pricing page", () => {
+    show([size("Small"), size("Medium")], { service: "6", option: "1" });
+    const dialog = within(screen.getByRole("dialog", { name: "Medium Knotless" }));
+    expect(dialog.getByRole("radio", { name: /Armpit/ })).toHaveProperty("checked", true);
+    expect(dialog.getByRole("button", { name: /^Book now/ }).textContent).toBe("Book now, $195");
+  });
+
+  it("remembers a length tapped on the pricing page until a size is picked", () => {
+    show([size("Small"), size("Medium")], { length: "Armpit" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    book("Small");
+    expect(screen.getByRole("radio", { name: /Armpit/ })).toHaveProperty("checked", true);
+  });
+
+  it("ignores a size that is no longer offered", () => {
+    show([size("Small")], { service: "404", option: "1" });
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("leaves the drawing out when the choices aren't lengths", () => {
