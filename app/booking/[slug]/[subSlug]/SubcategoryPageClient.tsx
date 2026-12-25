@@ -11,6 +11,7 @@ import HelpLine from "@/components/HelpLine";
 import SmartImage from "@/components/SmartImage";
 import HairFigure from "@/components/HairFigure";
 import SizeGuideOverlay from "@/components/SizeGuideOverlay";
+import { darkButton, focus, serif, softButton, textLink } from "@/lib/booking-styles";
 import { guideKeyForSize, useGuideSettings } from "@/lib/guides";
 import { FIGURE_HEIGHT, FIGURE_WIDTH, findGuideLength } from "@/lib/length-guide";
 import { itemPriceRangeLabel } from "@/lib/pricing-ranges";
@@ -20,12 +21,7 @@ import { formatPrice, sortLengthOptionsByPrice } from "@/lib/utils/price";
 import { toProxyUrl } from "@/lib/utils/image";
 import { API_BASE_URL } from "@/lib/config/api";
 
-const serif = "font-[family-name:var(--font-cormorant)] font-medium";
-const focus = "outline-none focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#B07A24]";
-const darkButton = `${focus} inline-flex items-center justify-center bg-[#2C1810] font-semibold text-white transition-colors hover:bg-[#4A2C1D]`;
-const lineButton = `${focus} inline-flex min-h-11 items-center justify-center whitespace-nowrap border border-[#2C1810] bg-white px-[18px] text-base font-semibold text-[#2A150D] transition-colors hover:bg-[#2C1810] hover:text-white sm:min-h-12 sm:min-w-[130px] sm:px-6`;
-const textLink = `${focus} inline-flex min-h-9 items-center font-semibold text-[#8F5E15] underline underline-offset-4 hover:text-[#744B0E]`;
-const choiceRow = "flex cursor-pointer items-center border-b border-[#EBDCC8] text-[17px] transition-colors has-[:checked]:bg-[#FBF6EE] has-[:focus-visible]:outline-3 has-[:focus-visible]:-outline-offset-3 has-[:focus-visible]:outline-[#B07A24]";
+const choiceRow = "flex cursor-pointer items-center border-b border-[#E6E2DF] text-[17px] transition-colors has-[:checked]:bg-[#F7F5F3] has-[:focus-visible]:outline-3 has-[:focus-visible]:-outline-offset-3 has-[:focus-visible]:outline-[#2C1810]";
 
 /**
  * Size photos are stored with their full address. toProxyUrl answers differently on the server and in
@@ -54,7 +50,7 @@ function optionPrice(item: BookingItem, option: NonNullable<BookingItem["lengthO
 
 /** Follows a visually hidden radio input marked "peer". */
 function RadioDot() {
-    return <span className="h-5 w-5 shrink-0 rounded-full border-2 border-[#64483C] bg-white peer-checked:border-[#2C1810] peer-checked:bg-[#2C1810] peer-checked:shadow-[inset_0_0_0_3px_#fff]" aria-hidden="true" />;
+    return <span className="h-5 w-5 shrink-0 rounded-full border-2 border-[#5F5854] bg-white peer-checked:border-[#2C1810] peer-checked:bg-[#2C1810] peer-checked:shadow-[inset_0_0_0_3px_#fff]" aria-hidden="true" />;
 }
 
 function SizeRow({ item, onPhotos, onBook }: { item: BookingItem; onPhotos: () => void; onBook: () => void }) {
@@ -63,21 +59,21 @@ function SizeRow({ item, onPhotos, onBook }: { item: BookingItem; onPhotos: () =
     const count = choiceCount(item);
 
     return (
-        <article className="flex flex-col gap-3 border border-[#D9BE93] bg-white p-4 transition-colors hover:border-[#8F5E15] sm:flex-row sm:items-center sm:justify-between sm:gap-8 sm:px-8 sm:py-6">
+        <article className="flex flex-col gap-3 border border-[#E6E2DF] bg-white p-4 transition-colors hover:border-[#BDB5AF] sm:flex-row sm:items-center sm:justify-between sm:gap-8 sm:px-8 sm:py-6">
             <div className="min-w-0">
                 <h2 className={`${serif} text-[27px] !leading-[1.05] sm:text-[32px]`}>{name}</h2>
-                <p className="mt-1.5 text-base text-[#503A30] sm:text-[17px]">
-                    <span className="font-semibold text-[#8F5E15]">{itemPriceRangeLabel(item) ?? formatPrice(item.price)}</span>
+                <p className="mt-1.5 text-base text-[#5F5854] sm:text-[17px]">
+                    <span className="font-semibold text-[#2A2523]">{itemPriceRangeLabel(item) ?? formatPrice(item.price)}</span>
                     {count && <> • {count}</>}
                 </p>
             </div>
-            <div className="flex shrink-0 justify-end gap-2.5 sm:gap-3">
+            <div className="flex shrink-0 items-center justify-end gap-3 sm:gap-5">
                 {photos > 0 && (
-                    <button type="button" onClick={onPhotos} className={lineButton}>
+                    <button type="button" onClick={onPhotos} className={`${textLink} whitespace-nowrap px-2 sm:px-3`}>
                         View photo{photos === 1 ? "" : "s"} <span className="sr-only">of {name}</span>
                     </button>
                 )}
-                <button type="button" onClick={onBook} className={`${darkButton} min-h-11 whitespace-nowrap px-[18px] text-base sm:min-h-12 sm:min-w-[130px] sm:px-6`}>
+                <button type="button" onClick={onBook} className={softButton}>
                     Book now <span className="sr-only">{name}</span>
                 </button>
             </div>
@@ -283,11 +279,11 @@ export default function SubcategoryPageClient({ category, subcategory }: { categ
     };
 
     return (
-        <div className="font-[family-name:var(--font-figtree)] text-[#2A150D] lining-nums">
+        <div className="font-[family-name:var(--font-figtree)] text-[#2A2523] lining-nums">
             <Navbar />
             <main className="min-h-[calc(100dvh-62px)] bg-white">
                 <header className="mx-auto w-full max-w-[1104px] px-4 pb-3.5 pt-1.5 text-center sm:px-8 sm:pb-8 sm:pt-6">
-                    <Link href={`/booking/${category.slug}`} className={`${focus} inline-flex min-h-11 items-center gap-1 font-semibold text-[#8F5E15] hover:text-[#744B0E]`}>
+                    <Link href={`/booking/${category.slug}`} className={`${focus} inline-flex min-h-11 items-center gap-1 font-semibold text-[#2A2523] hover:text-[#5F5854]`}>
                         <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                         All {serviceName(category.name).toLowerCase()}
                     </Link>
@@ -299,11 +295,11 @@ export default function SubcategoryPageClient({ category, subcategory }: { categ
                             height={800}
                             sizes="(max-width: 639px) 120px, 200px"
                             preload
-                            className="mx-auto mb-4 mt-1.5 h-[150px] w-[120px] bg-[#F3EADC] object-cover object-[50%_25%] sm:mb-6 sm:mt-3 sm:h-[250px] sm:w-[200px]"
+                            className="mx-auto mb-4 mt-1.5 h-[150px] w-[120px] bg-[#F1EEEB] object-cover object-[50%_25%] sm:mb-6 sm:mt-3 sm:h-[250px] sm:w-[200px]"
                         />
                     )}
                     <h1 className={`${serif} ${title.length > 16 ? "text-[32px]" : "text-[38px]"} text-balance leading-[1.05] sm:text-[52px] lg:text-[64px]`}>{title}</h1>
-                    {intro && <p className="mt-1.5 text-base text-[#64483C] sm:mt-3 sm:text-[19px]">{intro}</p>}
+                    {intro && <p className="mt-1.5 text-base text-[#5F5854] sm:mt-3 sm:text-[19px]">{intro}</p>}
                 </header>
 
                 <section aria-label="Sizes" className="mx-auto w-full flex max-w-[904px] flex-col gap-2.5 px-4 sm:gap-4 sm:px-8">
@@ -334,7 +330,7 @@ export default function SubcategoryPageClient({ category, subcategory }: { categ
                                 <X className="h-5 w-5" aria-hidden="true" />
                             </button>
                         </div>
-                        <div className="relative aspect-[3/4] max-h-[calc(100dvh-9rem)] w-full overflow-hidden bg-[#F3EADC]">
+                        <div className="relative aspect-[3/4] max-h-[calc(100dvh-9rem)] w-full overflow-hidden bg-[#F1EEEB]">
                             <SmartImage
                                 src={photoGallery[photoImageIndex]}
                                 alt={`${sizeTitle(photoItem, subcategory.name)}, photo ${photoImageIndex + 1}`}
@@ -356,7 +352,7 @@ export default function SubcategoryPageClient({ category, subcategory }: { categ
                             )}
                         </div>
                         {photoItem.description?.includes("\n") && (
-                            <p className="whitespace-pre-line px-5 py-4 text-base text-[#503A30]">{photoItem.description}</p>
+                            <p className="whitespace-pre-line px-5 py-4 text-base text-[#5F5854]">{photoItem.description}</p>
                         )}
                     </div>
                 </div>
@@ -371,12 +367,12 @@ export default function SubcategoryPageClient({ category, subcategory }: { categ
                     aria-labelledby="options-modal-title"
                 >
                     <div className={`relative flex max-h-[calc(100dvh-1rem)] w-full flex-col bg-white sm:max-h-full ${drawnLength ? "sm:max-w-[680px]" : "sm:max-w-[480px]"}`} onClick={(e) => e.stopPropagation()}>
-                        <div className="relative shrink-0 border-b border-[#D9BE93] px-4 pb-1 pt-3 sm:px-7 sm:pb-3 sm:pt-[22px]">
+                        <div className="relative shrink-0 border-b border-[#E6E2DF] px-4 pb-1 pt-3 sm:px-7 sm:pb-3 sm:pt-[22px]">
                             <h2 id="options-modal-title" className={`${serif} pr-11 text-[28px] !leading-[1.05] sm:text-4xl`}>{sizeTitle(selectedItem, subcategory.name)}</h2>
-                            {selectedItem.description && <p className="mt-1 whitespace-pre-line text-base text-[#503A30]">{selectedItem.description}</p>}
+                            {selectedItem.description && <p className="mt-1 whitespace-pre-line text-base text-[#5F5854]">{selectedItem.description}</p>}
                             <div className="flex min-h-11 flex-wrap items-center gap-x-[18px]">
-                                <p className="text-base text-[#503A30]">{selectedItem.pricingMode === "FIXED" ? "Confirm your service." : guideLengths.length > 0 ? "Choose your length." : "Choose your option."}</p>
-                                {guides?.sizeGuideEnabled && selectedSizeGuide?.imageUrl && <button type="button" onClick={() => setShowSizeGuide(true)} className={`${textLink} min-h-11`}>Size guide</button>}
+                                <p className="text-base text-[#5F5854]">{selectedItem.pricingMode === "FIXED" ? "Confirm your service." : guideLengths.length > 0 ? "Choose your length." : "Choose your option."}</p>
+                                {guides?.sizeGuideEnabled && selectedSizeGuide?.imageUrl && <button type="button" onClick={() => setShowSizeGuide(true)} className={textLink}>Size guide</button>}
                             </div>
                             <button type="button" onClick={closeModal} className={`${focus} absolute right-1.5 top-1.5 flex h-11 w-11 items-center justify-center sm:right-3 sm:top-3`} aria-label="Close">
                                 <X className="h-5 w-5" aria-hidden="true" />
@@ -385,28 +381,28 @@ export default function SubcategoryPageClient({ category, subcategory }: { categ
 
                         <div className="min-h-0 flex-1 overflow-y-auto">
                             {subcategory.lengthGuideNoteEnabled && subcategory.lengthGuideNote && (
-                                <p className="border-b border-[#D9BE93] bg-[#FBF6EE] px-4 py-3 text-base leading-[1.4] text-[#503A30] sm:px-7">{subcategory.lengthGuideNote}</p>
+                                <p className="border-b border-[#E6E2DF] bg-[#F7F5F3] px-4 py-3 text-base leading-[1.4] text-[#5F5854] sm:px-7">{subcategory.lengthGuideNote}</p>
                             )}
 
                             {selectedItem.pricingMode === "FIXED" && (
                                 <div className="px-4 py-5 sm:px-7">
                                     <p className="flex items-baseline justify-between gap-4 text-[17px]">
                                         <span>Price</span>
-                                        <span className="text-2xl font-semibold text-[#8F5E15]">{formatPrice(modalQuote ? modalQuote.servicePriceCents / 100 : selectedItem.price)}</span>
+                                        <span className="text-2xl font-semibold text-[#2A2523]">{formatPrice(modalQuote ? modalQuote.servicePriceCents / 100 : selectedItem.price)}</span>
                                     </p>
                                     {quoteError && <p role="alert" className="mt-3 text-base text-red-700">{quoteError}</p>}
                                 </div>
                             )}
 
                             {selectedItem.foundationChoicesEnabled && (
-                                <fieldset className="border-b border-[#D9BE93]">
-                                    <legend className="px-4 pb-2 pt-3 text-base text-[#503A30] sm:px-7">Choose your braid foundation.</legend>
+                                <fieldset className="border-b border-[#E6E2DF]">
+                                    <legend className="px-4 pb-2 pt-3 text-base text-[#5F5854] sm:px-7">Choose your braid foundation.</legend>
                                     {([["REGULAR", "Regular"], ["KNOTLESS", "Knotless"]] as const).map(([value, label]) => (
                                         <label key={value} className={`${choiceRow} min-h-12 gap-3.5 px-4 last:border-b-0 sm:px-7`}>
                                             <input type="radio" name="foundation" value={value} checked={selectedFoundation === value} onChange={() => setSelectedFoundation(value)} className="peer sr-only" />
                                             <RadioDot />
                                             <span className="flex-1">{label}</span>
-                                            {value === "KNOTLESS" && <span className="text-[#64483C]">{selectedItem.knotlessPricingMode === "SEPARATE" ? "Own prices" : `+${formatPrice(selectedItem.knotlessPriceAdjustment || "0")}`}</span>}
+                                            {value === "KNOTLESS" && <span className="text-[#5F5854]">{selectedItem.knotlessPricingMode === "SEPARATE" ? "Own prices" : `+${formatPrice(selectedItem.knotlessPriceAdjustment || "0")}`}</span>}
                                         </label>
                                     ))}
                                 </fieldset>
@@ -415,7 +411,7 @@ export default function SubcategoryPageClient({ category, subcategory }: { categ
                             {lengthOptions.length > 0 && (
                                 <div className="flex">
                                     {drawnLength && (
-                                        <div className="flex w-[132px] shrink-0 items-center justify-center bg-[#F6EFE5] p-2 sm:w-[236px] sm:p-4">
+                                        <div className="flex w-[132px] shrink-0 items-center justify-center bg-[#F4F1EE] p-2 sm:w-[236px] sm:p-4">
                                             <svg
                                                 viewBox={`0 0 ${FIGURE_WIDTH} ${FIGURE_HEIGHT}`}
                                                 className="max-h-[320px] w-full sm:max-h-[414px]"
@@ -423,7 +419,7 @@ export default function SubcategoryPageClient({ category, subcategory }: { categ
                                                 aria-label={selectedGuideLength ? `Drawing of hair at ${lengthLabel(selectedLengthOption?.name).toLowerCase()} length` : "Drawing of hair from behind"}
                                             >
                                                 <HairFigure length={drawnLength} />
-                                                {selectedGuideLength && <line x1="6" x2="354" y1={selectedGuideLength.y} y2={selectedGuideLength.y} stroke="#8F5E15" strokeWidth="4" strokeDasharray="10 7" />}
+                                                {selectedGuideLength && <line x1="6" x2="354" y1={selectedGuideLength.y} y2={selectedGuideLength.y} stroke="#2A2523" strokeWidth="4" strokeDasharray="10 7" />}
                                             </svg>
                                         </div>
                                     )}
@@ -456,17 +452,17 @@ export default function SubcategoryPageClient({ category, subcategory }: { categ
                             )}
 
                             {selectedItem.hairTextures?.length ? (
-                                <div className="border-t border-[#D9BE93] px-4 py-3 sm:px-7">
-                                    <label className="block text-base text-[#503A30]" htmlFor="hair-texture">Human hair texture</label>
-                                    <select id="hair-texture" value={selectedTexture ?? ""} onChange={(event) => setSelectedTexture(event.target.value || null)} className={`${focus} mt-1.5 min-h-12 w-full border border-[#D9BE93] bg-white px-3 text-[17px]`}>
+                                <div className="border-t border-[#E6E2DF] px-4 py-3 sm:px-7">
+                                    <label className="block text-base text-[#5F5854]" htmlFor="hair-texture">Human hair texture</label>
+                                    <select id="hair-texture" value={selectedTexture ?? ""} onChange={(event) => setSelectedTexture(event.target.value || null)} className={`${focus} mt-1.5 min-h-12 w-full border border-[#E6E2DF] bg-white px-3 text-[17px]`}>
                                         {selectedItem.hairTextures.map(texture => <option key={texture} value={texture}>{texture}</option>)}
                                     </select>
                                 </div>
                             ) : null}
 
                             {selectedLengthOption && (loadingAddOns || availableAddOns.length > 0) && (
-                                <div className="border-t border-[#D9BE93]" role="group" aria-label="Add-ons">
-                                    {availableAddOns.length === 0 && <p className="flex min-h-14 items-center px-4 text-base text-[#64483C] sm:min-h-16 sm:px-7">Loading add-ons…</p>}
+                                <div className="border-t border-[#E6E2DF]" role="group" aria-label="Add-ons">
+                                    {availableAddOns.length === 0 && <p className="flex min-h-14 items-center px-4 text-base text-[#5F5854] sm:min-h-16 sm:px-7">Loading add-ons…</p>}
                                     {availableAddOns.map(addOn => (
                                         <label key={addOn.id} className={`${choiceRow} min-h-14 gap-3.5 px-4 py-2 last:border-b-0 sm:min-h-16 sm:px-7`}>
                                             <input
@@ -475,31 +471,31 @@ export default function SubcategoryPageClient({ category, subcategory }: { categ
                                                 onChange={event => setSelectedAddOnIds(current => event.target.checked ? [...current, addOn.id] : current.filter(id => id !== addOn.id))}
                                                 className="peer sr-only"
                                             />
-                                            <span className="flex h-5 w-5 shrink-0 items-center justify-center border-2 border-[#64483C] text-white peer-checked:border-[#2C1810] peer-checked:bg-[#2C1810]" aria-hidden="true"><Check className="h-3.5 w-3.5" strokeWidth={3} /></span>
+                                            <span className="flex h-5 w-5 shrink-0 items-center justify-center border-2 border-[#5F5854] text-white peer-checked:border-[#2C1810] peer-checked:bg-[#2C1810]" aria-hidden="true"><Check className="h-3.5 w-3.5" strokeWidth={3} /></span>
                                             <span className="min-w-0 flex-1 leading-[1.3]">
-                                                {addOn.name} <span className="text-[#64483C]">(optional)</span>
-                                                {addOn.description && <span className="block text-[15px] text-[#64483C]">{addOn.description}</span>}
+                                                {addOn.name} <span className="text-[#5F5854]">(optional)</span>
+                                                {addOn.description && <span className="block text-[15px] text-[#5F5854]">{addOn.description}</span>}
                                             </span>
                                             <span className="font-semibold">{addOn.pricingMode === "STARTING_AT" ? "from " : ""}{formatPrice(addOn.priceCents / 100)}</span>
                                         </label>
                                     ))}
-                                    {selectedAddOns.some(addOn => addOn.confirmationRequired) && <p className="px-4 pb-3 pt-2 text-[15px] text-[#64483C] sm:px-7">The salon confirms starting prices before your appointment.</p>}
+                                    {selectedAddOns.some(addOn => addOn.confirmationRequired) && <p className="px-4 pb-3 pt-2 text-[15px] text-[#5F5854] sm:px-7">The salon confirms starting prices before your appointment.</p>}
                                 </div>
                             )}
                         </div>
 
-                        <div className="shrink-0 border-t border-[#D9BE93] px-4 pb-4 pt-3 sm:px-7 sm:pb-6 sm:pt-[18px]">
+                        <div className="shrink-0 border-t border-[#E6E2DF] px-4 pb-4 pt-3 sm:px-7 sm:pb-6 sm:pt-[18px]">
                             <button
                                 type="button"
                                 disabled={!selectedLength || (selectedItem.foundationChoicesEnabled ? !selectedFoundation : false) || (selectedItem.hairTextures?.length ? !selectedTexture : false) || (selectedItem.pricingMode === "FIXED" && (!modalQuote || quoteLoading))}
                                 onClick={handleModalSelect}
-                                className={`${darkButton} min-h-[52px] w-full text-[17px] disabled:cursor-not-allowed disabled:bg-[#EBE3DA] disabled:text-[#64483C]`}
+                                className={`${darkButton} min-h-[52px] w-full text-[17px] disabled:cursor-not-allowed disabled:bg-[#F0EDEA] disabled:text-[#5F5854]`}
                             >
                                 Book now{selectedItem.pricingMode === "FIXED"
                                     ? modalQuote ? `, ${formatPrice(modalQuote.servicePriceCents / 100)}` : ""
                                     : selectedLengthOption?.price ? `, ${totalPrefix}${formatPrice(optionPrice(selectedItem, selectedLengthOption, selectedFoundation) + addOnTotal)}` : ""}
                             </button>
-                            <p className="mt-2 text-center text-[15px] leading-[1.4] text-[#64483C]">
+                            <p className="mt-2 text-center text-[15px] leading-[1.4] text-[#5F5854]">
                                 {selectedItem.pricingMode !== "FIXED"
                                     ? depositNote
                                     : modalQuote
