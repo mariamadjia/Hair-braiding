@@ -32,11 +32,13 @@ const LENGTHS = ["shoulder", "armpit", "bra strap", "mid-back", "waist", "hip", 
 
 const letters = (value: string) => value.toLowerCase().replace(/[^a-z]/g, "");
 
-function lengthRank(name: string | undefined): number {
+/** Where a stored length falls from shortest to longest, or -1 when it isn't a length. */
+export function lengthRank(name: string | undefined): number {
     return LENGTHS.findIndex(length => letters(length) === letters(name ?? ""));
 }
 
-const isSize = (name: string) => SIZES.has(letters(name.replace(/\([^)]*\)/g, "")));
+/** True for a braid size, with or without a note such as "Small (10-12 braids)". */
+export const isSize = (name: string) => SIZES.has(letters(name.replace(/\([^)]*\)/g, "")));
 
 /** A stored length in one spelling ("Arm Pit" becomes "Armpit"). Other options keep their own name. */
 export function lengthLabel(name: string | undefined): string {

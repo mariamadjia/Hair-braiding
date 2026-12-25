@@ -9,6 +9,8 @@ import { IMAGE_UPLOAD_ACCEPT, normalizeImageForUpload } from '@/lib/utils/imageU
 
 // The greeting covers the lower right corner, where these pages keep their links.
 const PAGES_WITHOUT_GREETING = ['/checkout', '/pricing', '/academy'];
+// On wide pricing screens the prices are on the right and a photo is on the left, so the chat moves over the photo.
+const CHAT_LEFT = 'lg:left-6 lg:right-auto';
 const GREETED_KEY = 'ah-chat-greeted';
 const WOMAN = '/chat-braid-woman.webp';
 
@@ -27,6 +29,7 @@ const goldButton = 'flex min-h-[52px] w-full items-center justify-center rounded
 export default function Chatbot() {
   const pathname = usePathname();
   const greetingAllowed = !PAGES_WITHOUT_GREETING.includes(pathname ?? '');
+  const side = pathname === '/pricing' ? CHAT_LEFT : '';
   const [isOpen, setIsOpen] = useState(false);
   const [showWelcome, setShowWelcome] = useState(true);
   const [showPrompt, setShowPrompt] = useState(false);
@@ -176,7 +179,7 @@ export default function Chatbot() {
 
   if (!isOpen) {
     return (
-      <div className="fixed bottom-4 right-3 z-50 flex items-center sm:bottom-6 sm:right-6">
+      <div className={`fixed bottom-4 right-3 z-50 flex items-center sm:bottom-6 sm:right-6 ${side}`}>
         {showPrompt && greetingAllowed && (
           <div className="chat-greeting relative -mr-4 rounded-l-lg border border-r-0 border-[#c9a366] bg-white shadow-[0_8px_24px_rgba(44,24,16,.14)]">
             <button type="button" onClick={openChat} className="block py-3 pl-5 pr-8 text-left">
@@ -206,7 +209,7 @@ export default function Chatbot() {
   }
 
   return (
-    <div role="dialog" aria-label="Chat with AH Braiding" className="fixed bottom-3 left-3 right-3 z-50 w-auto sm:bottom-6 sm:left-auto sm:right-6 sm:w-[420px]">
+    <div role="dialog" aria-label="Chat with AH Braiding" className={`fixed bottom-3 left-3 right-3 z-50 w-auto sm:bottom-6 sm:left-auto sm:right-6 sm:w-[420px] ${side}`}>
       <div className="overflow-hidden rounded-lg border border-[#c9a366] bg-white shadow-[0_24px_70px_rgba(44,24,16,.28)]">
         {/* Header */}
         <div className="flex items-center gap-4 border-b border-[#c9a366] bg-[#fbf4e8] px-5 py-4 text-[#2c1810]">

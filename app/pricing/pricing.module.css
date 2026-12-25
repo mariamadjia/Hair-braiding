@@ -1,0 +1,23 @@
+/* The navbar, then the photo, then the service tabs stay on screen while the prices scroll. */
+.root { --nav: 62px; --photo: clamp(150px, 27svh, 240px); --stick: calc(var(--nav) + var(--photo)); }
+.photo { position: sticky; top: var(--nav); height: var(--photo); }
+.tabs { position: sticky; top: var(--stick); }
+.section { scroll-margin-top: calc(var(--stick) + 48px); }
+
+@media (min-width: 768px) { .root { --nav: 70px; --photo: 32svh; } }
+
+/* A phone on its side is too short to keep the photo. */
+@media (max-width: 1023px) and (max-height: 500px) {
+    .root { --photo: 220px; --stick: var(--nav); }
+    .photo { position: relative; top: 0; }
+}
+
+@media (min-width: 1024px) {
+    .root { --stick: var(--nav); }
+    .photo { height: calc(100svh - var(--nav)); }
+}
+
+/* A new photo fades in over the last one, so the space never flashes empty. */
+.layer { opacity: 0; transition: opacity .35s ease; }
+.ready { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .layer { transition: none; } }
