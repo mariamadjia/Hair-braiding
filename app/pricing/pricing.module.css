@@ -1,14 +1,18 @@
 /* On computers the photo fills the left half and stays there while the prices scroll. */
-.root { --nav: 62px; }
+.root { --nav: 62px; --tabs: 92px; }
 .photo { display: none; }
 .tabs { position: sticky; top: var(--nav); }
-.section { scroll-margin-top: calc(var(--nav) + 48px); }
+/* --tabs leaves room for the service tabs: two rows where they do not fit in one. */
+.section { scroll-margin-top: calc(var(--nav) + var(--tabs)); }
 
-@media (min-width: 768px) { .root { --nav: 70px; } }
+@media (min-width: 768px) { .root { --nav: 70px; --tabs: 48px; } }
 
 @media (min-width: 1024px) {
+    .root { --tabs: 92px; }
     .photo { display: block; position: sticky; top: var(--nav); height: calc(100svh - var(--nav)); }
 }
+
+@media (min-width: 1280px) { .root { --tabs: 48px; } }
 
 /* A new photo fades in over the last one, so the space never flashes empty. */
 .layer { opacity: 0; transition: opacity .35s ease; }
