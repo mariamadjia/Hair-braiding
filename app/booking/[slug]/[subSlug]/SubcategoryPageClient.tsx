@@ -11,7 +11,7 @@ import HelpLine from "@/components/HelpLine";
 import SmartImage from "@/components/SmartImage";
 import HairFigure from "@/components/HairFigure";
 import SizeGuideOverlay from "@/components/SizeGuideOverlay";
-import { darkButton, darkRowButton, focus, lineButton, serif, textLink } from "@/lib/booking-styles";
+import { darkButton, darkRowButton, focus, priceText, serif, softButton, textLink } from "@/lib/booking-styles";
 import { guideKeyForSize, useGuideSettings } from "@/lib/guides";
 import { FIGURE_HEIGHT, FIGURE_WIDTH, findGuideLength } from "@/lib/length-guide";
 import { itemPriceRangeLabel } from "@/lib/pricing-ranges";
@@ -63,13 +63,13 @@ function SizeRow({ item, onPhotos, onBook }: { item: BookingItem; onPhotos: () =
             <div className="min-w-0">
                 <h2 className={`${serif} text-[27px] !leading-[1.05] sm:text-[32px]`}>{name}</h2>
                 <p className="mt-1.5 text-base text-[#5F5854] sm:text-[17px]">
-                    <span className="font-semibold text-[#2A2523]">{itemPriceRangeLabel(item) ?? formatPrice(item.price)}</span>
+                    <span className={priceText}>{itemPriceRangeLabel(item) ?? formatPrice(item.price)}</span>
                     {count && <> • {count}</>}
                 </p>
             </div>
             <div className="flex shrink-0 justify-end gap-2.5 sm:gap-3">
                 {photos > 0 && (
-                    <button type="button" onClick={onPhotos} className={lineButton}>
+                    <button type="button" onClick={onPhotos} className={softButton}>
                         View photo{photos === 1 ? "" : "s"} <span className="sr-only">of {name}</span>
                     </button>
                 )}

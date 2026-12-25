@@ -1,7 +1,7 @@
 import Link from "next/link";
 import HelpLine from "@/components/HelpLine";
 import SmartImage from "@/components/SmartImage";
-import { lineButton, serif } from "@/lib/booking-styles";
+import { priceText, serif, softButton } from "@/lib/booking-styles";
 import { API_BASE_URL } from "@/lib/config/api";
 import { serviceDescription, serviceItems, serviceName, startingPrice } from "@/lib/service-cards";
 import { toProxyUrl } from "@/lib/utils/image";
@@ -59,9 +59,9 @@ function ServiceRow({ category, booking, preload }) {
         </div>
 
         <div className="mt-auto flex items-center justify-between gap-2 pt-1 sm:mt-0 sm:gap-8 sm:pt-0">
-          <p className="whitespace-nowrap text-base text-[#5F5854] dark:text-neutral-300 sm:text-[19px]">{price}</p>
+          <p className={`${priceText} whitespace-nowrap text-base dark:text-[#EFE5DD] sm:text-[19px]`}>{price}</p>
           {/* The ::after covers the row, so the photo and text are clickable too. */}
-          <Link href={`/booking/${category.slug}`} prefetch={true} className={`${lineButton} after:absolute after:inset-0`}>
+          <Link href={`/booking/${category.slug}`} prefetch={true} className={`${softButton} after:absolute after:inset-0`}>
             Select <span className="sr-only">{name}</span>
           </Link>
         </div>
@@ -95,7 +95,7 @@ export default async function Services({ bookingCategories = [] }) {
             <p className="mb-6 mt-2 text-[#5F5854] dark:text-neutral-300">Please try again in a moment, or contact us to book.</p>
             {/* A plain link reloads the page from the server. */}
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-            <a href="/services" className={lineButton}>Try again</a>
+            <a href="/services" className={softButton}>Try again</a>
           </div>
         )}
       </section>
