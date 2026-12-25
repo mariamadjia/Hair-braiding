@@ -29,43 +29,79 @@ async function getServiceCategories() {
   }
 }
 
-function ServiceRow({ category, booking, preload }) {
-  const photo = category.flippingImages?.[0] || category.fallbackImages?.[0] || category.image;
-  const name = serviceName(category.name);
-  const description = serviceDescription(category.slug, category.serviceDescription);
-  const price = booking ? startingPrice(serviceItems(booking)) : null;
+function cardDetails(category, booking) {
+  return {
+    photo: category.flippingImages?.[0] || category.fallbackImages?.[0] || category.image,
+    name: serviceName(category.name),
+    description: serviceDescription(category.slug, category.serviceDescription),
+    price: booking ? startingPrice(serviceItems(booking)) : null,
+  };
+}
+
+function ServicePhoto({ category, photo, name, sizes, preload, className }) {
+  return (
+    <div className={`relative shrink-0 overflow-hidden bg-[#F1EEEB] dark:bg-neutral-800 ${className}`}>
+      {photo && (
+        <SmartImage
+          src={toProxyUrl(photo)}
+          alt={`${name} hairstyle`}
+          width={600}
+          height={800}
+          sizes={sizes}
+          preload={preload}
+          className="h-full w-full object-cover"
+          style={{ objectPosition: PHOTO_POSITION[category.slug] ?? "50% 15%" }}
+        />
+      )}
+    </div>
+  );
+}
+
+function SelectLink({ slug, name }) {
+  // The ::after covers the whole card, so the photo and text are clickable too.
+  return (
+    <Link href={`/booking/${slug}`} prefetch={true} className={`${softButton} shrink-0 after:absolute after:inset-0`}>
+      Select <span className="sr-only">{name}</span>
+    </Link>
+  );
+}
+
+/** The first service, shown large at the top of the page. */
+function FeaturedService({ category, booking }) {
+  const { photo, name, description, price } = cardDetails(category, booking);
+  const styles = booking?.subcategories?.length ?? 0;
 
   return (
-    <article className="relative flex gap-3.5 py-3.5 sm:items-center sm:gap-8 sm:py-5">
-      <div className="relative h-28 w-[84px] shrink-0 overflow-hidden bg-[#F1EEEB] dark:bg-neutral-800 sm:h-[132px] sm:w-[120px]">
-        {photo && (
-          <SmartImage
-            src={toProxyUrl(photo)}
-            alt={`${name} hairstyle`}
-            width={600}
-            height={800}
-            sizes="(max-width: 639px) 84px, 120px"
-            preload={preload}
-            className="h-full w-full object-cover"
-            style={{ objectPosition: PHOTO_POSITION[category.slug] ?? "50% 15%" }}
-          />
-        )}
-      </div>
-
-      <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-8">
-        <div className="min-w-0 sm:flex-1">
-          <h2 className={`${serif} text-[27px] !leading-[1.05] text-[#2A2523] dark:text-white sm:text-4xl`}>{name}</h2>
-          <p className="mt-[3px] line-clamp-2 text-[15px] leading-[1.4] text-[#5F5854] dark:text-neutral-300 sm:mt-2 sm:line-clamp-none sm:text-lg">{description}</p>
+    <article className="relative mb-[18px] sm:mb-10 sm:flex sm:items-center sm:gap-8 lg:mb-11 lg:gap-12">
+      <ServicePhoto category={category} photo={photo} name={name} sizes="(max-width: 639px) 100vw, 520px" preload className="h-[270px] sm:h-[340px] sm:w-1/2 lg:h-[440px] lg:w-[520px]" />
+      <div className="flex items-end justify-between gap-2.5 pt-3 sm:block sm:pt-0">
+        <div className="min-w-0">
+          <h2 className={`${serif} text-[32px] !leading-[1.05] text-[#2A2523] dark:text-white sm:text-[44px] lg:text-[56px]`}>{name}</h2>
+          <p className="mt-1 text-[15px] leading-[1.4] text-[#5F5854] dark:text-neutral-300 sm:mt-2 sm:text-lg lg:text-xl">{description}</p>
+          <p className="mt-1.5 text-base text-[#5F5854] dark:text-neutral-300 sm:mb-6 sm:mt-[18px] sm:text-lg">
+            {price && <span className={`${priceText} dark:text-[#EFE5DD] sm:text-xl`}>{price}</span>}
+            {price && styles > 1 && " • "}
+            {styles > 1 && `${styles} styles`}
+          </p>
         </div>
-
-        <div className="mt-auto flex items-center justify-between gap-2 pt-1 sm:mt-0 sm:gap-8 sm:pt-0">
-          <p className={`${priceText} whitespace-nowrap text-base dark:text-[#EFE5DD] sm:text-[19px]`}>{price}</p>
-          {/* The ::after covers the row, so the photo and text are clickable too. */}
-          <Link href={`/booking/${category.slug}`} prefetch={true} className={`${softButton} after:absolute after:inset-0`}>
-            Select <span className="sr-only">{name}</span>
-          </Link>
-        </div>
+        <SelectLink slug={category.slug} name={name} />
       </div>
+    </article>
+  );
+}
+
+function ServiceRow({ category, booking }) {
+  const { photo, name, description, price } = cardDetails(category, booking);
+
+  return (
+    <article className="relative flex items-center gap-3.5 border-t border-[#E6E2DF] py-2.5 dark:border-neutral-800 sm:gap-5 sm:py-5">
+      <ServicePhoto category={category} photo={photo} name={name} sizes="(max-width: 639px) 72px, 104px" className="h-[84px] w-[72px] sm:h-[120px] sm:w-[104px]" />
+      <div className="min-w-0 flex-1">
+        <h2 className={`${serif} text-[25px] !leading-[1.05] text-[#2A2523] dark:text-white sm:text-[30px]`}>{name}</h2>
+        <p className="mt-1 hidden text-base leading-[1.4] text-[#5F5854] dark:text-neutral-300 sm:block">{description}</p>
+        <p className={`${priceText} mt-1.5 whitespace-nowrap text-base dark:text-[#EFE5DD] sm:text-[17px]`}>{price}</p>
+      </div>
+      <SelectLink slug={category.slug} name={name} />
     </article>
   );
 }
@@ -82,13 +118,16 @@ export default async function Services({ bookingCategories = [] }) {
         <p className="mt-1 text-base text-[#5F5854] dark:text-neutral-300 sm:mt-3.5 sm:text-[19px]">Choose a style to begin.</p>
       </header>
 
-      <section id="services" aria-label="Services" className="mx-auto w-full max-w-[904px] px-4 sm:px-8">
+      <section id="services" aria-label="Services" className="mx-auto w-full max-w-[1144px] px-4 sm:px-8">
         {categories?.length ? (
-          <div className="divide-y divide-[#E6E2DF] dark:divide-neutral-800">
-            {categories.map((category, index) => (
-              <ServiceRow key={category.id} category={category} booking={bookingBySlug.get(category.slug)} preload={index < 2} />
-            ))}
-          </div>
+          <>
+            <FeaturedService category={categories[0]} booking={bookingBySlug.get(categories[0].slug)} />
+            <div className="lg:grid lg:grid-cols-2 lg:gap-x-14">
+              {categories.slice(1).map((category) => (
+                <ServiceRow key={category.id} category={category} booking={bookingBySlug.get(category.slug)} />
+              ))}
+            </div>
+          </>
         ) : (
           <div className="border border-[#E6E2DF] px-5 py-12 text-center dark:border-neutral-700">
             <p className="text-lg">{categories ? "No services are available right now." : "We couldn’t load our services."}</p>
