@@ -14,7 +14,7 @@ import SmartImage from "@/components/SmartImage";
 import LengthGuideOverlay from "@/components/LengthGuideOverlay";
 import { formatPrice, sortLengthOptionsByPrice } from "@/lib/utils/price";
 import SizeGuideOverlay from "@/components/SizeGuideOverlay";
-import { focus, serif, softButton } from "@/lib/booking-styles";
+import { focus, lineButton, serif } from "@/lib/booking-styles";
 import { guideKeyForSize, useGuideSettings } from "@/lib/guides";
 import { itemPriceRangeLabel } from "@/lib/pricing-ranges";
 import { serviceName, startingPrice } from "@/lib/service-cards";
@@ -63,7 +63,7 @@ function StyleRow({ categorySlug, style, preload }: { categorySlug: string; styl
                 <div className="mt-auto flex items-center justify-between gap-2 pt-1 sm:mt-0 sm:gap-8 sm:pt-0">
                     <p className="whitespace-nowrap text-base text-[#5F5854] sm:text-[19px]">{price}</p>
                     {/* The ::after covers the row, so the photo and text are clickable too. */}
-                    <Link href={`/booking/${categorySlug}/${style.slug}`} className={`${softButton} after:absolute after:inset-0`}>
+                    <Link href={`/booking/${categorySlug}/${style.slug}`} className={`${lineButton} after:absolute after:inset-0`}>
                         Select <span className="sr-only">{name}</span>
                     </Link>
                 </div>

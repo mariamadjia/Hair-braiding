@@ -11,7 +11,7 @@ import HelpLine from "@/components/HelpLine";
 import SmartImage from "@/components/SmartImage";
 import HairFigure from "@/components/HairFigure";
 import SizeGuideOverlay from "@/components/SizeGuideOverlay";
-import { darkButton, focus, serif, softButton, textLink } from "@/lib/booking-styles";
+import { darkButton, darkRowButton, focus, lineButton, serif, textLink } from "@/lib/booking-styles";
 import { guideKeyForSize, useGuideSettings } from "@/lib/guides";
 import { FIGURE_HEIGHT, FIGURE_WIDTH, findGuideLength } from "@/lib/length-guide";
 import { itemPriceRangeLabel } from "@/lib/pricing-ranges";
@@ -67,13 +67,13 @@ function SizeRow({ item, onPhotos, onBook }: { item: BookingItem; onPhotos: () =
                     {count && <> • {count}</>}
                 </p>
             </div>
-            <div className="flex shrink-0 items-center justify-end gap-3 sm:gap-5">
+            <div className="flex shrink-0 justify-end gap-2.5 sm:gap-3">
                 {photos > 0 && (
-                    <button type="button" onClick={onPhotos} className={`${textLink} whitespace-nowrap px-2 sm:px-3`}>
+                    <button type="button" onClick={onPhotos} className={lineButton}>
                         View photo{photos === 1 ? "" : "s"} <span className="sr-only">of {name}</span>
                     </button>
                 )}
-                <button type="button" onClick={onBook} className={softButton}>
+                <button type="button" onClick={onBook} className={darkRowButton}>
                     Book now <span className="sr-only">{name}</span>
                 </button>
             </div>

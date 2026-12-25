@@ -3,10 +3,14 @@ export const serif = "font-[family-name:var(--font-cormorant)] font-medium";
 
 export const focus = "outline-none focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#2C1810] dark:focus-visible:outline-white";
 
-/** The one strong button, for the final step. */
+const rowButton = "min-h-11 whitespace-nowrap px-[18px] text-base sm:min-h-12 sm:min-w-[130px] sm:px-6";
+
 export const darkButton = `${focus} inline-flex items-center justify-center bg-[#2C1810] font-semibold text-white transition-colors hover:bg-[#4A2C1D]`;
 
-/** The button repeated on every row, so it stays quiet. */
-export const softButton = `${focus} inline-flex min-h-11 items-center justify-center whitespace-nowrap bg-[#EFE8E1] px-[18px] text-base font-semibold text-[#2A2523] transition-colors hover:bg-[#E2D8CE] sm:min-h-12 sm:min-w-[130px] sm:px-6`;
+/** "Book now" on each size. */
+export const darkRowButton = `${darkButton} ${rowButton}`;
+
+/** The quieter button in a row, like "Select" and "View photos". */
+export const lineButton = `${focus} ${rowButton} inline-flex items-center justify-center border border-[#CFC9C5] bg-white font-semibold text-[#2A2523] transition-colors hover:border-[#2C1810]`;
 
 export const textLink = `${focus} inline-flex min-h-11 items-center font-semibold text-[#2A2523] underline underline-offset-4 hover:text-[#5F5854]`;
