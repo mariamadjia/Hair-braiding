@@ -1,7 +1,5 @@
-"use client";
-
-import { useState } from "react";
 import Link from "next/link";
+import PhotoPicker from "@/components/PhotoPicker";
 import SmartImage from "@/components/SmartImage";
 import { focus, priceText, serif, softButton } from "@/lib/booking-styles";
 
@@ -73,86 +71,22 @@ function ServiceRows({ services }: { services: ServiceCard[] }) {
   );
 }
 
-/** Computers with a mouse: clicking a name shows its photo, and one button goes to its styles. */
-function ServicePicker({ services }: { services: ServiceCard[] }) {
-  const [shownSlug, setShownSlug] = useState(services[0].slug);
-  const shown = services.find((service) => service.slug === shownSlug) ?? services[0];
-
-  return (
-    <div
-      data-testid="service-picker"
-      className="mx-auto hidden max-w-[1080px] grid-cols-[minmax(0,1fr)_46%] gap-[60px] pointer-wide:grid"
-    >
-      <div role="group" aria-label="Services" className="divide-y divide-[#E6E2DF] dark:divide-neutral-800">
-        {services.map((service) => {
-          const isShown = service.slug === shown.slug;
-          return (
-            <button
-              key={service.slug}
-              type="button"
-              aria-pressed={isShown}
-              onClick={() => setShownSlug(service.slug)}
-              className={`${focus} flex h-20 w-full cursor-pointer items-center gap-5 px-[18px] text-left transition-colors hover:bg-[#F7F3F0] dark:hover:bg-neutral-900 ${isShown ? "shadow-[inset_3px_0_0_#6B4433]" : ""}`}
-            >
-              <span className="min-w-0 flex-1">
-                <span className={`${serif} block text-[34px] !leading-[1.05] text-[#2A2523] dark:text-white`}>{service.name}</span>
-                {service.price && <span className={`${priceText} mt-1 block text-[17px] dark:text-[#EFE5DD]`}>{service.price}</span>}
-              </span>
-              {isShown && (
-                <svg width="10" height="18" viewBox="0 0 10 18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="shrink-0 text-[#6B4433] dark:text-[#EFE5DD]">
-                  <path d="M1.5 1.5L8.5 9l-7 7.5" />
-                </svg>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="flex flex-col">
-        <div className="relative min-h-[440px] flex-1 overflow-hidden bg-[#F1EEEB] dark:bg-neutral-800">
-          {services.map((service) =>
-            service.photo ? (
-              <SmartImage
-                key={service.slug}
-                src={service.photo}
-                alt={service.slug === shown.slug ? `${service.name} hairstyle` : ""}
-                width={600}
-                height={800}
-                sizes="500px"
-                className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 motion-reduce:transition-none ${service.slug === shown.slug ? "opacity-100" : "opacity-0"}`}
-                style={{ objectPosition: service.photoPosition }}
-              />
-            ) : null,
-          )}
-        </div>
-        <div className="mt-[18px] flex items-center justify-between gap-5">
-          <div aria-live="polite" className="min-w-0">
-            <h2 className={`${serif} text-4xl !leading-[1.05] text-[#2A2523] dark:text-white`}>{shown.name}</h2>
-            <p className="mt-[5px] text-[17px] leading-[1.4] text-[#5F5854] dark:text-neutral-300">{shown.description}</p>
-            {shown.styles > 0 && (
-              <p className="mt-[3px] text-[17px] font-semibold leading-[1.4] text-[#2A2523] dark:text-white">{stylesLabel(shown.styles)}</p>
-            )}
-          </div>
-          <Link
-            href={`/booking/${shown.slug}`}
-            prefetch={true}
-            className={`${focus} inline-flex h-12 shrink-0 items-center whitespace-nowrap bg-[#6B4433] px-[26px] text-[17px] font-medium text-white transition-colors hover:bg-[#573628]`}
-          >
-            See styles <span className="sr-only">for {shown.name}</span>
-          </Link>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export default function ServiceList({ services }: { services: ServiceCard[] }) {
   if (services.length === 0) return null;
 
   return (
     <>
       <ServiceRows services={services} />
-      <ServicePicker services={services} />
+      <PhotoPicker
+        label="Services"
+        testId="service-picker"
+        items={services.map(({ styles, ...service }) => ({
+          ...service,
+          count: styles > 0 ? stylesLabel(styles) : null,
+          href: `/booking/${service.slug}`,
+          button: "See styles",
+        }))}
+      />
     </>
   );
 }

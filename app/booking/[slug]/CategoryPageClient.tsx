@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import type { BookingCategory, BookingSubcategory } from "@/lib/booking-types";
 import Navbar from "@/components/Navbar";
 import HelpLine from "@/components/HelpLine";
+import PhotoPicker, { type PickerItem } from "@/components/PhotoPicker";
 import SmartImage from "@/components/SmartImage";
 import LengthGuideOverlay from "@/components/LengthGuideOverlay";
 import { formatPrice, sortLengthOptionsByPrice } from "@/lib/utils/price";
@@ -18,12 +19,20 @@ import { focus, priceText, serif, softButton } from "@/lib/booking-styles";
 import { guideKeyForSize, useGuideSettings } from "@/lib/guides";
 import { itemPriceRangeLabel, subcategoryPriceRangeLabel } from "@/lib/pricing-ranges";
 import { serviceName } from "@/lib/service-cards";
-import { styleDescription, styleTitle } from "@/lib/style-rows";
+import { styleChoices, styleDescription, styleTitle } from "@/lib/style-rows";
 import { toProxyUrl } from "@/lib/utils/image";
 
 
 // These styles are about their curly ends, so the crop sits lower on the photo.
 const PHOTO_POSITION: Record<string, string> = { "french-curls": "50% 58%", "goddess-braids": "50% 70%" };
+// The big photo on computers is wider, so the crop is set again to keep the top of the head in view.
+const BIG_PHOTO_POSITION: Record<string, string> = {
+    "french-curls": "50% 30%",
+    "goddess-braids": "50% 25%",
+    "islands-twists": "50% 12%",
+    "senegalese-twists": "50% 12%",
+    "soft": "50% 12%",
+};
 
 type ModalQuote = { servicePriceCents: number; depositCents: number; remainingBalanceCents: number };
 
@@ -70,6 +79,20 @@ function StyleRow({ categorySlug, style, preload }: { categorySlug: string; styl
             </div>
         </article>
     );
+}
+
+function pickerItem(categorySlug: string, style: BookingSubcategory): PickerItem {
+    const photo = style.image || style.images?.[0];
+    return {
+        slug: style.slug,
+        name: styleTitle(style.name),
+        description: styleDescription(categorySlug, style),
+        photo: photo ? toProxyUrl(photo) : null,
+        photoPosition: BIG_PHOTO_POSITION[style.slug] ?? "50% 28%",
+        price: subcategoryPriceRangeLabel(style),
+        href: `/booking/${categorySlug}/${style.slug}`,
+        ...styleChoices(style.items ?? []),
+    };
 }
 
 export default function CategoryPageClient({ category }: { category: BookingCategory }) {
@@ -215,16 +238,22 @@ export default function CategoryPageClient({ category }: { category: BookingCate
                         All services
                     </Link>
                     <h1 className={`${serif} text-[38px] leading-[1.05] sm:mt-1.5 sm:text-[52px] lg:text-[64px]`}>{serviceName(category.name)}</h1>
-                    <p className="mt-1 text-base text-[#5F5854] sm:mt-3 sm:text-[19px]">Choose your style.</p>
+                    <p className="mt-1 text-base text-[#5F5854] sm:mt-3 sm:text-[19px]">
+                        <span className={hasSubcategories ? "pointer-wide:hidden" : undefined}>Choose your style.</span>
+                        {hasSubcategories && <span className="hidden pointer-wide:inline">Choose a style to see it.</span>}
+                    </p>
                 </header>
 
-                <section aria-label="Styles" className="mx-auto w-full max-w-[904px] px-4 sm:px-8">
+                <section aria-label="Styles" className="mx-auto w-full max-w-[904px] px-4 sm:px-8 pointer-wide:max-w-[1144px]">
                     {hasSubcategories ? (
-                        <div className="divide-y divide-[#E6E2DF]">
+                        <>
+                        <div data-testid="style-rows" className="divide-y divide-[#E6E2DF] pointer-wide:hidden">
                             {subcategories.map((subcategory, index) => (
                                 <StyleRow key={subcategory.slug} categorySlug={category.slug} style={subcategory} preload={index < 3} />
                             ))}
                         </div>
+                        <PhotoPicker label="Styles" testId="style-picker" items={subcategories.map(style => pickerItem(category.slug, style))} />
+                        </>
                     ) : (
                         <div className="space-y-6">
                         {items.map((item, index) => (
