@@ -7,7 +7,6 @@ export const salonStructuredData = {
   name: "AH Braiding",
   url: "https://ahbraiding.com/",
   image: "https://ahbraiding.com/social/ah-braiding-cover.jpg",
-  logo: "https://ahbraiding.com/logo/logo2.PNG",
   telephone: "+1-210-812-8121",
   priceRange: "$$",
   address: {

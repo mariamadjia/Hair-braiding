@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
 import { CalendarDays, CheckCircle2, CircleDollarSign, Clock3, Info, LockKeyhole, Phone, TriangleAlert, UserRound, X } from "lucide-react";
 import { API_BASE_URL } from "@/lib/config/api";
 import ManageAvailabilityPicker, { ManageSlot } from "@/components/ManageAvailabilityPicker";
@@ -115,7 +114,7 @@ export default function ManageAppointmentClient({ token }: { token: string }) {
     <div className="mx-auto max-w-[1180px] overflow-hidden rounded-[20px] border border-[#cdb79f] bg-[#fffdfa] shadow-[0_18px_55px_rgba(62,38,25,.12)]">
       <header className="relative px-5 pb-6 pt-5 sm:px-10 sm:pb-8 sm:pt-8 lg:px-14">
         <div className="flex items-start justify-between gap-4">
-          <Image src="/logo/logo2.PNG" alt="AH Braiding Salon" width={132} height={80} className="h-auto w-[105px] object-contain sm:w-[132px]" priority/>
+          <p className="whitespace-nowrap text-sm font-semibold tracking-[0.25em] text-[#2C1810] sm:text-lg">AH BRAIDING</p>
           <div className="text-right text-xs text-stone-600 sm:text-sm"><p><LockKeyhole className="mr-1 inline h-4 w-4"/>Secure link</p><p className="mt-1">{appointment.maskedEmail}</p></div>
         </div>
         <div className="mt-5 text-center sm:mt-0"><h1 className="font-serif text-[2rem] leading-tight sm:text-5xl">Manage your appointment</h1><div className="mx-auto mt-4 flex w-40 items-center gap-3 text-[#c8a982]"><span className="h-px flex-1 bg-[#decbb5]"/><span>⌘</span><span className="h-px flex-1 bg-[#decbb5]"/></div></div>

@@ -62,10 +62,6 @@ const nextConfig: NextConfig = {
         search: '',
       },
       {
-        pathname: '/logo/**',
-        search: '',
-      },
-      {
         pathname: '/academy/**',
         search: '',
       },
