@@ -8,7 +8,7 @@ export const GUIDE_LENGTHS = [
     { name: "Neck", y: 196.6 },
     { name: "Collarbone", y: 221.8 },
     { name: "Shoulder", y: 248.8 },
-    { name: "Arm Pit", y: 320.2 },
+    { name: "Arm Pit", y: 345 }, // Where the arm meets the top in HairFigure.
     { name: "Bra-Strap", y: 380.8 },
     { name: "Mid-Back", y: 416.2 },
     { name: "Waist", y: 452.8 },
