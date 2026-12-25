@@ -35,6 +35,7 @@ function cardDetails(category, booking) {
     name: serviceName(category.name),
     description: serviceDescription(category.slug, category.serviceDescription),
     price: booking ? startingPrice(serviceItems(booking)) : null,
+    styles: booking?.subcategories?.length ?? 0,
   };
 }
 
@@ -67,7 +68,7 @@ function SelectLink({ slug, name }) {
 }
 
 function ServiceRow({ category, booking, preload }) {
-  const { photo, name, description, price } = cardDetails(category, booking);
+  const { photo, name, description, price, styles } = cardDetails(category, booking);
 
   return (
     <article className="relative flex items-center gap-3.5 border-t border-[#E6E2DF] py-2.5 first:border-t-0 dark:border-neutral-800 sm:gap-5 sm:py-5 lg:[&:nth-child(2)]:border-t-0">
@@ -75,7 +76,11 @@ function ServiceRow({ category, booking, preload }) {
       <div className="min-w-0 flex-1">
         <h2 className={`${serif} text-[25px] !leading-[1.05] text-[#2A2523] dark:text-white sm:text-[30px]`}>{name}</h2>
         <p className="mt-1 hidden text-base leading-[1.4] text-[#5F5854] dark:text-neutral-300 sm:block">{description}</p>
-        <p className={`${priceText} mt-1.5 whitespace-nowrap text-base dark:text-[#EFE5DD] sm:text-[17px]`}>{price}</p>
+        <p className="mt-1.5 text-[15px] text-[#5F5854] dark:text-neutral-300 min-[390px]:text-base sm:text-[17px]">
+          {price && <span className={`${priceText} whitespace-nowrap dark:text-[#EFE5DD]`}>{price}</span>}
+          {price && styles > 0 && " "}
+          {styles > 0 && <span className="block whitespace-nowrap min-[350px]:inline">{price && <span className="hidden min-[350px]:inline">• </span>}{styles === 1 ? "1 style" : `${styles} styles`}</span>}
+        </p>
       </div>
       <SelectLink slug={category.slug} name={name} />
     </article>
