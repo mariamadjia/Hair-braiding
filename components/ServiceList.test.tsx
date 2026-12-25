@@ -1,28 +1,35 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import ServiceList, { type ServiceCard } from "./ServiceList";
 
 const service = (slug: string, name: string, styles: number): ServiceCard => ({
-  slug, name, styles, description: "", photo: `/${slug}.jpg`, photoPosition: "50% 15%", price: "From $90",
+  slug, name, styles, description: `About ${name}`, photo: `/${slug}.jpg`, photoPosition: "50% 15%", price: "From $90",
 });
 const services = [service("box-braids", "Box Braids", 7), service("locs", "Faux Locs", 1)];
 
 afterEach(cleanup);
 
-it("starts on the first service and follows the one being pointed at or focused", () => {
+it("shows a service's photo first and leaves the page only from See styles", () => {
   render(<ServiceList services={services} />);
-  const photo = screen.getByTestId("big-photo");
-  expect(photo.getAttribute("href")).toBe("/booking/box-braids");
+  const picker = within(screen.getByTestId("service-picker"));
+  const shown = () => [
+    picker.getByRole("heading").textContent,
+    picker.getByRole("img").getAttribute("alt"),
+    picker.getByRole("link").getAttribute("href"),
+  ];
+  expect(shown()).toEqual(["Box Braids", "Box Braids hairstyle", "/booking/box-braids"]);
+  expect(picker.getAllByRole("link")).toHaveLength(1);
 
-  fireEvent.mouseEnter(screen.getByText("1 style").closest("article")!);
-  expect(photo.getAttribute("href")).toBe("/booking/locs");
-
-  fireEvent.focus(screen.getByRole("link", { name: "Select Box Braids" }));
-  expect(photo.getAttribute("href")).toBe("/booking/box-braids");
+  const locs = picker.getByRole("button", { name: /Faux Locs/ });
+  fireEvent.click(locs);
+  expect(shown()).toEqual(["Faux Locs", "Faux Locs hairstyle", "/booking/locs"]);
+  expect(locs.getAttribute("aria-pressed")).toBe("true");
+  expect(picker.getByText("About Faux Locs")).toBeTruthy();
 });
 
-it("links every service once for screen readers", () => {
+it("keeps a Select link for every service in the phone list", () => {
   render(<ServiceList services={services} />);
-  expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/booking/box-braids", "/booking/locs"]);
+  const links = within(screen.getByTestId("service-rows")).getAllByRole("link");
+  expect(links.map((link) => link.getAttribute("href"))).toEqual(["/booking/box-braids", "/booking/locs"]);
 });

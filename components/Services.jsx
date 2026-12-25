@@ -13,7 +13,7 @@ const PHOTO_POSITION = {
   conrows: "50% 55%",
   locs: "50% 10%",
   crochets: "50% 35%",
-  men: "50% 16%",
+  men: "50% 6%",
 };
 
 async function getServiceCategories() {
@@ -50,7 +50,10 @@ export default async function Services({ bookingCategories = [] }) {
     <div className="bg-white font-[family-name:var(--font-figtree)] text-[#2A2523] lining-nums dark:bg-neutral-950 dark:text-white">
       <header className="px-4 pb-3.5 pt-7 text-center sm:px-8 sm:pb-8 sm:pt-16">
         <h1 className={`${serif} text-[38px] leading-[1.05] sm:text-[52px] lg:text-[64px]`}>Signature Services</h1>
-        <p className="mt-1 text-base text-[#5F5854] dark:text-neutral-300 sm:mt-3.5 sm:text-[19px]">Choose a style to begin.</p>
+        <p className="mt-1 text-base text-[#5F5854] dark:text-neutral-300 sm:mt-3.5 sm:text-[19px]">
+          <span className="pointer-wide:hidden">Choose a style to begin.</span>
+          <span className="hidden pointer-wide:inline">Choose a service to see it.</span>
+        </p>
       </header>
 
       <section id="services" aria-label="Services" className="mx-auto w-full max-w-[1144px] px-4 sm:px-8">
