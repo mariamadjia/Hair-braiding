@@ -11,7 +11,7 @@ export const GUIDE_LENGTHS = [
     { name: "Arm Pit", y: 345 }, // Where the arm meets the top in HairFigure.
     { name: "Bra-Strap", y: 380.8 },
     { name: "Mid-Back", y: 416.2 },
-    { name: "Waist", y: 465 },
+    { name: "Waist", y: 478 },
     { name: "Hip", y: 504.4 },
     { name: "Tailbone", y: 549.4 },
     { name: "Classic", y: 611.8 },
