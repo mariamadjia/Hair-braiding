@@ -36,8 +36,8 @@ describe("size page", () => {
   it("links to a size's photos without showing them in the row", () => {
     show([size("Small", { sizePhotos: ["/uploads/a.jpg", "/uploads/b.jpg"] }), size("Medium")]);
     expect(screen.queryByRole("img", { name: /Small/ })).toBeNull();
-    expect(screen.getAllByRole("button", { name: /^View/ })).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: "View 2 photos of Small" }));
+    expect(screen.getAllByRole("button", { name: /photo/ })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "2 photos of Small" }));
     expect(screen.getByRole("img", { name: "Small Knotless, photo 1" })).toBeTruthy();
   });
 

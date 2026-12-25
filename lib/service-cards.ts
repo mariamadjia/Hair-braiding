@@ -1,26 +1,16 @@
-import type { BookingCategory } from "@/lib/booking-types";
+import type { BookingCategory, BookingItem } from "@/lib/booking-types";
 import { itemPrices } from "@/lib/pricing-ranges";
 import { formatPrice } from "@/lib/utils/price";
 
-type Copy = { description: string; short?: string };
-
-const DEFAULT_COPY: Record<string, Copy> = {
-    "box-braids": { description: "Neat, classic braids, with or without knots at the root." },
-    "miracle-knots": {
-        description: "Knotless braids for a natural look, less tension, and lasting comfort.",
-        short: "Knotless braids with less tension and lasting comfort.",
-    },
-    twists: {
-        description: "Light two-strand styles, from soft springs to long Senegalese.",
-        short: "Light two-strand styles, from springs to Senegalese.",
-    },
-    conrows: {
-        description: "Clean parts and creative patterns, worn down, up or half and half.",
-        short: "Clean parts and creative patterns, worn up or down.",
-    },
-    locs: { description: "The look of long locs, with no commitment." },
-    crochets: { description: "Big volume with flexible styling, on a protective base." },
-    men: { description: "Sharp cornrows and twists on natural hair." },
+// Short enough to stay on one line on a phone.
+const DEFAULT_DESCRIPTIONS: Record<string, string> = {
+    "box-braids": "Classic, with or without knots.",
+    "miracle-knots": "A natural look with less tension.",
+    twists: "Light two-strand styles.",
+    conrows: "Clean parts, worn up or down.",
+    locs: "The look of locs, no commitment.",
+    crochets: "Big volume, flexible styling.",
+    men: "Natural cornrows and twists.",
 };
 
 const GENERIC_DESCRIPTION = "Explore this collection and choose the style that feels like you.";
@@ -39,11 +29,10 @@ const OLD_DEFAULTS = new Set([
 ]);
 
 /** The description for one service: what was written in admin, or the default. */
-export function serviceCopy(slug: string, saved?: string | null): Required<Copy> {
+export function serviceDescription(slug: string, saved?: string | null): string {
     const written = saved?.trim();
-    if (written && !OLD_DEFAULTS.has(written)) return { description: written, short: written };
-    const copy = DEFAULT_COPY[slug] ?? { description: written || GENERIC_DESCRIPTION };
-    return { description: copy.description, short: copy.short ?? copy.description };
+    if (written && !OLD_DEFAULTS.has(written)) return written;
+    return DEFAULT_DESCRIPTIONS[slug] ?? (written || GENERIC_DESCRIPTION);
 }
 
 const DISPLAY_NAMES: Record<string, string> = {
@@ -58,38 +47,15 @@ export function serviceName(name: string): string {
     return DISPLAY_NAMES[base.toLowerCase()] ?? base;
 }
 
-function styleName(name: string, category: string): string {
-    const clean = name
-        .replace(/\s*\([^)]*\)/g, "")
-        .replace(/\b(c)onrows\b/gi, "$1ornrows")
-        .replace(/\s+/g, " ")
-        .trim();
-    const suffix = ` ${category}`.toLowerCase();
-    return clean.toLowerCase().endsWith(suffix) ? clean.slice(0, -suffix.length) : clean;
-}
-
-/** "Knotless, Bohemian, Bora Bora, French Curls + 3 more", with "+ 3 more" kept on one line. */
-export function styleSummary(category: BookingCategory, shown = 4): string | null {
-    const title = serviceName(category.name);
-    const names = [...(category.subcategories ?? []), ...(category.items ?? [])]
-        .map(style => styleName(style.name, title))
-        .filter(Boolean);
-    if (names.length === 0) return null;
-    if (names.length === 1) {
-        const kind = title.split(" ").at(-1) ?? "";
-        return names[0].toLowerCase().includes(kind.toLowerCase()) ? names[0] : `${names[0]} ${kind}`;
-    }
-    const more = names.length - shown;
-    return names.slice(0, shown).join(", ") + (more > 0 ? ` +\u00a0${more}\u00a0more` : "");
-}
-
-/** The lowest price in a service. `isFrom` is false when there is only one price. */
-export function startingPrice(category: BookingCategory): { label: string; isFrom: boolean } | null {
-    const items = [
-        ...(category.items ?? []),
-        ...(category.subcategories ?? []).flatMap(style => style.items ?? []),
-    ];
+/** "From $90", or just "$130" when there is only one price. Null when no price is set. */
+export function startingPrice(items: BookingItem[]): string | null {
     const prices = items.flatMap(itemPrices).filter(price => price > 0);
     if (prices.length === 0) return null;
-    return { label: formatPrice(Math.min(...prices)), isFrom: new Set(prices).size > 1 };
+    const lowest = formatPrice(Math.min(...prices));
+    return new Set(prices).size > 1 ? `From ${lowest}` : lowest;
+}
+
+/** Everything that can be booked in a service, across all its styles. */
+export function serviceItems(category: BookingCategory): BookingItem[] {
+    return [...(category.items ?? []), ...(category.subcategories ?? []).flatMap(style => style.items ?? [])];
 }

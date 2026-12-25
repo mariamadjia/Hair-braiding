@@ -7,14 +7,14 @@ import { Check, ChevronLeft, ChevronRight, X } from "lucide-react";
 
 import type { BookingCategory, BookingSubcategory, BookingItem, BookingAddOn } from "@/lib/booking-types";
 import Navbar from "@/components/Navbar";
+import HelpLine from "@/components/HelpLine";
 import SmartImage from "@/components/SmartImage";
 import HairFigure from "@/components/HairFigure";
 import SizeGuideOverlay from "@/components/SizeGuideOverlay";
 import { guideKeyForSize, useGuideSettings } from "@/lib/guides";
 import { FIGURE_HEIGHT, FIGURE_WIDTH, findGuideLength } from "@/lib/length-guide";
-import { itemPriceRangeLabel } from "@/lib/pricing-ranges";
-import { serviceName } from "@/lib/service-cards";
-import { choiceCount, choiceIntro, lengthLabel, sizeTitle, styleDescription, styleTitle } from "@/lib/style-rows";
+import { serviceName, startingPrice } from "@/lib/service-cards";
+import { choiceCount, choiceIntro, lengthLabel, sizeTitle, styleTitle } from "@/lib/style-rows";
 import { formatPrice, sortLengthOptionsByPrice } from "@/lib/utils/price";
 import { toProxyUrl } from "@/lib/utils/image";
 import { API_BASE_URL } from "@/lib/config/api";
@@ -22,6 +22,7 @@ import { API_BASE_URL } from "@/lib/config/api";
 const serif = "font-[family-name:var(--font-cormorant)] font-medium";
 const focus = "outline-none focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#B07A24]";
 const darkButton = `${focus} inline-flex items-center justify-center bg-[#2C1810] font-semibold text-white transition-colors hover:bg-[#4A2C1D]`;
+const lineButton = `${focus} inline-flex min-h-11 items-center justify-center whitespace-nowrap border border-[#2C1810] bg-white px-[18px] text-base font-semibold text-[#2A150D] transition-colors hover:bg-[#2C1810] hover:text-white sm:min-h-12 sm:min-w-[130px] sm:px-6`;
 const textLink = `${focus} inline-flex min-h-9 items-center font-semibold text-[#8F5E15] underline underline-offset-4 hover:text-[#744B0E]`;
 const choiceRow = "flex cursor-pointer items-center border-b border-[#EBDCC8] text-[17px] transition-colors has-[:checked]:bg-[#FBF6EE] has-[:focus-visible]:outline-3 has-[:focus-visible]:-outline-offset-3 has-[:focus-visible]:outline-[#B07A24]";
 
@@ -61,22 +62,24 @@ function SizeRow({ item, onPhotos, onBook }: { item: BookingItem; onPhotos: () =
     const count = choiceCount(item);
 
     return (
-        <article className="flex items-center justify-between gap-3 border border-[#D9BE93] bg-white py-3 pl-4 pr-3 sm:min-h-[104px] sm:gap-8 sm:px-8 sm:py-4">
-            <div className="min-w-0">
-                <h2 className={`${serif} ${name.length > 14 ? "text-[23px]" : "text-[27px]"} !leading-[1.05] sm:text-[30px] lg:text-4xl`}>{name}</h2>
+        <article className="flex items-center gap-3 py-2 sm:gap-8 sm:py-4">
+            <div className="min-w-0 flex-1">
+                <h2 className={`${serif} ${name.length > 14 ? "text-[23px]" : "text-[27px]"} !leading-[1.05] sm:text-4xl`}>{name}</h2>
                 {(count || photos > 0) && (
-                    <div className="mt-0.5 flex min-h-9 flex-wrap items-center gap-x-3.5 sm:gap-x-[22px]">
-                        {count && <p className="text-[15px] text-[#503A30] sm:text-[17px]">{count}</p>}
-                        {photos > 0 && <button type="button" onClick={onPhotos} className={`${textLink} text-[15px] sm:text-base`}>View {photos} photo{photos === 1 ? "" : "s"} <span className="sr-only">of {name}</span></button>}
+                    <div className="flex min-h-9 flex-wrap items-center gap-x-3 text-[15px] text-[#64483C] sm:gap-x-[18px] sm:text-[17px]">
+                        {count && <p>{count}</p>}
+                        {photos > 0 && (
+                            <button type="button" onClick={onPhotos} className={`${focus} min-h-11 text-[#8F5E15] underline underline-offset-4 hover:text-[#744B0E] sm:min-h-9`}>
+                                {photos} photo{photos === 1 ? "" : "s"} <span className="sr-only">of {name}</span>
+                            </button>
+                        )}
                     </div>
                 )}
             </div>
-            <div className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-8">
-                <p className="whitespace-nowrap text-lg font-semibold text-[#8F5E15] lg:text-2xl">{itemPriceRangeLabel(item) ?? formatPrice(item.price)}</p>
-                <button type="button" onClick={onBook} className={`${darkButton} min-h-11 whitespace-nowrap px-[18px] text-base sm:min-h-12 lg:min-w-[166px]`}>
-                    Book now <span className="sr-only">{name}</span>
-                </button>
-            </div>
+            <p className="whitespace-nowrap text-base text-[#503A30] sm:text-[19px]">{startingPrice([item])}</p>
+            <button type="button" onClick={onBook} className={lineButton}>
+                Book now <span className="sr-only">{name}</span>
+            </button>
         </article>
     );
 }
@@ -133,7 +136,6 @@ export default function SubcategoryPageClient({ category, subcategory }: { categ
     const depositNote = (selectedLengthOption?.notes || lengthOptions.find(option => option.notes)?.notes || "Deposit required").replace(/\.00\b/, "");
 
     const title = styleTitle(subcategory.name);
-    const description = styleDescription(category.slug, subcategory);
     const intro = choiceIntro(items);
     const photoItem = photoItemIndex !== null ? items[photoItemIndex] : null;
     
@@ -283,32 +285,27 @@ export default function SubcategoryPageClient({ category, subcategory }: { categ
         <div className="font-[family-name:var(--font-figtree)] text-[#2A150D] lining-nums">
             <Navbar />
             <main className="min-h-[calc(100dvh-62px)] bg-white">
-                <header className="mx-auto w-full max-w-[1104px] px-4 pb-[18px] pt-1.5 text-center sm:px-8 sm:pb-9 sm:pt-6">
+                <header className="mx-auto w-full max-w-[1104px] px-4 pb-3.5 pt-1.5 text-center sm:px-8 sm:pb-8 sm:pt-6">
                     <Link href={`/booking/${category.slug}`} className={`${focus} inline-flex min-h-11 items-center gap-1 font-semibold text-[#8F5E15] hover:text-[#744B0E]`}>
                         <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                         All {serviceName(category.name).toLowerCase()}
                     </Link>
-                    <div className="mt-0.5 flex items-center gap-4 text-left sm:mt-2 sm:justify-center sm:gap-10">
-                        {heroImage && (
-                            <SmartImage
-                                src={heroImage}
-                                alt={`${title} hairstyle`}
-                                width={600}
-                                height={800}
-                                sizes="(max-width: 639px) 112px, 220px"
-                                preload
-                                className="h-[140px] w-28 shrink-0 bg-[#F3EADC] object-cover object-[50%_25%] sm:h-[270px] sm:w-[220px]"
-                            />
-                        )}
-                        <div className="min-w-0">
-                            <h1 className={`${serif} ${title.length > 16 ? "text-[30px]" : "text-[38px]"} leading-[1.05] sm:text-[52px] lg:text-[64px]`}>{title}</h1>
-                            {description && <p className="mt-1.5 text-base leading-[1.4] text-[#503A30] sm:mt-3 sm:text-[19px]">{description}</p>}
-                            {intro && <p className="mt-1.5 text-base leading-[1.4] text-[#8F5E15] sm:text-[19px]">{intro}</p>}
-                        </div>
-                    </div>
+                    {heroImage && (
+                        <SmartImage
+                            src={heroImage}
+                            alt={`${title} hairstyle`}
+                            width={600}
+                            height={800}
+                            sizes="(max-width: 639px) 120px, 200px"
+                            preload
+                            className="mx-auto mb-4 mt-1.5 h-[150px] w-[120px] bg-[#F3EADC] object-cover object-[50%_25%] sm:mb-6 sm:mt-3 sm:h-[250px] sm:w-[200px]"
+                        />
+                    )}
+                    <h1 className={`${serif} ${title.length > 16 ? "text-[32px]" : "text-[38px]"} text-balance leading-[1.05] sm:text-[52px] lg:text-[64px]`}>{title}</h1>
+                    {intro && <p className="mt-1.5 text-base text-[#64483C] sm:mt-3 sm:text-[19px]">{intro}</p>}
                 </header>
 
-                <section aria-label="Sizes" className="mx-auto flex w-full max-w-[1104px] flex-col gap-2.5 px-4 pb-7 sm:gap-4 sm:px-8 sm:pb-[72px]">
+                <section aria-label="Sizes" className="mx-auto w-full max-w-[704px] divide-y divide-[#EBDCC8] px-4 sm:px-8">
                     {items.map((item, index) => (
                         <SizeRow
                             key={item.id ?? `${item.name}-${index}`}
@@ -318,6 +315,7 @@ export default function SubcategoryPageClient({ category, subcategory }: { categ
                         />
                     ))}
                 </section>
+                <HelpLine />
             </main>
 
             {photoItem && photoGallery.length > 0 && (

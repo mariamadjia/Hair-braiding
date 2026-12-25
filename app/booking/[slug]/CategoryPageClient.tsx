@@ -9,18 +9,20 @@ import { ChevronLeft, Ruler, Rows3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { BookingCategory, BookingSubcategory } from "@/lib/booking-types";
 import Navbar from "@/components/Navbar";
+import HelpLine from "@/components/HelpLine";
 import SmartImage from "@/components/SmartImage";
 import LengthGuideOverlay from "@/components/LengthGuideOverlay";
 import { formatPrice, sortLengthOptionsByPrice } from "@/lib/utils/price";
 import SizeGuideOverlay from "@/components/SizeGuideOverlay";
 import { guideKeyForSize, useGuideSettings } from "@/lib/guides";
-import { itemPriceRangeLabel, subcategoryPriceRangeLabel } from "@/lib/pricing-ranges";
-import { serviceName } from "@/lib/service-cards";
-import { hasLengths, sizeAndLengthSummary, styleDescription, styleTitle } from "@/lib/style-rows";
+import { itemPriceRangeLabel } from "@/lib/pricing-ranges";
+import { serviceName, startingPrice } from "@/lib/service-cards";
+import { styleDescription, styleTitle } from "@/lib/style-rows";
 import { toProxyUrl } from "@/lib/utils/image";
 
 const serif = "font-[family-name:var(--font-cormorant)] font-medium";
 const focus = "outline-none focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#B07A24]";
+const lineButton = `${focus} inline-flex min-h-11 items-center justify-center whitespace-nowrap border border-[#2C1810] bg-white px-[18px] text-base font-semibold text-[#2A150D] transition-colors hover:bg-[#2C1810] hover:text-white sm:min-h-12 sm:min-w-[130px] sm:px-6`;
 
 // These styles are about their curly ends, so the crop sits lower on the photo.
 const PHOTO_POSITION: Record<string, string> = { "french-curls": "50% 58%", "goddess-braids": "50% 70%" };
@@ -35,39 +37,36 @@ function StyleRow({ categorySlug, style, preload }: { categorySlug: string; styl
     const name = styleTitle(style.name);
     const photo = style.image || style.images?.[0];
     const description = styleDescription(categorySlug, style);
-    const sizes = sizeAndLengthSummary(style.items ?? []);
-    const price = subcategoryPriceRangeLabel(style);
+    const price = startingPrice(style.items ?? []);
 
     return (
-        <article className="relative grid grid-cols-[104px_minmax(0,1fr)] border border-[#D9BE93] bg-white transition-colors hover:border-[#8F5E15] sm:grid-cols-[180px_minmax(0,1fr)_200px] lg:grid-cols-[220px_minmax(0,1fr)_230px]">
-            <div className="relative min-h-[140px] overflow-hidden bg-[#F3EADC] sm:min-h-[190px]">
+        <article className="relative flex gap-3.5 py-3.5 sm:items-center sm:gap-8 sm:py-5">
+            <div className="relative h-28 w-[84px] shrink-0 overflow-hidden bg-[#F3EADC] sm:h-[132px] sm:w-[120px]">
                 {photo && (
                     <SmartImage
                         src={toProxyUrl(photo)}
                         alt={`${name} hairstyle`}
                         width={600}
                         height={800}
-                        sizes="(max-width: 639px) 104px, (max-width: 1023px) 180px, 220px"
+                        sizes="(max-width: 639px) 84px, 120px"
                         preload={preload}
-                        className="absolute inset-0 h-full w-full object-cover"
+                        className="h-full w-full object-cover"
                         style={{ objectPosition: PHOTO_POSITION[style.slug] ?? "50% 28%" }}
                     />
                 )}
             </div>
 
-            <div className="flex min-w-0 flex-col gap-0.5 py-2.5 pl-3.5 pr-3 sm:contents">
-                <div className="min-w-0 sm:flex sm:flex-col sm:justify-center sm:gap-[7px] sm:px-6 sm:py-[18px] lg:px-8">
-                    <h2 className={`${serif} ${name.length > 16 ? "text-2xl" : "text-[27px]"} !leading-[1.05] sm:text-[30px] lg:text-4xl`}>{name}</h2>
-                    {description && <p className="mt-0.5 line-clamp-3 text-sm leading-[1.35] text-[#503A30] sm:mt-0 sm:line-clamp-none sm:text-[17px] sm:leading-[1.45]">{description}</p>}
-                    {/* Phones show one line of detail: the description, or this when there is none. */}
-                    {sizes && <p className={`${description ? "hidden sm:block" : "mt-0.5 sm:mt-0"} text-sm text-[#8F5E15] sm:text-base`}>{sizes}</p>}
+            <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-8">
+                <div className="min-w-0 sm:flex-1">
+                    <h2 className={`${serif} ${name.length > 16 ? "text-2xl" : "text-[27px]"} !leading-[1.05] sm:text-4xl`}>{name}</h2>
+                    {description && <p className="mt-[3px] line-clamp-2 text-[15px] leading-[1.4] text-[#64483C] sm:mt-2 sm:line-clamp-none sm:text-lg">{description}</p>}
                 </div>
 
-                <div className="mt-auto flex items-center justify-between gap-2 pt-1 sm:my-[22px] sm:flex-col sm:items-stretch sm:justify-center sm:gap-3 sm:border-l sm:border-[#D9BE93] sm:px-6 sm:pt-0 lg:px-8">
-                    <p className="whitespace-nowrap text-lg font-semibold text-[#8F5E15] sm:text-[22px] lg:text-2xl">{price}</p>
+                <div className="mt-auto flex items-center justify-between gap-2 pt-1 sm:mt-0 sm:gap-8 sm:pt-0">
+                    <p className="whitespace-nowrap text-base text-[#503A30] sm:text-[19px]">{price}</p>
                     {/* The ::after covers the row, so the photo and text are clickable too. */}
-                    <Link href={`/booking/${categorySlug}/${style.slug}`} className={`${focus} inline-flex min-h-11 items-center justify-center bg-[#2C1810] px-[18px] text-base font-semibold text-white transition-colors after:absolute after:inset-0 hover:bg-[#4A2C1D] sm:min-h-12`}>
-                        Select<span className="sr-only"> {name}</span>
+                    <Link href={`/booking/${categorySlug}/${style.slug}`} className={`${lineButton} after:absolute after:inset-0`}>
+                        Select <span className="sr-only">{name}</span>
                     </Link>
                 </div>
             </div>
@@ -82,8 +81,6 @@ export default function CategoryPageClient({ category }: { category: BookingCate
     const items = category.items ?? [];
     const subcategories = category.subcategories ?? [];
     const hasSubcategories = subcategories.length > 0;
-    const services = [...items, ...subcategories.flatMap(style => style.items ?? [])];
-    const intro = hasLengths(services) ? "Choose your style, then your size and length." : "Choose the style you’d like to book.";
     const [selectedItemIndex, setSelectedItemIndex] = useState<number | null>(null);
     const [selectedLength, setSelectedLength] = useState<string | null>(null);
     const [photoItemIndex, setPhotoItemIndex] = useState<number | null>(null);
@@ -214,18 +211,18 @@ export default function CategoryPageClient({ category }: { category: BookingCate
         <>
             <Navbar />
             <main className="min-h-[calc(100dvh-62px)] bg-white font-[family-name:var(--font-figtree)] text-[#2A150D] lining-nums">
-                <header className="px-4 pb-[18px] pt-1.5 text-center sm:px-8 sm:pb-9 sm:pt-6">
+                <header className="px-4 pb-3.5 pt-1.5 text-center sm:px-8 sm:pb-8 sm:pt-6">
                     <Link href="/services" className={`${focus} inline-flex min-h-11 items-center gap-1 font-semibold text-[#8F5E15] hover:text-[#744B0E]`}>
                         <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                         All services
                     </Link>
                     <h1 className={`${serif} text-[38px] leading-[1.05] sm:mt-1.5 sm:text-[52px] lg:text-[64px]`}>{serviceName(category.name)}</h1>
-                    <p className="mt-1 text-base text-[#64483C] sm:mt-3 sm:text-[19px]">{intro}</p>
+                    <p className="mt-1 text-base text-[#64483C] sm:mt-3 sm:text-[19px]">Choose your style.</p>
                 </header>
 
-                <section aria-label="Styles" className="mx-auto w-full max-w-[1104px] px-4 pb-7 sm:px-8 sm:pb-[72px]">
+                <section aria-label="Styles" className="mx-auto w-full max-w-[904px] px-4 sm:px-8">
                     {hasSubcategories ? (
-                        <div className="flex flex-col gap-2.5 sm:gap-4">
+                        <div className="divide-y divide-[#EBDCC8]">
                             {subcategories.map((subcategory, index) => (
                                 <StyleRow key={subcategory.slug} categorySlug={category.slug} style={subcategory} preload={index < 3} />
                             ))}
@@ -274,6 +271,7 @@ export default function CategoryPageClient({ category }: { category: BookingCate
                         </div>
                     )}
                 </section>
+                <HelpLine />
             </main>
 
             {photoItem && photoGallery.length > 0 && (
