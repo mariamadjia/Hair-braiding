@@ -2,6 +2,8 @@
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
+/* Wide screens with a mouse, where pointing at something can change what is shown. */
+@custom-variant pointer-wide (@media (hover: hover) and (min-width: 64rem));
 
 /* Admin design system: shared rhythm, typography, surfaces and controls. */
 .admin-shell {
