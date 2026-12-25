@@ -16,8 +16,8 @@ import { formatPrice, sortLengthOptionsByPrice } from "@/lib/utils/price";
 import SizeGuideOverlay from "@/components/SizeGuideOverlay";
 import { focus, lineButton, serif } from "@/lib/booking-styles";
 import { guideKeyForSize, useGuideSettings } from "@/lib/guides";
-import { itemPriceRangeLabel } from "@/lib/pricing-ranges";
-import { serviceName, startingPrice } from "@/lib/service-cards";
+import { itemPriceRangeLabel, subcategoryPriceRangeLabel } from "@/lib/pricing-ranges";
+import { serviceName } from "@/lib/service-cards";
 import { styleDescription, styleTitle } from "@/lib/style-rows";
 import { toProxyUrl } from "@/lib/utils/image";
 
@@ -35,7 +35,7 @@ function StyleRow({ categorySlug, style, preload }: { categorySlug: string; styl
     const name = styleTitle(style.name);
     const photo = style.image || style.images?.[0];
     const description = styleDescription(categorySlug, style);
-    const price = startingPrice(style.items ?? []);
+    const price = subcategoryPriceRangeLabel(style);
 
     return (
         <article className="relative flex gap-3.5 py-3.5 sm:items-center sm:gap-8 sm:py-5">
