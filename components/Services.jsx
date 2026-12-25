@@ -71,7 +71,7 @@ function ServiceRow({ category, booking, preload }) {
   const { photo, name, description, price, styles } = cardDetails(category, booking);
 
   return (
-    <article className="relative flex items-center gap-3.5 border-t border-[#E6E2DF] py-2.5 first:border-t-0 dark:border-neutral-800 sm:gap-5 sm:py-5 lg:[&:nth-child(2)]:border-t-0">
+    <article className="relative flex items-center gap-3.5 border-t border-[#E6E2DF] py-2.5 first:border-t-0 dark:border-neutral-800 sm:gap-5 sm:py-5">
       <ServicePhoto category={category} photo={photo} name={name} sizes="(max-width: 639px) 72px, 104px" preload={preload} className="h-[84px] w-[72px] sm:h-[120px] sm:w-[104px]" />
       <div className="min-w-0 flex-1">
         <h2 className={`${serif} text-[25px] !leading-[1.05] text-[#2A2523] dark:text-white sm:text-[30px]`}>{name}</h2>
@@ -101,7 +101,7 @@ export default async function Services({ bookingCategories = [] }) {
 
       <section id="services" aria-label="Services" className="mx-auto w-full max-w-[1144px] px-4 sm:px-8">
         {categories?.length ? (
-          <div className="lg:grid lg:grid-cols-2 lg:gap-x-14">
+          <div className="mx-auto max-w-[760px]">
             {categories.map((category, index) => (
               <ServiceRow key={category.id} category={category} booking={bookingBySlug.get(category.slug)} preload={index < 2} />
             ))}
