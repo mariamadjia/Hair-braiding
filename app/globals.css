@@ -293,28 +293,16 @@
   }
 }
 
-/* Original single-page mobile Braid Book overrides. */
-@keyframes chatAssistantPeek {
-  0% {
-    opacity: 0;
-    transform: translate3d(34px, 42px, 0) scale(0.82);
-  }
-  65% {
-    opacity: 1;
-    transform: translate3d(-3px, -3px, 0) scale(1.02);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
+@keyframes chatGreeting {
+  from { opacity: 0; transform: translateX(16px); }
 }
 
-.chat-assistant-peek {
-  animation: chatAssistantPeek 550ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+.chat-greeting {
+  animation: chatGreeting 500ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .chat-assistant-peek {
+  .chat-greeting {
     animation: none;
   }
 }

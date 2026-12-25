@@ -70,11 +70,7 @@ const nextConfig: NextConfig = {
         search: '',
       },
       {
-        pathname: '/chatbot-robot.png',
-        search: '',
-      },
-      {
-        pathname: '/chatbot-robot-peek.png',
+        pathname: '/chat-braid-woman.webp',
         search: '',
       },
     ],
