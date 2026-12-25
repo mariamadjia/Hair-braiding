@@ -63,11 +63,10 @@ export function choiceIntro(items: BookingItem[]): string | null {
     return items.every(item => isSize(item.name)) ? "Choose your size." : "Choose your style.";
 }
 
-/** What a style's page offers ("6 sizes") and the button that opens it. With one thing to book, there is nothing to count. */
-export function styleChoices(items: BookingItem[]): { count: string | null; button: string } {
-    if (items.length < 2) return { count: null, button: "Select" };
-    const choices = items.every(item => isSize(item.name)) ? "sizes" : "options";
-    return { count: `${items.length} ${choices}`, button: `See ${choices}` };
+/** What a style's page offers, such as "6 sizes". Null when there is only one thing to book. */
+export function styleCount(items: BookingItem[]): string | null {
+    if (items.length < 2) return null;
+    return `${items.length} ${items.every(item => isSize(item.name)) ? "sizes" : "options"}`;
 }
 
 /** True when clients pick a braid length, not just a size or another option. */

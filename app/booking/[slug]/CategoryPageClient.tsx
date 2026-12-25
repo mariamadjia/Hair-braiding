@@ -19,7 +19,7 @@ import { focus, priceText, serif, softButton } from "@/lib/booking-styles";
 import { guideKeyForSize, useGuideSettings } from "@/lib/guides";
 import { itemPriceRangeLabel, subcategoryPriceRangeLabel } from "@/lib/pricing-ranges";
 import { serviceName } from "@/lib/service-cards";
-import { styleChoices, styleDescription, styleTitle } from "@/lib/style-rows";
+import { styleCount, styleDescription, styleTitle } from "@/lib/style-rows";
 import { toProxyUrl } from "@/lib/utils/image";
 
 
@@ -91,7 +91,8 @@ function pickerItem(categorySlug: string, style: BookingSubcategory): PickerItem
         photoPosition: BIG_PHOTO_POSITION[style.slug] ?? "50% 28%",
         price: subcategoryPriceRangeLabel(style),
         href: `/booking/${categorySlug}/${style.slug}`,
-        ...styleChoices(style.items ?? []),
+        count: styleCount(style.items ?? []),
+        button: "Select",
     };
 }
 

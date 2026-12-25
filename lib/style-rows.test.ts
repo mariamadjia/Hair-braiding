@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BookingItem } from "./booking-types";
-import { choiceCount, choiceIntro, hasLengths, lengthLabel, sizeTitle, styleChoices, styleDescription, styleTitle } from "./style-rows";
+import { choiceCount, choiceIntro, hasLengths, lengthLabel, sizeTitle, styleCount, styleDescription, styleTitle } from "./style-rows";
 
 const item = (name: string, lengths: string[] = []): BookingItem => ({
     name, price: "", description: "", lengthOptions: lengths.map(length => ({ name: length, price: "100" })),
@@ -36,11 +36,11 @@ describe("style rows", () => {
         expect(sizeTitle(item("Small(10-12 braids)"), "Updo Ponytail")).toBe("Small (10-12 braids)");
         expect(sizeTitle(item("4 Feed-In Conrows"), "Feedin Conrows")).toBe("4 Feed-In Cornrows");
     });
-    it("counts what a style offers and names its button", () => {
-        expect(styleChoices([item("Small(10-12 braids)"), item("XSmall")])).toEqual({ count: "2 sizes", button: "See sizes" });
-        expect(styleChoices([item("2 Conrows"), item("4 Conrows"), item("6 Conrows")])).toEqual({ count: "3 options", button: "See options" });
-        expect(styleChoices([item("Small")])).toEqual({ count: null, button: "Select" });
-        expect(styleChoices([])).toEqual({ count: null, button: "Select" });
+    it("counts what a style offers", () => {
+        expect(styleCount([item("Small(10-12 braids)"), item("XSmall")])).toBe("2 sizes");
+        expect(styleCount([item("2 Conrows"), item("4 Conrows"), item("6 Conrows")])).toBe("3 options");
+        expect(styleCount([item("Small")])).toBeNull();
+        expect(styleCount([])).toBeNull();
     });
     it("explains the choice", () => {
         expect(choiceIntro([item("Small", ["Waist"]), item("Medium", ["Waist"])])).toBe("Choose your size.");

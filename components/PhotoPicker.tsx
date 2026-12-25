@@ -85,7 +85,7 @@ export default function PhotoPicker({ label, items, testId }: { label: string; i
               prefetch={true}
               className={`${focus} inline-flex h-12 shrink-0 items-center whitespace-nowrap bg-[#6B4433] px-[26px] text-[17px] font-medium text-white transition-colors hover:bg-[#573628]`}
             >
-              {shown.button} <span className="sr-only">for {shown.name}</span>
+              {shown.button}<span className="sr-only">: {shown.name}</span>
             </Link>
           </div>
         </div>
