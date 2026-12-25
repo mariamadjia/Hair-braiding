@@ -13,7 +13,8 @@ import HairFigure from "@/components/HairFigure";
 import SizeGuideOverlay from "@/components/SizeGuideOverlay";
 import { guideKeyForSize, useGuideSettings } from "@/lib/guides";
 import { FIGURE_HEIGHT, FIGURE_WIDTH, findGuideLength } from "@/lib/length-guide";
-import { serviceName, startingPrice } from "@/lib/service-cards";
+import { itemPriceRangeLabel } from "@/lib/pricing-ranges";
+import { serviceName } from "@/lib/service-cards";
 import { choiceCount, choiceIntro, lengthLabel, sizeTitle, styleTitle } from "@/lib/style-rows";
 import { formatPrice, sortLengthOptionsByPrice } from "@/lib/utils/price";
 import { toProxyUrl } from "@/lib/utils/image";
@@ -62,24 +63,24 @@ function SizeRow({ item, onPhotos, onBook }: { item: BookingItem; onPhotos: () =
     const count = choiceCount(item);
 
     return (
-        <article className="flex items-center gap-3 py-2 sm:gap-8 sm:py-4">
-            <div className="min-w-0 flex-1">
-                <h2 className={`${serif} ${name.length > 14 ? "text-[23px]" : "text-[27px]"} !leading-[1.05] sm:text-4xl`}>{name}</h2>
-                {(count || photos > 0) && (
-                    <div className="flex min-h-9 flex-wrap items-center gap-x-3 text-[15px] text-[#64483C] sm:gap-x-[18px] sm:text-[17px]">
-                        {count && <p>{count}</p>}
-                        {photos > 0 && (
-                            <button type="button" onClick={onPhotos} className={`${focus} min-h-11 text-[#8F5E15] underline underline-offset-4 hover:text-[#744B0E] sm:min-h-9`}>
-                                {photos} photo{photos === 1 ? "" : "s"} <span className="sr-only">of {name}</span>
-                            </button>
-                        )}
-                    </div>
-                )}
+        <article className="flex flex-col gap-3 border border-[#D9BE93] bg-white p-4 transition-colors hover:border-[#8F5E15] sm:flex-row sm:items-center sm:justify-between sm:gap-8 sm:px-8 sm:py-6">
+            <div className="min-w-0">
+                <h2 className={`${serif} text-[27px] !leading-[1.05] sm:text-[32px]`}>{name}</h2>
+                <p className="mt-1.5 text-base text-[#503A30] sm:text-[17px]">
+                    <span className="font-semibold text-[#8F5E15]">{itemPriceRangeLabel(item) ?? formatPrice(item.price)}</span>
+                    {count && <> • {count}</>}
+                </p>
             </div>
-            <p className="whitespace-nowrap text-base text-[#503A30] sm:text-[19px]">{startingPrice([item])}</p>
-            <button type="button" onClick={onBook} className={lineButton}>
-                Book now <span className="sr-only">{name}</span>
-            </button>
+            <div className="flex shrink-0 justify-end gap-2.5 sm:gap-3">
+                {photos > 0 && (
+                    <button type="button" onClick={onPhotos} className={lineButton}>
+                        View photo{photos === 1 ? "" : "s"} <span className="sr-only">of {name}</span>
+                    </button>
+                )}
+                <button type="button" onClick={onBook} className={`${darkButton} min-h-11 whitespace-nowrap px-[18px] text-base sm:min-h-12 sm:min-w-[130px] sm:px-6`}>
+                    Book now <span className="sr-only">{name}</span>
+                </button>
+            </div>
         </article>
     );
 }
@@ -305,7 +306,7 @@ export default function SubcategoryPageClient({ category, subcategory }: { categ
                     {intro && <p className="mt-1.5 text-base text-[#64483C] sm:mt-3 sm:text-[19px]">{intro}</p>}
                 </header>
 
-                <section aria-label="Sizes" className="mx-auto w-full max-w-[704px] divide-y divide-[#EBDCC8] px-4 sm:px-8">
+                <section aria-label="Sizes" className="mx-auto w-full flex max-w-[904px] flex-col gap-2.5 px-4 sm:gap-4 sm:px-8">
                     {items.map((item, index) => (
                         <SizeRow
                             key={item.id ?? `${item.name}-${index}`}
