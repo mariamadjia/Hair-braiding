@@ -11,6 +11,8 @@ import { IMAGE_UPLOAD_ACCEPT, normalizeImageForUpload } from '@/lib/utils/imageU
 const PAGES_WITHOUT_GREETING = ['/checkout', '/pricing', '/academy'];
 // On wide pricing screens the prices are on the right and a photo is on the left, so the chat moves over the photo.
 const CHAT_LEFT = 'lg:left-6 lg:right-auto';
+// On phones it steps aside while a style's prices are open.
+const CHAT_ASIDE = '[[data-prices-open]_&]:max-lg:hidden';
 const GREETED_KEY = 'ah-chat-greeted';
 const WOMAN = '/chat-braid-woman.webp';
 
@@ -179,7 +181,7 @@ export default function Chatbot() {
 
   if (!isOpen) {
     return (
-      <div className={`fixed bottom-4 right-3 z-50 flex items-center sm:bottom-6 sm:right-6 ${side}`}>
+      <div className={`fixed bottom-4 right-3 z-50 flex items-center sm:bottom-6 sm:right-6 ${side} ${side && CHAT_ASIDE}`}>
         {showPrompt && greetingAllowed && (
           <div className="chat-greeting relative -mr-4 rounded-l-lg border border-r-0 border-[#c9a366] bg-white shadow-[0_8px_24px_rgba(44,24,16,.14)]">
             <button type="button" onClick={openChat} className="block py-3 pl-5 pr-8 text-left">

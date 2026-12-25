@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import PriceList, { type PriceStyle } from "./PriceList";
 
@@ -17,28 +17,41 @@ const sections = [
 
 beforeEach(() => {
     window.scrollBy = vi.fn();
-    window.matchMedia = vi.fn().mockReturnValue({ matches: true });
+    window.matchMedia = vi.fn().mockReturnValue({ matches: false });
 });
 afterEach(cleanup);
 
-const opened = () => screen.getAllByRole("button").filter(button => button.getAttribute("aria-expanded") === "true").map(button => button.textContent);
+const opened = () => screen.getAllByRole("button").filter(button => button.getAttribute("aria-expanded") === "true").map(button => button.querySelector("span span")?.textContent);
 
 it("opens one style at a time with its photo, prices and booking link", () => {
     render(<PriceList sections={sections} />);
-    expect(opened()).toEqual(["Knotless$100 – $200"]);
+    expect(opened()).toEqual(["Knotless"]);
 
     fireEvent.click(screen.getByRole("button", { name: /Bora Bora/ }));
-    expect(opened()).toEqual(["Bora Bora$100 – $200"]);
-    expect(screen.getByAltText("Bora Bora hairstyle")).toBeTruthy();
+    expect(opened()).toEqual(["Bora Bora"]);
+    expect(within(screen.getByTestId("style-photo")).getByAltText("Bora Bora hairstyle")).toBeTruthy();
     expect(screen.getAllByRole("table")).toHaveLength(1);
     expect(screen.getAllByRole("cell").map(cell => cell.textContent)).toEqual(["$100", "–Not offered"]);
     expect(screen.getByRole("link", { name: /Book now/ }).getAttribute("href")).toBe("/booking/service/bora");
 
     expect(screen.getByRole("link", { name: "Book Bora Bora, Waist, Jumbo, $100" }).getAttribute("href")).toBe("/booking/service/bora?service=1&option=2");
-    expect(screen.getByRole("link", { name: "Waist" }).getAttribute("href")).toBe("/booking/service/bora?length=Waist");
+    expect(within(screen.getByRole("table")).getByRole("link", { name: "Waist" }).getAttribute("href")).toBe("/booking/service/bora?length=Waist");
 
     fireEvent.click(screen.getByRole("button", { name: /Bora Bora/ }));
     expect(opened()).toEqual([]);
+});
+
+it("starts closed on phones and shows one size at a time", () => {
+    window.matchMedia = vi.fn().mockReturnValue({ matches: true });
+    render(<PriceList sections={sections} />);
+    expect(opened()).toEqual([]);
+
+    fireEvent.click(screen.getByRole("button", { name: /Bora Bora/ }));
+    const picker = within(screen.getAllByTestId("size-picker").find(element => !element.closest("[hidden]"))!);
+    expect(picker.getByRole("link").getAttribute("href")).toBe("/booking/service/bora?service=1&option=2");
+    fireEvent.click(picker.getByRole("button", { name: "Small" }));
+    expect(picker.getByRole("button", { name: "Small" }).getAttribute("aria-pressed")).toBe("true");
+    expect(picker.queryByRole("link")).toBeNull();
 });
 
 it("keeps only the services and styles that match the search", () => {

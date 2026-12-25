@@ -3,8 +3,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronDown, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, Search } from "lucide-react";
 
+import SmartImage from "@/components/SmartImage";
 import { darkButton, focus, priceText, serif } from "@/lib/booking-styles";
 import type { BookingChoice, PriceTable } from "@/lib/price-table";
 import { matchesStyleSearch } from "@/lib/style-search";
@@ -25,7 +26,7 @@ export type PriceStyle = {
 export type PriceSection = { slug: string; name: string; styles: PriceStyle[] };
 
 /** Links fill their whole cell, so there is no dead space along a row. */
-const cellLink = `${focus} flex min-h-10 items-center transition-colors hover:bg-[#8F5E15] hover:text-white active:bg-[#8F5E15] active:text-white focus-visible:-outline-offset-2`;
+const cellLink = `${focus} flex min-h-[50px] items-center transition-colors lg:min-h-10 hover:bg-[#8F5E15] hover:text-white active:bg-[#8F5E15] active:text-white focus-visible:-outline-offset-2`;
 
 const calmMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -45,7 +46,7 @@ function PhotoLayer({ style, first, onReady }: { style: PriceStyle; first: boole
         style: { objectPosition: style.photoPosition },
     };
     return canOptimizeImage(props.src)
-        ? <Image {...props} alt={props.alt} fill sizes="(max-width: 1023px) 100vw, 50vw" preload={first} />
+        ? <Image {...props} alt={props.alt} fill sizes="(max-width: 1023px) 1px, 50vw" preload={first} />
         // eslint-disable-next-line @next/next/no-img-element
         : <img {...props} alt={props.alt} />;
 }
@@ -73,28 +74,75 @@ function choiceHref(href: string, choice: BookingChoice): string {
     return query ? `${href}?${query}` : href;
 }
 
+/** Phones: pick a braid size, then see one large price for each length. */
+function SizePicker({ style, table }: { style: PriceStyle; table: PriceTable }) {
+    const [size, setSize] = useState(Math.max(0, table.columns.indexOf("Medium")));
+    return (
+        <div className="lg:hidden" data-testid="size-picker">
+            <p id={`size-${style.key}`} className="mb-2 mt-3 font-semibold">Braid size</p>
+            <div role="group" aria-labelledby={`size-${style.key}`} className={`grid gap-2 ${table.columns.length % 2 === 0 && table.columns.length < 6 ? "grid-cols-2" : "grid-cols-3"}`}>
+                {table.columns.map((column, index) => (
+                    <button
+                        key={column}
+                        type="button"
+                        aria-pressed={index === size}
+                        onClick={() => setSize(index)}
+                        className={`${focus} min-h-12 border text-base ${index === size ? "border-[#8F5E15] bg-[#8F5E15] font-semibold text-white" : "border-[#C9A366] bg-white font-medium"}`}
+                    >
+                        {column}
+                    </button>
+                ))}
+            </div>
+            <p className="mb-2 mt-5 font-semibold">{table.heading} <span className="font-normal text-[#5F5854]">(tap to book)</span></p>
+            <ul className="border-b border-[#E6E2DF]">
+                {table.rows.map(row => {
+                    const cell = row.prices[size];
+                    return cell && (
+                        <li key={row.label} className="border-t border-[#E6E2DF]">
+                            <Link
+                                href={choiceHref(style.href, cell.choice)}
+                                prefetch={false}
+                                rel="nofollow"
+                                aria-label={`Book ${style.name}, ${table.columns[size]}, ${row.label}, ${cell.price}`}
+                                className={`${focus} flex min-h-[50px] items-center gap-2 text-lg tabular-nums active:bg-[#FBF4E8]`}
+                            >
+                                <span className="flex-1">{row.label}</span>
+                                <span className={`${priceText} text-[19px]`}>{cell.price}</span>
+                                <ChevronRight className="-mr-1 h-5 w-5 text-[#8F5E15]" aria-hidden="true" />
+                            </Link>
+                        </li>
+                    );
+                })}
+            </ul>
+        </div>
+    );
+}
+
 function Prices({ style }: { style: PriceStyle }) {
     const { table } = style;
     const wide = (table?.columns.length ?? 0) > 3;
+    // Sizes go across this table. Six columns are too small to read on a phone, so it gets buttons instead.
+    const bySize = Boolean(table?.rows[0].choice.length);
     return (
         <>
+            {table && bySize && <SizePicker style={style} table={table} />}
             {table && (
-                <table className={`w-full tabular-nums ${wide ? "min-[380px]:table-fixed" : ""}`}>
+                <table className={`w-full tabular-nums ${bySize ? "max-lg:hidden" : ""} ${wide ? "table-fixed" : ""}`}>
                     <caption className="sr-only">{style.name} prices</caption>
                     <thead>
-                        <tr className={`text-[#5F5854] ${wide ? "text-[11px] tracking-[-0.02em] sm:text-sm sm:tracking-normal lg:text-xs xl:text-sm" : "text-sm"}`}>
-                            <th scope="col" className={`py-2 text-left font-medium ${wide ? "w-[62px] sm:w-[88px] lg:w-[62px] xl:w-[88px]" : ""}`}>{table.heading}</th>
+                        <tr className={`text-[#5F5854] ${wide ? "text-xs xl:text-sm" : "text-base lg:text-sm"}`}>
+                            <th scope="col" className={`py-2 text-left font-medium ${wide ? "w-[62px] xl:w-[88px]" : ""}`}>{table.heading}</th>
                             {table.columns.map(column => <th scope="col" key={column} className="py-2 pl-1 text-right font-medium">{column}</th>)}
                         </tr>
                     </thead>
                     <tbody>
                         {table.rows.map(row => (
                             <tr key={row.label} className="border-t border-[#E6E2DF] transition-colors hover:bg-[#FBF4E8]">
-                                <th scope="row" className={`p-0 text-left font-medium ${wide ? "text-[13px] sm:text-[15px]" : "text-[15px]"}`}>
+                                <th scope="row" className={`p-0 text-left font-medium ${wide ? "text-[15px]" : "text-[17px] lg:text-[15px]"}`}>
                                     <Link href={choiceHref(style.href, row.choice)} prefetch={false} rel="nofollow" className={`${cellLink} justify-start`}>{row.label}</Link>
                                 </th>
                                 {row.prices.map((price, index) => (
-                                    <td key={table.columns[index]} className={`p-0 text-right ${wide ? "text-sm sm:text-base" : "text-base"}`}>
+                                    <td key={table.columns[index]} className={`p-0 text-right ${wide ? "text-base" : "text-[19px] max-lg:font-semibold lg:text-base"}`}>
                                         {price ? (
                                             <Link
                                                 href={choiceHref(style.href, price.choice)}
@@ -113,7 +161,7 @@ function Prices({ style }: { style: PriceStyle }) {
                     </tbody>
                 </table>
             )}
-            <Link href={style.href} className={`${darkButton} mt-4 min-h-12 w-full px-10 text-base sm:w-auto`}>Book now<span className="sr-only">: {style.name}</span></Link>
+            <Link href={style.href} className={`${darkButton} ${bySize ? "max-lg:hidden" : ""} mt-4 min-h-12 w-full px-10 text-base sm:w-auto`}>Book now<span className="sr-only">: {style.name}</span></Link>
         </>
     );
 }
@@ -121,12 +169,14 @@ function Prices({ style }: { style: PriceStyle }) {
 /** Every service and style with its prices. Opening a style shows its photo and all its sizes and lengths. */
 export default function PriceList({ sections }: { sections: PriceSection[] }) {
     const styles = sections.flatMap(section => section.styles);
+    // Computers start with the first style open beside its photo. Phones start with the whole list closed.
     const [openKey, setOpenKey] = useState<string | null>(styles[0].key);
+    const [untouched, setUntouched] = useState(true);
     const [photoKey, setPhotoKey] = useState(() => (styles.find(style => style.photo) ?? styles[0]).key);
     const [query, setQuery] = useState("");
     const [activeSlug, setActiveSlug] = useState(sections[0].slug);
     const tabsRef = useRef<HTMLElement>(null);
-    const pressed = useRef<{ button: HTMLElement; top: number } | null>(null);
+    const pressed = useRef<{ row: HTMLElement; top: number } | null>(null);
 
     const searching = Boolean(query.trim());
     const shown = searching
@@ -135,23 +185,38 @@ export default function PriceList({ sections }: { sections: PriceSection[] }) {
     const shownSlugs = shown.map(section => section.slug).join(" ");
 
     const toggle = (style: PriceStyle, button: HTMLElement) => {
-        pressed.current = { button, top: button.getBoundingClientRect().top };
+        const row = button.closest("article")!;
+        pressed.current = { row, top: row.getBoundingClientRect().top };
+        setUntouched(false);
         setOpenKey(openKey === style.key ? null : style.key);
         if (style.photo) setPhotoKey(style.key);
     };
 
+    useEffect(() => {
+        if (window.matchMedia("(max-width: 1023px)").matches) setOpenKey(null);
+        setUntouched(false);
+    }, []);
+
+    // On phones the chat button would sit on the prices, so it steps aside while a style is open.
+    useEffect(() => {
+        document.documentElement.toggleAttribute("data-prices-open", openKey !== null);
+        return () => document.documentElement.removeAttribute("data-prices-open");
+    }, [openKey]);
+
     // Closing the style above would pull the page up, so hold the tapped row still,
-    // then move up just enough to show its prices.
+    // then move up just enough to show its prices. On phones the photo goes right under the tabs.
     useLayoutEffect(() => {
         const tap = pressed.current;
         pressed.current = null;
         if (!tap || !tabsRef.current) return;
-        window.scrollBy({ top: tap.button.getBoundingClientRect().top - tap.top, behavior: "instant" });
-        if (!openKey) return;
-        const row = tap.button.closest("article")!.getBoundingClientRect();
-        // On phones and tablets the chat button sits in the lower corner, so stop above it.
-        const below = row.bottom + (window.innerWidth < 1024 ? 64 : 12) - window.innerHeight;
+        window.scrollBy({ top: tap.row.getBoundingClientRect().top - tap.top, behavior: "instant" });
+        const row = tap.row.getBoundingClientRect();
         const room = row.top - stickyBottom(tabsRef.current);
+        if (!openKey) {
+            if (room < 0) window.scrollBy({ top: room, behavior: "instant" });
+            return;
+        }
+        const below = window.innerWidth < 1024 ? Infinity : row.bottom + 12 - window.innerHeight;
         if (room < 0 || below > 0) window.scrollBy({ top: room < 0 ? room : Math.min(below, room), behavior: calmMotion() ? "instant" : "smooth" });
     }, [openKey]);
 
@@ -193,7 +258,7 @@ export default function PriceList({ sections }: { sections: PriceSection[] }) {
             <div className="min-w-0">
                 <header className="px-4 pt-6 sm:px-8 lg:px-12 lg:pt-11 xl:px-16">
                     <h1 className={`${serif} text-[42px] leading-[1.05] lg:text-[54px]`}>Braiding prices</h1>
-                    <p className="mt-1.5 text-base text-[#5F5854] sm:text-lg">Tap a style to see it, then tap a price to book.</p>
+                    <p className="mt-1.5 text-base text-[#5F5854] sm:text-lg">Tap a style to see its prices<span className="max-lg:hidden">, then tap a price to book</span>.</p>
                     <label className="relative mt-4 block">
                         <span className="sr-only">Search a style</span>
                         <Search className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#8F5E15]" aria-hidden="true" />
@@ -230,21 +295,33 @@ export default function PriceList({ sections }: { sections: PriceSection[] }) {
                             {section.styles.map(style => {
                                 const open = openKey === style.key;
                                 return (
-                                    <article key={style.key} className={`border-t ${open ? "border-[#8F5E15]" : "border-[#E6E2DF]"}`}>
+                                    <article key={style.key} className={`border-t ${open && !untouched ? "max-lg:border-transparent" : ""} ${open ? "lg:border-[#8F5E15]" : ""} border-[#E6E2DF]`}>
+                                        {open && !untouched && style.photo && (
+                                            <div className="-mx-4 h-[min(100vw,50svh)] bg-[#F1EEEB] sm:-mx-8 lg:hidden">
+                                                <SmartImage src={style.photo} alt={`${style.name} hairstyle`} width={800} height={1000} sizes="100vw" className="h-full w-full object-cover" style={{ objectPosition: style.photoPosition }} />
+                                            </div>
+                                        )}
                                         <h3>
                                             <button
                                                 type="button"
                                                 aria-expanded={open}
                                                 aria-controls={`prices-${style.key}`}
                                                 onClick={event => toggle(style, event.currentTarget)}
-                                                className={`${focus} flex min-h-14 w-full items-center gap-3 py-2 text-left text-[17px] leading-tight sm:text-lg`}
+                                                className={`${focus} flex min-h-14 w-full items-center gap-3.5 py-2.5 text-left text-lg leading-tight lg:gap-3 lg:py-2`}
                                             >
-                                                <span className={`min-w-0 flex-1 ${open ? "font-semibold text-[#8F5E15]" : "font-medium"}`}>{style.name}</span>
-                                                <span className={`${priceText} whitespace-nowrap`}>{style.price}</span>
+                                                {(!open || untouched) && style.photo && (
+                                                    <span className="h-[92px] w-[76px] shrink-0 bg-[#F1EEEB] lg:hidden">
+                                                        <SmartImage src={style.photo} alt="" width={228} height={276} sizes="76px" className="h-full w-full object-cover" style={{ objectPosition: style.photoPosition }} />
+                                                    </span>
+                                                )}
+                                                <span className="flex min-w-0 flex-1 flex-col gap-1 lg:flex-row lg:items-center lg:gap-3">
+                                                    <span className={`min-w-0 lg:flex-1 max-lg:font-[family-name:var(--font-cormorant)] max-lg:font-medium max-lg:leading-[1.05] ${open && !untouched ? "max-lg:text-[34px]" : "max-lg:text-[26px]"} ${open ? "lg:font-semibold lg:text-[#8F5E15]" : "font-medium"}`}>{style.name}</span>
+                                                    <span className={`${priceText} whitespace-nowrap max-lg:text-[17px]`}>{style.price}</span>
+                                                </span>
                                                 <ChevronDown className={`h-5 w-5 shrink-0 text-[#8F5E15] transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`} aria-hidden="true" />
                                             </button>
                                         </h3>
-                                        <div id={`prices-${style.key}`} hidden={!open} className="pb-6">
+                                        <div id={`prices-${style.key}`} hidden={!open} className={`pb-6 ${untouched ? "max-lg:hidden" : ""}`}>
                                             <Prices style={style} />
                                         </div>
                                     </article>
