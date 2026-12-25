@@ -11,7 +11,7 @@ import HelpLine from "@/components/HelpLine";
 import SmartImage from "@/components/SmartImage";
 import HairFigure from "@/components/HairFigure";
 import SizeGuideOverlay from "@/components/SizeGuideOverlay";
-import { darkButton, darkRowButton, focus, priceText, serif, softButton, textLink } from "@/lib/booking-styles";
+import { darkButton, darkRowButton, focus, lineButton, priceText, serif, textLink } from "@/lib/booking-styles";
 import { guideKeyForSize, useGuideSettings } from "@/lib/guides";
 import { FIGURE_HEIGHT, FIGURE_WIDTH, findGuideLength } from "@/lib/length-guide";
 import { itemPriceRangeLabel } from "@/lib/pricing-ranges";
@@ -69,7 +69,7 @@ function SizeRow({ item, onPhotos, onBook }: { item: BookingItem; onPhotos: () =
             </div>
             <div className="flex shrink-0 justify-end gap-2.5 sm:gap-3">
                 {photos > 0 && (
-                    <button type="button" onClick={onPhotos} className={softButton}>
+                    <button type="button" onClick={onPhotos} className={lineButton}>
                         View photo{photos === 1 ? "" : "s"} <span className="sr-only">of {name}</span>
                     </button>
                 )}
