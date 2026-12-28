@@ -4,6 +4,9 @@ import { useState, useEffect } from "react";
 import Hero from "./Hero";
 import { getHomepageSettings } from "@/lib/homepage-settings";
 import { API_BASE_URL } from "@/lib/config/api";
+import type { HeroImage } from "@/lib/hero-images";
+
+const NO_IMAGES: HeroImage[] = [];
 
 function resolveVideoUrl(value?: string) {
   if (!value) return '';
@@ -15,7 +18,7 @@ function resolveVideoUrl(value?: string) {
   return value;
 }
 
-export default function HeroWrapper() {
+export default function HeroWrapper({ initialImages = NO_IMAGES }: { initialImages?: HeroImage[] }) {
   const [heroVideoSrc, setHeroVideoSrc] = useState<string>('');
   const [useHeroVideo, setUseHeroVideo] = useState(false);
 
@@ -39,5 +42,5 @@ export default function HeroWrapper() {
     loadHeroSettings();
   }, []);
 
-  return <Hero videoSrc={heroVideoSrc} useVideo={useHeroVideo} />;
+  return <Hero videoSrc={heroVideoSrc} useVideo={useHeroVideo} initialImages={initialImages} />;
 }

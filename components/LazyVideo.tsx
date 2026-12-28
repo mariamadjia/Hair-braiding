@@ -96,9 +96,13 @@ export default function LazyVideo({
       { rootMargin: "800px 0px", threshold: 0.01 },
     );
 
-    observer.observe(video);
+    // Let the first screen finish before any video starts downloading.
+    const watch = () => observer.observe(video);
+    if (document.readyState === "complete") watch();
+    else window.addEventListener("load", watch, { once: true });
 
     return () => {
+      window.removeEventListener("load", watch);
       if (loadTimer) clearTimeout(loadTimer);
       observer.disconnect();
       video.removeEventListener("canplay", startPlayback);

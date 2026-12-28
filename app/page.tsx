@@ -10,17 +10,22 @@ import FooterWrapper from "@/components/FooterWrapper"
 import StructuredData from "@/components/StructuredData"
 import { bookingPrices } from "@/lib/braid-book"
 import { readBookingData } from "@/lib/categories-store"
+import { readInitialHeroImages } from "@/lib/hero-images"
 import { salonStructuredData } from "@/lib/structured-data"
 
 export default async function Home() {
-  const prices = bookingPrices(await readBookingData({ revalidateSeconds: 300 }));
+  const [bookingData, heroImages] = await Promise.all([
+    readBookingData({ revalidateSeconds: 300 }),
+    readInitialHeroImages(),
+  ]);
+  const prices = bookingPrices(bookingData);
 
   return (
     <>
       <StructuredData data={salonStructuredData} />
       <Navbar />
       {/* <Services /> */}
-      <HeroWrapper />
+      <HeroWrapper initialImages={heroImages} />
       <Welcome />
       <Gallery />
       <BraidBook prices={prices} />

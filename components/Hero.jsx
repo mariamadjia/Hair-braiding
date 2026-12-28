@@ -22,8 +22,8 @@ const normalizeHeroImages = (images) => images.map((image) =>
     : { imageUrl: image.imageUrl, focalPosition: image.focalPosition || "center" }
 );
 
-export default function Hero({ videoSrc, useVideo, previewImages = /** @type {any} */ (null) }) {
-  const [images, setImages] = useState(normalizeHeroImages(previewImages || DEFAULT_HERO_IMAGES));
+export default function Hero({ videoSrc, useVideo, previewImages = /** @type {any} */ (null), initialImages = /** @type {any[]} */ (DEFAULT_HERO_IMAGES) }) {
+  const [images, setImages] = useState(normalizeHeroImages(previewImages || initialImages));
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [videoReady, setVideoReady] = useState(false);
   const reduceMotion = useReducedMotion();
@@ -38,19 +38,25 @@ export default function Hero({ videoSrc, useVideo, previewImages = /** @type {an
       setCurrentImageIndex(0);
       return;
     }
-    // Try to fetch images from API; leave the hero empty if it fails.
+    // The page already carries the photos so the first one loads right away.
+    // Ask again for changes made in admin since; keep what is shown if that fails.
     fetch('/api/hero-images')
       .then(res => res.json())
       .then(data => {
         if (data.images && data.images.length > 0) {
-          setImages(normalizeHeroImages(data.images));
-          setCurrentImageIndex(0);
+          // "filesystem" means the backend did not answer: these are only stand-ins.
+          if (data.source === "filesystem" && initialImages.length > 0) return;
+          const latest = normalizeHeroImages(data.images);
+          if (JSON.stringify(latest) !== JSON.stringify(normalizeHeroImages(initialImages))) {
+            setImages(latest);
+            setCurrentImageIndex(0);
+          }
         }
       })
       .catch(err => {
         console.error('Hero images are unavailable.', err);
       });
-  }, [previewImages]);
+  }, [previewImages, initialImages]);
 
   useEffect(() => {
     if (images.length === 0 || reduceMotion) return;
@@ -109,6 +115,7 @@ export default function Hero({ videoSrc, useVideo, previewImages = /** @type {an
                   alt=""
                   fill
                   priority
+                  fetchPriority="high"
                   sizes="(max-width: 767px) calc(100vw - 48px), 50vw"
                   className={`object-cover transition-opacity duration-300 ${
                     videoReady ? "opacity-0" : "opacity-100"
@@ -147,6 +154,7 @@ export default function Hero({ videoSrc, useVideo, previewImages = /** @type {an
                     alt={`AH Braiding portfolio style ${currentImageIndex + 1}`}
                     fill
                     priority={currentImageIndex === 0}
+                    fetchPriority={currentImageIndex === 0 ? "high" : "auto"}
                     sizes="(max-width: 767px) calc(100vw - 48px), 50vw"
                     className="object-cover"
                     style={{ objectPosition: `center ${images[currentImageIndex].focalPosition}` }}
