@@ -5,6 +5,7 @@ import type { BookingItem } from "@/lib/booking-types";
 import type { BookingChoice } from "@/lib/price-table";
 
 const push = vi.fn();
+vi.mock("next/font/google", () => ({ Cormorant_Garamond: () => ({ className: "font" }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }), usePathname: () => "/booking/box-braids/knotless" }));
 
 const size = (name: string, extra: Partial<BookingItem> = {}): BookingItem => ({
