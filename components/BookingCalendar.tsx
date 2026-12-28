@@ -57,6 +57,11 @@ const FIELD = "mt-1.5 h-[50px] rounded-none border-[#BFA998] bg-white text-[17px
 const LINK = "underline decoration-1 underline-offset-4 hover:text-[#2C1810]";
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2C1810]";
 
+// Lettering on larger screens, shared with the photo viewer: capitals for titles, typewriter for small text.
+const TITLE = "md:font-[family-name:var(--font-forum)] md:uppercase md:tracking-[0.03em]";
+const SMALL = "md:font-[family-name:var(--font-dm-mono)]";
+const ACTION = "md:font-[family-name:var(--font-dm-mono)] md:text-[14px] md:font-medium md:uppercase md:tracking-[0.08em]";
+
 const PENDING_PAYMENT_STORAGE_KEY = "ah-braiding-pending-payment";
 const SALON_TIME_ZONE = "America/Chicago";
 
@@ -733,7 +738,7 @@ export default function BookingCalendar({
                             >
                                 <ChevronLeft className="h-5 w-5" />
                             </button>
-                            <h2 className="text-xl font-semibold text-[#2C1810] xl:text-2xl" aria-live="polite">
+                            <h2 className={cn("text-xl font-semibold text-[#2C1810] md:text-2xl md:font-normal xl:text-[27px]", TITLE)} aria-live="polite">
                                 {MONTHS[currentDate.getMonth()]} {currentDate.getFullYear()}
                             </h2>
                             <button
@@ -747,7 +752,7 @@ export default function BookingCalendar({
                         </div>
                         <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
                             {DAYS.map((day) => (
-                                <div key={day} className="py-1.5 text-center text-[15px] text-[#5F5854] xl:text-[17px]">{day}</div>
+                                <div key={day} className={cn("py-1.5 text-center text-[15px] text-[#5F5854]", SMALL)}>{day}</div>
                             ))}
                             {getDaysInMonth(currentDate).map((day, index) => {
                                 if (day === null) return <span key={index} aria-hidden="true" />;
@@ -828,7 +833,7 @@ export default function BookingCalendar({
                                 ))}
                             </div>
                         )}
-                        <p className="mt-4 text-base xl:text-lg leading-snug text-[#5F5854]">All times are San Antonio Central Time.</p>
+                        <p className={cn("mt-4 text-base leading-snug text-[#5F5854] md:text-[15px]", SMALL)}>All times are San Antonio Central Time.</p>
                     </div>
                 </div>
             )}
@@ -836,7 +841,7 @@ export default function BookingCalendar({
             {/* Details Form */}
             {step === "details" && (
                 <form onSubmit={handleSubmit} className={cn(CARD, "space-y-4")}>
-                    <button type="button" onClick={resetToTimeSelection} disabled={isSubmitting} className={cn("-mt-1 min-h-11 text-base xl:text-lg text-[#4D4540] disabled:opacity-40", LINK, FOCUS)}>
+                    <button type="button" onClick={resetToTimeSelection} disabled={isSubmitting} className={cn("-mt-1 min-h-11 text-base text-[#4D4540] disabled:opacity-40", ACTION, LINK, FOCUS)}>
                         Back
                     </button>
                     <div className="grid gap-4 text-base xl:text-lg font-semibold text-[#2C1810] sm:grid-cols-2">
@@ -917,7 +922,7 @@ export default function BookingCalendar({
                     <Button
                         type="submit"
                         disabled={loading || isSubmitting || !policyAccepted}
-                        className="h-auto min-h-[54px] w-full rounded-none bg-[#2C1810] px-6 text-[17px] xl:min-h-[62px] xl:text-[19px] font-semibold text-white hover:bg-[#45271B] disabled:cursor-not-allowed disabled:bg-[#E3DAD3] disabled:text-[#5F5854] disabled:opacity-100"
+                        className={cn("h-auto min-h-[54px] w-full rounded-none bg-[#2C1810] px-6 text-[17px] font-semibold text-white hover:bg-[#45271B] disabled:cursor-not-allowed disabled:bg-[#E3DAD3] disabled:text-[#5F5854] disabled:opacity-100 xl:min-h-[62px]", ACTION, "md:text-base")}
                     >
                         {loading || isSubmitting ? (
                             <>

@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
+import { Figtree } from "next/font/google";
 import { AlertCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,9 @@ import Navbar from "@/components/Navbar";
 import FooterWrapper from "@/components/FooterWrapper";
 import { API_BASE_URL } from "@/lib/config/api";
 import { toProxyUrl } from "@/lib/utils/image";
+
+// Larger screens use the same lettering as the photo viewer: capitals for titles, this plain font for prices and forms.
+const figtree = Figtree({ variable: "--font-figtree", subsets: ["latin"] });
 
 type AuthoritativeService = {
     id: number;
@@ -179,11 +183,11 @@ function CheckoutContent() {
     return (
         <>
             <Navbar />
-            <main className="min-h-[70vh] bg-[#F6F5F1] pb-16 pt-5 text-[#2C1810] md:pb-24 md:pt-8">
+            <main className={`${figtree.variable} min-h-[70vh] bg-[#F6F5F1] pb-16 pt-5 text-[#2C1810] md:pb-24 md:pt-8 md:font-[family-name:var(--font-figtree)]`}>
                 <div className="mx-auto max-w-[1100px] px-4 sm:px-6 lg:px-8 xl:max-w-[1240px]">
                     <div className="mb-4 md:mb-6">
-                        {bookingStep !== "success" && <p className="mb-1 text-base text-[#5F5854] xl:text-lg">Step {stepNumber} of {totalSteps}</p>}
-                        <h1 ref={headingRef} tabIndex={-1} className="font-[family-name:var(--font-playfair)] text-[30px] font-normal leading-[1.15] outline-none md:text-[40px] xl:text-[46px]">
+                        {bookingStep !== "success" && <p className="mb-1 text-base text-[#5F5854] md:font-[family-name:var(--font-dm-mono)]">Step {stepNumber} of {totalSteps}</p>}
+                        <h1 ref={headingRef} tabIndex={-1} className="font-[family-name:var(--font-playfair)] text-[30px] font-normal leading-[1.15] outline-none md:text-[40px] xl:text-[46px] md:font-[family-name:var(--font-forum)] md:uppercase md:tracking-[0.03em]">
                             {heading}
                         </h1>
                     </div>
@@ -200,13 +204,13 @@ function CheckoutContent() {
                                     />
                                 )}
                                 <div className="min-w-0">
-                                    <h2 className="font-[family-name:var(--font-playfair)] text-[22px] leading-tight lg:text-2xl xl:text-[28px]">{styleName}</h2>
-                                    <p className="mt-0.5 text-base text-[#5F5854] xl:text-lg">{[serviceName !== styleName && serviceName, lengthLabel].filter(Boolean).join(", ")}</p>
+                                    <h2 className="font-[family-name:var(--font-playfair)] text-[22px] leading-tight lg:text-2xl xl:text-[28px] md:font-[family-name:var(--font-forum)] md:uppercase md:tracking-[0.03em]">{styleName}</h2>
+                                    <p className="mt-0.5 text-base text-[#5F5854] md:font-[family-name:var(--font-dm-mono)]">{[serviceName !== styleName && serviceName, lengthLabel].filter(Boolean).join(", ")}</p>
                                     {bookingStep !== "success" && (
                                         <button
                                             type="button"
                                             onClick={changeService}
-                                            className="min-h-8 text-base xl:text-lg text-[#4D4540] underline decoration-1 underline-offset-4 hover:text-[#2C1810] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2C1810] lg:min-h-11"
+                                            className="min-h-8 text-base text-[#4D4540] md:font-[family-name:var(--font-dm-mono)] md:text-[14px] md:font-medium md:uppercase md:tracking-[0.08em] underline decoration-1 underline-offset-4 hover:text-[#2C1810] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2C1810] lg:min-h-11"
                                         >
                                             Change style
                                         </button>
