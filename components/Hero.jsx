@@ -99,70 +99,66 @@ export default function Hero({ videoSrc, useVideo, previewImages = /** @type {an
         </motion.div>
 
         {/* Media Section - Video or Image Carousel */}
-        <div className="relative h-[400px] sm:h-[500px] md:flex md:flex-1 md:h-auto md:items-center md:justify-center lg:justify-end bg-[#F6F5F1] lg:pr-12 overflow-hidden">
-          {/* On computers the photo has space around it and lines up with the end of the navigation bar. */}
-          <div className="absolute inset-0 md:relative md:inset-auto md:aspect-[560/584] md:w-[min(88%,70vh,760px)] lg:w-[min(94%,70vh,760px)]">
-            <div className="absolute inset-0 hidden bg-[#EFE5DD] md:block" aria-hidden="true" />
-            {useVideo && videoSrc ? (
-              /* Background Video */
-              <>
-                {images[0] && (
-                  <Image
-                    src={images[0].imageUrl}
-                    alt=""
-                    fill
-                    priority
-                    sizes="(max-width: 767px) calc(100vw - 48px), 50vw"
-                    className={`object-cover transition-opacity duration-300 ${
-                      videoReady ? "opacity-0" : "opacity-100"
-                    }`}
-                    style={{ objectPosition: `center ${images[0].focalPosition}` }}
-                  />
-                )}
-                <video
-                  src={videoSrc}
-                  autoPlay={!reduceMotion}
-                  loop
-                  muted
-                  playsInline
-                  preload="metadata"
-                  onCanPlay={() => setVideoReady(true)}
-                  onError={() => setVideoReady(false)}
-                  className={`relative w-full h-full max-w-md mx-auto object-cover transition-opacity duration-300 md:absolute md:inset-0 md:max-w-none ${
-                    videoReady ? "opacity-100" : "opacity-0"
+        <div className="relative h-[400px] sm:h-[500px] md:flex-1 md:h-auto bg-[#F6F5F1] md:p-0 overflow-hidden">
+          {useVideo && videoSrc ? (
+            /* Background Video */
+            <>
+              {images[0] && (
+                <Image
+                  src={images[0].imageUrl}
+                  alt=""
+                  fill
+                  priority
+                  sizes="(max-width: 767px) calc(100vw - 48px), 50vw"
+                  className={`object-cover transition-opacity duration-300 ${
+                    videoReady ? "opacity-0" : "opacity-100"
                   }`}
+                  style={{ objectPosition: `center ${images[0].focalPosition}` }}
                 />
-              </>
-            ) : images.length > 0 ? (
-              /* Image Carousel */
-              <>
-                <AnimatePresence initial={false} mode="sync">
-                  <motion.div
-                    key={currentImageIndex}
-                    className="absolute inset-x-[14%] inset-y-0 mx-auto md:inset-0 md:max-w-none"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: reduceMotion ? 0 : 0.35 }}
-                  >
-                    <Image
-                      src={images[currentImageIndex].imageUrl}
-                      alt={`AH Braiding portfolio style ${currentImageIndex + 1}`}
-                      fill
-                      priority={currentImageIndex === 0}
-                      sizes="(max-width: 767px) calc(100vw - 48px), 50vw"
-                      className="object-cover"
-                      style={{ objectPosition: `center ${images[currentImageIndex].focalPosition}` }}
-                    />
-                  </motion.div>
-                </AnimatePresence>
-              </>
-            ) : (
-              <div className="flex items-center justify-center h-full">
-                <p className="text-neutral-500 text-sm">Loading...</p>
-              </div>
-            )}
-          </div>
+              )}
+              <video
+                src={videoSrc}
+                autoPlay={!reduceMotion}
+                loop
+                muted
+                playsInline
+                preload="metadata"
+                onCanPlay={() => setVideoReady(true)}
+                onError={() => setVideoReady(false)}
+                className={`relative w-full h-full max-w-md mx-auto object-cover transition-opacity duration-300 md:absolute md:inset-0 md:max-w-none ${
+                  videoReady ? "opacity-100" : "opacity-0"
+                }`}
+              />
+            </>
+          ) : images.length > 0 ? (
+            /* Image Carousel */
+            <>
+              <AnimatePresence initial={false} mode="sync">
+                <motion.div
+                  key={currentImageIndex}
+                  className="absolute inset-x-[14%] inset-y-0 mx-auto md:inset-0 md:max-w-none"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: reduceMotion ? 0 : 0.35 }}
+                >
+                  <Image
+                    src={images[currentImageIndex].imageUrl}
+                    alt={`AH Braiding portfolio style ${currentImageIndex + 1}`}
+                    fill
+                    priority={currentImageIndex === 0}
+                    sizes="(max-width: 767px) calc(100vw - 48px), 50vw"
+                    className="object-cover"
+                    style={{ objectPosition: `center ${images[currentImageIndex].focalPosition}` }}
+                  />
+                </motion.div>
+              </AnimatePresence>
+            </>
+          ) : (
+            <div className="flex items-center justify-center h-full">
+              <p className="text-neutral-500 text-sm">Loading...</p>
+            </div>
+          )}
         </div>
       </div>
       
@@ -174,6 +170,16 @@ export default function Hero({ videoSrc, useVideo, previewImages = /** @type {an
         >
           Book an appointment
         </Link>
+      </div>
+      
+      {/* Vertical separator line in the middle */}
+      <div className="hidden md:block absolute left-1/2 top-0 bottom-0 w-px overflow-hidden">
+        <motion.div
+          className="w-full h-full bg-[#2C1810] origin-top"
+          initial={reduceMotion ? false : { scaleY: 0 }}
+          animate={{ scaleY: 1 }}
+          transition={{ duration: 1.5, ease: "easeOut" }}
+        />
       </div>
       
       {/* Horizontal separator line at the bottom */}
