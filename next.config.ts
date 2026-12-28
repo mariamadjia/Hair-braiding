@@ -29,7 +29,8 @@ const nextConfig: NextConfig = {
       },
       {
         source: '/admin/:path*',
-        headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+        // Google sign-in needs the site's name; page addresses, which can hold reset links, stay private.
+        headers: [{ key: 'Referrer-Policy', value: 'strict-origin' }],
       },
     ];
   },
