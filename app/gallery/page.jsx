@@ -4,8 +4,9 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { useReducedMotion } from 'framer-motion';
-import { Search, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, SlidersHorizontal, X } from 'lucide-react';
+import { Search, ChevronDown, ChevronUp, SlidersHorizontal, X } from 'lucide-react';
 import Navbar from '@/components/Navbar';
+import StylePhotoViewer, { useStyleDetails } from '@/components/StylePhotoViewer';
 import FooterWrapper from '@/components/FooterWrapper';
 import { serviceName } from '@/lib/service-cards';
 import { styleTitle } from '@/lib/style-rows';
@@ -38,9 +39,8 @@ export default function GalleryPage() {
   const [selectedSubcategories, setSelectedSubcategories] = useState([]);
   const [sortOrder, setSortOrder] = useState('featured');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState(null);
-  const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [openStyle, setOpenStyle] = useState(null);
+  const styleDetails = useStyleDetails();
   const [cardImageIndexes, setCardImageIndexes] = useState({});
   const [isFlipping, setIsFlipping] = useState({});
   const [categories, setCategories] = useState([]);
@@ -51,9 +51,6 @@ export default function GalleryPage() {
   const [failedImages, setFailedImages] = useState(new Set());
   const reduceMotion = useReducedMotion();
   const rotationTimers = useRef([]);
-  const closeButtonRef = useRef(null);
-  const modalRef = useRef(null);
-  const previousFocusRef = useRef(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -258,37 +255,6 @@ export default function GalleryPage() {
     window.history.replaceState(null, '', query ? `/gallery?${query}` : '/gallery');
   }, [filtersReady, searchQuery, selectedFilter, sortOrder, selectedSubcategories]);
 
-  useEffect(() => {
-    if (!isModalOpen) return;
-    previousFocusRef.current = document.activeElement;
-    document.body.style.overflow = 'hidden';
-    closeButtonRef.current?.focus();
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') closeModal();
-      if (event.key === 'ArrowLeft') handlePrevImage();
-      if (event.key === 'ArrowRight') handleNextImage();
-      if (event.key === 'Tab') {
-        const focusable = Array.from(modalRef.current?.querySelectorAll('button, a[href], [tabindex]:not([tabindex="-1"])') || []);
-        if (focusable.length === 0) return;
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first.focus();
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      document.body.style.overflow = '';
-      previousFocusRef.current?.focus?.();
-    };
-  }, [isModalOpen, selectedCategory]);
-
   const toggleCategory = (categoryTitle) => {
     setExpandedCategories(prev => ({
       ...prev,
@@ -431,34 +397,6 @@ export default function GalleryPage() {
     </>
   );
 
-  const openModal = (item, imageIndex = 0) => {
-    setSelectedCategory(item);
-    setCurrentImageIndex(imageIndex);
-    setIsModalOpen(true);
-  };
-
-  const closeModal = () => {
-    setIsModalOpen(false);
-    setSelectedCategory(null);
-    setCurrentImageIndex(0);
-  };
-
-  const handlePrevImage = () => {
-    if (selectedCategory && selectedCategory.images) {
-      setCurrentImageIndex((prev) => 
-        prev === 0 ? selectedCategory.images.length - 1 : prev - 1
-      );
-    }
-  };
-
-  const handleNextImage = () => {
-    if (selectedCategory && selectedCategory.images) {
-      setCurrentImageIndex((prev) => 
-        prev === selectedCategory.images.length - 1 ? 0 : prev + 1
-      );
-    }
-  };
-
   return (
     <>
       <Navbar />
@@ -579,7 +517,7 @@ export default function GalleryPage() {
                   const photo = isStyle
                     ? item.thumbnailImages?.[0] || photos[0] || item.image
                     : photos[Math.min(cardImageIndexes[cardKey] || 0, photos.length - 1)] || item.image;
-                  const open = () => (isStyle ? openModal(item, 0) : router.push(item.link));
+                  const open = () => (isStyle ? setOpenStyle(item) : router.push(item.link));
 
                   return (
                     <div key={`${item.type}-${item.link}`} className="group flex flex-col text-center">
@@ -664,94 +602,20 @@ export default function GalleryPage() {
           </div>
         )}
 
-        {/* Modal for Image Viewing */}
-        {isModalOpen && selectedCategory && (
-          <div ref={modalRef} className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#1B0F0A]/95 p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="gallery-dialog-title" onMouseDown={(event) => { if (event.target === event.currentTarget) closeModal(); }}>
-            <div className="relative my-auto grid w-full max-w-7xl overflow-hidden rounded-[5px] border border-[#D4BDAA] bg-[#F8F1E8] shadow-[0_30px_90px_rgba(0,0,0,0.45)] lg:grid-cols-[minmax(0,1.7fr)_minmax(320px,1fr)]">
-              <button
-                onClick={closeModal}
-                ref={closeButtonRef}
-                className="absolute right-4 top-4 z-30 flex h-11 w-11 items-center justify-center rounded-full border border-[#B8754E] bg-[#FBF6EF]/95 text-[#2C1810] transition-colors hover:bg-white focus:outline-none focus:ring-2 focus:ring-[#B8754E] focus:ring-offset-2 sm:right-6 sm:top-6"
-                aria-label="Close gallery viewer"
-              >
-                <X size={20} />
-              </button>
-
-              <div className="border-b border-[#E3D4C8] p-4 pb-3 sm:p-6 sm:pb-4 lg:border-b-0 lg:border-r lg:p-8">
-                <div className="relative aspect-[4/5] overflow-hidden rounded-[3px] bg-[#E8DED4] sm:aspect-[4/3] lg:aspect-[5/4]">
-                  {!failedImages.has(selectedCategory.images[currentImageIndex]) ? (
-                    <Image
-                      src={selectedCategory.images[currentImageIndex]}
-                      alt={selectedCategory.imageAltTexts?.[currentImageIndex] || `${selectedCategory.title} hairstyle ${currentImageIndex + 1}`}
-                      fill
-                      priority
-                      sizes="(max-width: 1023px) 100vw, 65vw"
-                      className="h-full w-full object-cover"
-                      onError={() => setFailedImages((previous) => new Set(previous).add(selectedCategory.images[currentImageIndex]))}
-                    />
-                  ) : (
-                    <div className="flex h-full items-center justify-center text-sm text-[#6E5C52]">Image unavailable</div>
-                  )}
-
-                  {selectedCategory.images.length > 1 && (
-                    <>
-                      <button onClick={handlePrevImage} className="absolute left-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-[#B8754E] bg-[#FBF6EF]/90 text-[#B0633E] shadow-sm transition hover:bg-white focus:outline-none focus:ring-2 focus:ring-white sm:left-5" aria-label="Previous image">
-                        <ChevronLeft size={24} />
-                      </button>
-                      <button onClick={handleNextImage} className="absolute right-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-[#B8754E] bg-[#FBF6EF]/90 text-[#B0633E] shadow-sm transition hover:bg-white focus:outline-none focus:ring-2 focus:ring-white sm:right-5" aria-label="Next image">
-                        <ChevronRight size={24} />
-                      </button>
-                    </>
-                  )}
-                </div>
-
-                {selectedCategory.images.length > 1 && (
-                  <div className="mt-3 flex gap-2 overflow-x-auto pb-1 sm:justify-center">
-                    {selectedCategory.images.map((image, index) => (
-                      <button
-                        key={index}
-                        onClick={() => setCurrentImageIndex(index)}
-                        className={`relative h-16 w-14 flex-shrink-0 overflow-hidden rounded-[3px] transition sm:h-20 sm:w-18 ${
-                          index === currentImageIndex
-                            ? 'ring-2 ring-[#B8754E] ring-offset-2 ring-offset-[#F8F1E8]'
-                            : 'opacity-65 hover:opacity-100'
-                        }`}
-                        aria-label={`View image ${index + 1} of ${selectedCategory.images.length}`}
-                        aria-current={index === currentImageIndex ? 'true' : undefined}
-                      >
-                        <Image src={selectedCategory.thumbnailImages?.[index] || image} alt={selectedCategory.imageAltTexts?.[index] || `${selectedCategory.title} thumbnail ${index + 1}`} fill sizes="72px" className="h-full w-full object-cover" />
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="flex min-h-[360px] flex-col justify-center px-6 py-12 sm:px-10 lg:min-h-0 lg:px-12 lg:py-16">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-[#B0633E]">
-                  {(selectedCategory.description?.split(' - ')[0] || 'Gallery')} Styles
-                </p>
-                <h2 id="gallery-dialog-title" className="mt-6 max-w-md font-serif text-4xl leading-[0.98] tracking-[-0.03em] text-[#2C1810] sm:text-5xl lg:text-6xl">
-                  {selectedCategory.title}
-                </h2>
-                <span aria-hidden="true" className="mt-8 h-0.5 w-14 bg-[#B8754E]" />
-
-                <p className="mt-16 text-sm tracking-[0.08em] text-[#5E4D44]">
-                  <span className="font-semibold text-[#B0633E]">{String(currentImageIndex + 1).padStart(2, '0')}</span>
-                  {' / '}
-                  {String(selectedCategory.images.length).padStart(2, '0')}
-                </p>
-                <button
-                  onClick={() => router.push(selectedCategory.bookingLink ?? selectedCategory.link)}
-                  className="mt-6 min-h-14 w-full max-w-xs bg-[#2C1810] px-8 text-xs font-semibold uppercase tracking-[0.18em] text-white transition-colors hover:bg-[#45271B] focus:outline-none focus:ring-2 focus:ring-[#B8754E] focus:ring-offset-2"
-                >
-                  Book This Style
-                </button>
-                <button type="button" onClick={closeModal} className="mt-7 w-fit border-b border-[#B8754E] pb-1 text-sm text-[#4E3A31] transition-colors hover:text-[#B0633E]">
-                  Back to Gallery
-                </button>
-              </div>
-            </div>
-          </div>
+        {openStyle && (
+          <StylePhotoViewer
+            key={openStyle.link}
+            name={openStyle.title}
+            groupName={openStyle.tags[0]}
+            images={openStyle.images}
+            thumbnails={openStyle.thumbnailImages}
+            altTexts={openStyle.imageAltTexts}
+            details={styleDetails?.[openStyle.bookingLink.replace('/booking/', '')]}
+            loadingDetails={!styleDetails}
+            bookingLink={openStyle.bookingLink}
+            backLabel="Back to gallery"
+            onClose={() => setOpenStyle(null)}
+          />
         )}
       </div>
       <FooterWrapper />

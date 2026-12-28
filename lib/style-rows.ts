@@ -31,7 +31,8 @@ export function fullStyleName(name: string, serviceName: string): string {
     return title.toLowerCase().includes(serviceName.toLowerCase()) ? title : `${title} ${serviceName}`;
 }
 
-const SIZES = new Set(["jumbo", "large", "medium", "smedium", "small", "xsmall"]);
+// Biggest to smallest.
+const SIZES = ["jumbo", "large", "medium", "smedium", "small", "xsmall"];
 
 // Shortest to longest.
 const LENGTHS = ["shoulder", "armpit", "bra strap", "mid-back", "waist", "hip", "tailbone"];
@@ -44,7 +45,10 @@ export function lengthRank(name: string | undefined): number {
 }
 
 /** True for a braid size, with or without a note such as "Small (10-12 braids)". */
-export const isSize = (name: string) => SIZES.has(letters(name.replace(/\([^)]*\)/g, "")));
+export const isSize = (name: string) => sizeRank(name) >= 0;
+
+/** Where a braid size falls from biggest to smallest, or -1 when it isn't a size. */
+export const sizeRank = (name: string) => SIZES.indexOf(letters(name.replace(/\([^)]*\)/g, "")));
 
 /** A stored length in one spelling ("Arm Pit" becomes "Armpit"). Other options keep their own name. */
 export function lengthLabel(name: string | undefined): string {

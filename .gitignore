@@ -41,6 +41,7 @@ next-env.d.ts
 app/.DS_Store
 /app/api/*
 !/app/api/admin/
+!/app/api/style-details/
 /app/api/admin/*
 !/app/api/admin/subcategories/
 /app/api/admin/subcategories/*
