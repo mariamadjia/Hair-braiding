@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
+import { useReducedMotion } from 'framer-motion';
 import { Search, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, SlidersHorizontal, X } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import FooterWrapper from '@/components/FooterWrapper';
@@ -40,12 +41,16 @@ export default function GalleryPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [cardImageIndexes, setCardImageIndexes] = useState({});
+  const [isFlipping, setIsFlipping] = useState({});
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [retryCount, setRetryCount] = useState(0);
   const [filtersReady, setFiltersReady] = useState(false);
   const [failedImages, setFailedImages] = useState(new Set());
+  const reduceMotion = useReducedMotion();
+  const rotationTimers = useRef([]);
   const closeButtonRef = useRef(null);
   const modalRef = useRef(null);
   const previousFocusRef = useRef(null);
@@ -208,6 +213,40 @@ export default function GalleryPage() {
     return sortItems(items);
   }, [galleryCategories, selectedSubcategories, selectedFilter, sortOrder, searchQuery]);
 
+  // Auto-rotate images for main category cards only
+  useEffect(() => {
+    if (reduceMotion) return;
+    const interval = setInterval(() => {
+      displayItems.forEach((item) => {
+        const key = item.id ?? item.link;
+        // Only rotate main category cards, not subcategories
+        if (item.type === 'category' && item.images && item.images.length > 1) {
+          setIsFlipping(prev => ({ ...prev, [key]: true }));
+          
+          const changeTimer = setTimeout(() => {
+            setCardImageIndexes(prev => {
+              const currentIndex = Math.min(prev[key] || 0, item.images.length - 1);
+              const newIndex = currentIndex === item.images.length - 1 ? 0 : currentIndex + 1;
+              return { ...prev, [key]: newIndex };
+            });
+            
+            const finishTimer = setTimeout(() => {
+              setIsFlipping(prev => ({ ...prev, [key]: false }));
+            }, 300);
+            rotationTimers.current.push(finishTimer);
+          }, 300);
+          rotationTimers.current.push(changeTimer);
+        }
+      });
+    }, 3000);
+
+    return () => {
+      clearInterval(interval);
+      rotationTimers.current.forEach(clearTimeout);
+      rotationTimers.current = [];
+    };
+  }, [displayItems, reduceMotion]);
+
   useEffect(() => {
     if (!filtersReady) return;
     const params = new URLSearchParams();
@@ -307,15 +346,10 @@ export default function GalleryPage() {
 
   const renderFilters = () => (
     <>
-      <div className="text-center">
+      <div className="mb-5 text-center">
         <h2 className="font-[family-name:var(--font-playfair)] text-[29px] font-normal leading-tight tracking-[-0.01em] text-[#2C1810]">
           Browse Styles
         </h2>
-        <div aria-hidden="true" className="mb-5 mt-1.5 flex items-center justify-center gap-2 text-[11px] text-[#6B4433]">
-          <span className="h-px w-[30px] bg-[#B79D8D]" />
-          <span>✦</span>
-          <span className="h-px w-[30px] bg-[#B79D8D]" />
-        </div>
       </div>
 
       <div>
@@ -323,7 +357,7 @@ export default function GalleryPage() {
           type="button"
           onClick={() => { setSelectedFilter('All'); setSelectedSubcategories([]); }}
           aria-pressed={showingAll}
-          className={`flex min-h-12 w-full items-center justify-between border-t border-[#ECE5DF] px-3.5 text-left text-[15px] font-medium uppercase tracking-[0.07em] transition-colors ${filterRow(showingAll)}`}
+          className={`flex min-h-12 w-full items-center justify-between px-3.5 text-left text-[15px] font-medium uppercase tracking-[0.07em] transition-colors ${filterRow(showingAll)}`}
         >
           <span>All styles</span>
           <span className={filterCount(showingAll)}>{galleryCategories.length}</span>
@@ -467,12 +501,11 @@ export default function GalleryPage() {
                   </button>
                 </div>
 
-                <div className="mt-4 flex min-h-9 items-center justify-between gap-3">
-                  <p className="flex-shrink-0 text-base text-[#5F5854]" aria-live="polite">
-                    {displayItems.length} {displayItems.length === 1 ? 'style' : 'styles'}
-                  </p>
+                <p className="sr-only" aria-live="polite">
+                  {displayItems.length} {displayItems.length === 1 ? 'style' : 'styles'}
+                </p>
                   {activeFilterChips.length > 0 && (
-                    <div className="flex min-w-0 gap-2 overflow-x-auto pb-1">
+                    <div className="mt-4 flex min-w-0 gap-2 overflow-x-auto pb-1">
                       {activeFilterChips.map((chip) => (
                         <button
                           key={chip.id}
@@ -487,7 +520,6 @@ export default function GalleryPage() {
                       ))}
                     </div>
                   )}
-                </div>
               </div>
 
               <div className="mb-7 hidden gap-4 lg:flex lg:flex-col">
@@ -537,7 +569,11 @@ export default function GalleryPage() {
               <div className="grid grid-cols-2 gap-x-3 gap-y-[26px] md:gap-x-6 md:gap-y-8 xl:grid-cols-3">
                 {displayItems.map((item) => {
                   const isStyle = item.type === 'subcategory';
-                  const photo = (isStyle && item.thumbnailImages?.[0]) || item.images?.[0] || item.image;
+                  const cardKey = item.id ?? item.link;
+                  const photos = item.images || [];
+                  const photo = isStyle
+                    ? item.thumbnailImages?.[0] || photos[0] || item.image
+                    : photos[Math.min(cardImageIndexes[cardKey] || 0, photos.length - 1)] || item.image;
                   const open = () => (isStyle ? openModal(item, 0) : router.push(item.link));
 
                   return (
@@ -554,19 +590,28 @@ export default function GalleryPage() {
                           open();
                         }}
                       >
-                        <div className="relative aspect-[4/5] overflow-hidden bg-[#E6E2DF]">
-                          {photo && !failedImages.has(photo) ? (
-                            <Image
-                              src={photo}
-                              alt={item.title}
-                              fill
-                              sizes="(max-width: 1279px) 50vw, 33vw"
-                              className="object-cover"
-                              onError={() => setFailedImages((previous) => new Set(previous).add(photo))}
-                            />
-                          ) : (
-                            <span className="flex h-full items-center justify-center text-base text-[#5F5854]">Image unavailable</span>
-                          )}
+                        <div className="relative aspect-[4/5] overflow-hidden bg-[#E6E2DF]" style={{ perspective: '1000px' }}>
+                          <div
+                            className="relative h-full w-full transition-transform duration-600"
+                            style={{
+                              transformStyle: 'preserve-3d',
+                              transform: isFlipping[cardKey] ? 'rotateY(90deg)' : 'rotateY(0deg)',
+                            }}
+                          >
+                            {photo && !failedImages.has(photo) ? (
+                              <Image
+                                src={photo}
+                                alt={item.title}
+                                fill
+                                sizes="(max-width: 1279px) 50vw, 33vw"
+                                className="object-cover"
+                                style={{ backfaceVisibility: 'hidden' }}
+                                onError={() => setFailedImages((previous) => new Set(previous).add(photo))}
+                              />
+                            ) : (
+                              <span className="flex h-full items-center justify-center text-base text-[#5F5854]">Image unavailable</span>
+                            )}
+                          </div>
                         </div>
                       </div>
 
