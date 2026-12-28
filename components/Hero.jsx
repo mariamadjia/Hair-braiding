@@ -176,9 +176,6 @@ export default function Hero({ videoSrc, useVideo, previewImages = /** @type {an
           Book an appointment
         </Link>
       </div>
-      
-      {/* Horizontal separator line at the bottom */}
-      <div className="absolute bottom-0 left-0 right-0 h-px bg-[#2C1810]"></div>
     </section>
   );
 }
