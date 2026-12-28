@@ -120,7 +120,7 @@ export default function JoinUs() {
           <header className="mx-auto mb-10 max-w-3xl text-center lg:mb-12">
             <h1 className="font-serif text-5xl font-normal tracking-[-0.035em] sm:text-6xl lg:text-7xl">Join Our Team</h1>
             <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-[#4E4A47] sm:text-base">
-              We’re looking for talented braiders who value beautiful work,<br className="hidden sm:block" />
+              We’re looking for talented braiders who value beautiful work,{" "}<br className="hidden sm:block" />
               thoughtful service, and an elevated client experience.
             </p>
           </header>

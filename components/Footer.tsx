@@ -76,7 +76,11 @@ export default function Footer({ videoSrc = null }: FooterProps = {}) {
 
       {/* Bottom Bar */}
       <div className="px-6 py-6">
-        {/* Mobile: Centered Credit */}
+        {/* Mobile: Privacy and Terms, then the centered credit */}
+        <nav aria-label="Policies" className="-mt-3 mb-1 flex justify-center gap-x-4 text-[11px] font-medium uppercase tracking-[0.18em] lg:hidden">
+          <a href="/privacy" className="inline-flex min-h-11 items-center px-2 transition-opacity hover:opacity-70">PRIVACY</a>
+          <a href="/terms" className="inline-flex min-h-11 items-center px-2 transition-opacity hover:opacity-70">TERMS</a>
+        </nav>
         <div className="lg:hidden text-center text-[10px] uppercase tracking-[0.15em] opacity-100">
           <a
             href="https://www.gloria-djonret.com/"
