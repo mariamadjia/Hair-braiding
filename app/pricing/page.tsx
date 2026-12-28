@@ -28,7 +28,7 @@ export const metadata: Metadata = pageMetadata(
     "Hair Braiding Prices",
     "Browse current AH Braiding price ranges by service and style. Select a style to see exact size and length pricing.",
     "/pricing",
-    "/services/braids.png",
+    "/social/pricing-cover.jpg",
 );
 
 // The photo is a wide strip on phones, so each crop is set to keep the top of the head in view.
