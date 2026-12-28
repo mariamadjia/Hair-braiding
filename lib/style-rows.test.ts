@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BookingItem } from "./booking-types";
-import { choiceCount, choiceIntro, hasLengths, lengthLabel, sizeTitle, styleCount, styleDescription, styleTitle } from "./style-rows";
+import { choiceCount, choiceIntro, hasLengths, lengthLabel, sizeTitle, styleCount, styleDescription, styleTitle, fullStyleName } from "./style-rows";
 
 const item = (name: string, lengths: string[] = []): BookingItem => ({
     name, price: "", description: "", lengthOptions: lengths.map(length => ({ name: length, price: "100" })),
@@ -48,4 +48,9 @@ describe("style rows", () => {
         expect(choiceIntro([item("Flip-Over Conrows", ["Waist"])])).toBe("Choose your length when you book.");
         expect(choiceIntro([item("Miracle Weaves")])).toBeNull();
     });
+});
+
+it("names the service once in a full style name", () => {
+    expect(fullStyleName("Flip-Over Conrows", "Cornrows")).toBe("Flip-Over Cornrows");
+    expect(fullStyleName("Knotless", "Box Braids")).toBe("Knotless Box Braids");
 });

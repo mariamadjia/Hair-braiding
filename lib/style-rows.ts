@@ -25,6 +25,12 @@ export function styleTitle(name: string): string {
         .trim();
 }
 
+/** "Knotless Box Braids", or just "Flip-Over Cornrows" when the style already names its service. */
+export function fullStyleName(name: string, serviceName: string): string {
+    const title = styleTitle(name);
+    return title.toLowerCase().includes(serviceName.toLowerCase()) ? title : `${title} ${serviceName}`;
+}
+
 const SIZES = new Set(["jumbo", "large", "medium", "smedium", "small", "xsmall"]);
 
 // Shortest to longest.

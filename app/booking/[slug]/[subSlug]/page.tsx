@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Cormorant_Garamond, Figtree } from "next/font/google";
 import { notFound } from "next/navigation";
 import { readBookingSubcategory } from "@/lib/categories-store";
+import { fullStyleName, styleTitle } from "@/lib/style-rows";
 import { toProxyUrl } from "@/lib/utils/image";
 import StructuredData from "@/components/StructuredData";
 import { subcategoryStructuredData } from "@/lib/booking-structured-data";
@@ -23,10 +24,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         return { title: "Braiding service not found | AH Braiding" };
     }
 
-    const categoryName = category.name.replace(/\s+styles?$/i, "").trim();
-    const title = `${subcategory.name} ${categoryName} | AH Braiding`;
+    const categoryName = styleTitle(category.name).replace(/\s+styles?$/i, "");
+    const styleName = styleTitle(subcategory.name);
+    const title = `${fullStyleName(subcategory.name, categoryName)} | AH Braiding`;
     const description = subcategory.summary?.trim()
-        || `View ${subcategory.name} options, sizes, lengths, and prices. Book your ${subcategory.name} appointment with AH Braiding in San Antonio.`;
+        || `View ${styleName} options, sizes, lengths, and prices. Book your ${styleName} appointment with AH Braiding in San Antonio.`;
     const path = `/booking/${encodeURIComponent(slug)}/${encodeURIComponent(subSlug)}`;
     const sourceImage = subcategory.images?.[0]
         || subcategory.galleryImages?.[0]?.imageUrl
@@ -43,7 +45,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
             url: path,
             siteName: "AH Braiding",
             type: "website",
-            images: [{ url: image, alt: `${subcategory.name} by AH Braiding` }],
+            images: [{ url: image, alt: `${styleName} by AH Braiding` }],
         },
         twitter: {
             card: "summary_large_image",

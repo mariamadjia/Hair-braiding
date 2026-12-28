@@ -4,6 +4,7 @@ import CategoryPageTemplate from '@/components/CategoryPageTemplate';
 import { getCategorySubcategories } from '@/lib/category-page-data';
 import { API_BASE_URL } from '@/lib/config/api';
 import { pageMetadata } from '@/lib/site-metadata';
+import { styleTitle } from '@/lib/style-rows';
 import { toProxyUrl } from '@/lib/utils/image';
 
 export const dynamic = 'force-dynamic';
@@ -14,7 +15,7 @@ async function getCategoryName(slug: string): Promise<string | null> {
     if (!res.ok) return null;
     const data = await res.json();
     const cat = (data.categories ?? []).find((c: { slug: string; name: string }) => c.slug === slug);
-    return cat?.name ?? null;
+    return cat?.name ? styleTitle(cat.name) : null;
   } catch {
     return null;
   }

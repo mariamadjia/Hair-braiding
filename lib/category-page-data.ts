@@ -1,4 +1,5 @@
 import { API_BASE_URL } from "./config/api";
+import { styleTitle } from "./style-rows";
 
 export type CategoryPageSubcategory = {
   name: string;
@@ -39,7 +40,7 @@ export async function getCategorySubcategories(
           .sort((a: any, b: any) => (a.displayOrder || 0) - (b.displayOrder || 0));
 
         return {
-          name: sub.name,
+          name: styleTitle(sub.name),
           slug: sub.slug,
           image:
             (subImages[0] ? subImages[0].imageUrl : null) || sub.image || null,

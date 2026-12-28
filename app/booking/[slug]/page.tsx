@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Cormorant_Garamond, Figtree } from "next/font/google";
 import { notFound } from "next/navigation";
 import { readBookingCategory } from "@/lib/categories-store";
+import { styleTitle } from "@/lib/style-rows";
 import { toProxyUrl } from "@/lib/utils/image";
 import StructuredData from "@/components/StructuredData";
 import { categoryStructuredData } from "@/lib/booking-structured-data";
@@ -21,7 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const category = await readBookingCategory(slug).catch(() => null);
     if (!category) return { title: "Braiding services | AH Braiding" };
 
-    const categoryName = category.name.replace(/\s+styles?$/i, "").trim();
+    const categoryName = styleTitle(category.name).replace(/\s+styles?$/i, "");
     const title = `${categoryName} Styles | AH Braiding`;
     const description = category.summary?.trim()
         || `Explore ${categoryName} styles, prices, sizes, and lengths. Book your appointment with AH Braiding in San Antonio.`;

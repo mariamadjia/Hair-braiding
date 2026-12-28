@@ -1,6 +1,7 @@
 import type { BookingCategory, BookingItem, BookingSubcategory } from "@/lib/booking-types";
 import { itemPrices } from "@/lib/pricing-ranges";
 import { salonId } from "@/lib/structured-data";
+import { fullStyleName, styleTitle } from "@/lib/style-rows";
 
 const baseUrl = "https://ahbraiding.com";
 
@@ -30,13 +31,13 @@ function service(name: string, description: string, url: string, items: BookingI
 
 export function categoryStructuredData(category: BookingCategory) {
   const categoryUrl = `${baseUrl}/booking/${encodeURIComponent(category.slug)}`;
-  const categoryName = category.name.replace(/\s+styles?$/i, "").trim();
+  const categoryName = styleTitle(category.name).replace(/\s+styles?$/i, "");
   const styles = (category.subcategories ?? []).map(style => ({
     "@type": "ListItem",
     position: 0,
     item: service(
-      style.name,
-      style.summary || `${style.name} ${categoryName} at AH Braiding.`,
+      styleTitle(style.name),
+      style.summary || `${fullStyleName(style.name, categoryName)} at AH Braiding.`,
       `${categoryUrl}/${encodeURIComponent(style.slug)}`,
       style.items ?? [],
     ),
@@ -44,7 +45,7 @@ export function categoryStructuredData(category: BookingCategory) {
   const directServices = (category.items ?? []).map(item => ({
     "@type": "ListItem",
     position: 0,
-    item: service(item.name, item.description || `${item.name} at AH Braiding.`, categoryUrl, [item]),
+    item: service(styleTitle(item.name), item.description || `${styleTitle(item.name)} at AH Braiding.`, categoryUrl, [item]),
   }));
   const entries = [...styles, ...directServices].map((entry, index) => ({ ...entry, position: index + 1 }));
 
@@ -67,7 +68,7 @@ export function categoryStructuredData(category: BookingCategory) {
 export function subcategoryStructuredData(category: BookingCategory, style: BookingSubcategory) {
   const categoryUrl = `${baseUrl}/booking/${encodeURIComponent(category.slug)}`;
   const styleUrl = `${categoryUrl}/${encodeURIComponent(style.slug)}`;
-  const categoryName = category.name.replace(/\s+styles?$/i, "").trim();
+  const categoryName = styleTitle(category.name).replace(/\s+styles?$/i, "");
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -77,12 +78,12 @@ export function subcategoryStructuredData(category: BookingCategory, style: Book
           { "@type": "ListItem", position: 1, name: "Home", item: `${baseUrl}/` },
           { "@type": "ListItem", position: 2, name: "Services", item: `${baseUrl}/services` },
           { "@type": "ListItem", position: 3, name: categoryName, item: categoryUrl },
-          { "@type": "ListItem", position: 4, name: style.name, item: styleUrl },
+          { "@type": "ListItem", position: 4, name: styleTitle(style.name), item: styleUrl },
         ],
       },
       service(
-        `${style.name} ${categoryName}`,
-        style.summary || `View ${style.name} sizes, lengths, and prices at AH Braiding.`,
+        fullStyleName(style.name, categoryName),
+        style.summary || `View ${styleTitle(style.name)} sizes, lengths, and prices at AH Braiding.`,
         styleUrl,
         style.items ?? [],
       ),
