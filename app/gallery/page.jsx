@@ -2,20 +2,34 @@
 
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { useReducedMotion } from 'framer-motion';
 import Image from 'next/image';
-import { Search, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, SlidersHorizontal, X, Pencil } from 'lucide-react';
+import { Search, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, SlidersHorizontal, X } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import FooterWrapper from '@/components/FooterWrapper';
+import { serviceName } from '@/lib/service-cards';
+import { styleTitle } from '@/lib/style-rows';
 import { toProxyUrl } from '@/lib/utils/image';
 
+const withPhotos = (category) => category.subcategoryData.filter((sub) => sub.images.length > 0);
+
+const toStyleCard = (category, sub, displayOrder = category.displayOrder) => ({
+  id: sub.id,
+  displayOrder,
+  type: 'subcategory',
+  title: sub.name,
+  image: sub.image,
+  images: sub.images,
+  thumbnailImages: sub.thumbnailImages,
+  imageAltTexts: sub.imageAltTexts,
+  link: `${category.link}?style=${sub.slug}`,
+  bookingLink: `/booking/${category.slug}/${sub.slug}`,
+  description: `${category.title} - ${sub.name}`,
+  tags: category.tags,
+});
+
+const seeStylesLabel = (count) => (count > 1 ? `See ${count} styles` : 'See style');
+
 export default function GalleryPage() {
-  const editMode = false;
-  const onEdit = null;
-  const onDelete = null;
-  const onToggleFeatured = null;
-  const selectedItems = [];
-  const onToggleSelection = null;
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState('All');
@@ -26,16 +40,12 @@ export default function GalleryPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
-  const [cardImageIndexes, setCardImageIndexes] = useState({});
-  const [isFlipping, setIsFlipping] = useState({});
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [retryCount, setRetryCount] = useState(0);
   const [filtersReady, setFiltersReady] = useState(false);
   const [failedImages, setFailedImages] = useState(new Set());
-  const reduceMotion = useReducedMotion();
-  const rotationTimers = useRef([]);
   const closeButtonRef = useRef(null);
   const modalRef = useRef(null);
   const previousFocusRef = useRef(null);
@@ -43,7 +53,7 @@ export default function GalleryPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setSearchQuery(params.get('q') || '');
-    setSelectedFilter(params.get('category') || 'All');
+    setSelectedFilter(serviceName(params.get('category') || 'All'));
     setSelectedSubcategories(params.getAll('style'));
     setSortOrder(params.get('sort') || 'featured');
     setFiltersReady(true);
@@ -92,7 +102,7 @@ export default function GalleryPage() {
 
       return {
         id: sub.id,
-        name: sub.name,
+        name: styleTitle(sub.name),
         slug: sub.slug,
         displayOrder: sub.displayOrder ?? 0,
         rawImages,
@@ -117,11 +127,11 @@ export default function GalleryPage() {
       id: cat.id,
       displayOrder: cat.displayOrder ?? 0,
       slug: cat.slug,
-      title: cat.name,
+      title: serviceName(cat.name),
       image: rawCardImages[0] ? toProxyUrl(rawCardImages[0]) : "",
       images: rawCardImages.map(toProxyUrl),
       link: `/${cat.slug}`,
-      tags: [cat.name],
+      tags: [serviceName(cat.name)],
       subcategoryData,
     };
   }).filter((category) =>
@@ -151,37 +161,22 @@ export default function GalleryPage() {
         const subcategory = category.subcategoryData.find(sub => sub.slug === subcategorySlug);
         if (!subcategory) return null;
         
-        // Extract category name from link (e.g., '/box-braids' -> 'box-braids')
-        const categorySlug = categoryLink.replace('/', '');
-        
-        return {
-          id: subcategory.id,
-          displayOrder: category.displayOrder,
-          type: 'subcategory',
-          title: subcategory.name,
-          image: subcategory.image,
-          images: subcategory.images || [subcategory.image],
-          thumbnailImages: subcategory.thumbnailImages,
-          imageAltTexts: subcategory.imageAltTexts,
-          link: subcategoryId,
-          bookingLink: `/booking/${categorySlug}/${subcategorySlug}`,
-          description: `${category.title} - ${subcategory.name}`,
-          tags: category.tags,
-        };
+        return toStyleCard(category, subcategory);
       }).filter(Boolean));
     }
 
     const matchesFilter = (cat) =>
       selectedFilter === 'All' || cat.tags.includes(selectedFilter);
 
-    if (!searchQuery) {
+    // A chosen category opens into all of its styles.
+    if (!searchQuery && selectedFilter !== 'All') {
       return sortItems(galleryCategories
         .filter(matchesFilter)
-        .map((cat) => ({ 
-          type: 'category', 
-          ...cat,
-          images: cat.images || cat.subcategoryData.map(sub => sub.image).slice(0, 4) // Use existing images or first 4 subcategory images for rotation
-        })));
+        .flatMap((category) => withPhotos(category).map((sub, index) => toStyleCard(category, sub, index))));
+    }
+
+    if (!searchQuery) {
+      return sortItems(galleryCategories.map((category) => ({ type: 'category', ...category })));
     }
 
     const searchLower = searchQuery.toLowerCase();
@@ -200,65 +195,18 @@ export default function GalleryPage() {
       }
 
       // Check for matching subcategories
-      const matchingSubcategories = category.subcategoryData.filter((sub) =>
+      const matchingSubcategories = withPhotos(category).filter((sub) =>
         sub.name.toLowerCase().includes(searchLower)
       );
 
       // Add each matching subcategory as its own card
       matchingSubcategories.forEach((sub) => {
-        const categorySlug = category.link.replace('/', '');
-        items.push({
-          type: 'subcategory',
-          title: sub.name,
-          image: sub.image,
-          images: sub.images || [sub.image],
-          thumbnailImages: sub.thumbnailImages,
-          imageAltTexts: sub.imageAltTexts,
-          link: `${category.link}?style=${sub.slug}`,
-          bookingLink: `/booking/${categorySlug}/${sub.slug}`,
-          description: `${category.title} - ${sub.name}`,
-          tags: category.tags,
-          displayOrder: category.displayOrder,
-        });
+        items.push(toStyleCard(category, sub));
       });
     });
 
     return sortItems(items);
   }, [galleryCategories, selectedSubcategories, selectedFilter, sortOrder, searchQuery]);
-
-  // Auto-rotate images for main category cards only
-  useEffect(() => {
-    if (reduceMotion) return;
-    const interval = setInterval(() => {
-      displayItems.forEach((item) => {
-        const key = item.id ?? item.link;
-        // Only rotate main category cards, not subcategories
-        if (item.type === 'category' && item.images && item.images.length > 1) {
-          setIsFlipping(prev => ({ ...prev, [key]: true }));
-          
-          const changeTimer = setTimeout(() => {
-            setCardImageIndexes(prev => {
-              const currentIndex = Math.min(prev[key] || 0, item.images.length - 1);
-              const newIndex = currentIndex === item.images.length - 1 ? 0 : currentIndex + 1;
-              return { ...prev, [key]: newIndex };
-            });
-            
-            const finishTimer = setTimeout(() => {
-              setIsFlipping(prev => ({ ...prev, [key]: false }));
-            }, 300);
-            rotationTimers.current.push(finishTimer);
-          }, 300);
-          rotationTimers.current.push(changeTimer);
-        }
-      });
-    }, 3000);
-
-    return () => {
-      clearInterval(interval);
-      rotationTimers.current.forEach(clearTimeout);
-      rotationTimers.current = [];
-    };
-  }, [displayItems, reduceMotion]);
 
   useEffect(() => {
     if (!filtersReady) return;
@@ -353,82 +301,93 @@ export default function GalleryPage() {
     }),
   ];
 
+  const showingAll = selectedFilter === 'All' && selectedSubcategories.length === 0;
+  const filterRow = (active) => (active ? 'bg-[#2C1810] text-white' : 'text-[#2C1810] hover:bg-[#F6F5F1]');
+  const filterCount = (active) => (active ? 'text-[#E2D6CD]' : 'text-[#776A62]');
+
   const renderFilters = () => (
     <>
-      <div className="relative border-b border-[#E4D3C4] pb-6 text-center">
-        <h2 className="font-serif text-[1.7rem] font-normal tracking-[-0.02em] text-[#2C1810]">
+      <div className="text-center">
+        <h2 className="font-[family-name:var(--font-playfair)] text-[29px] font-normal leading-tight tracking-[-0.01em] text-[#2C1810]">
           Browse Styles
         </h2>
-        <div aria-hidden="true" className="mt-2 flex items-center justify-center gap-2 text-[#B8754E]">
-          <span className="h-px w-7 bg-[#C99473]" />
-          <span className="text-[9px]">✦</span>
-          <span className="h-px w-7 bg-[#C99473]" />
+        <div aria-hidden="true" className="mb-5 mt-1.5 flex items-center justify-center gap-2 text-[11px] text-[#6B4433]">
+          <span className="h-px w-[30px] bg-[#B79D8D]" />
+          <span>✦</span>
+          <span className="h-px w-[30px] bg-[#B79D8D]" />
         </div>
-        {hasActiveFilters && (
-          <button type="button" onClick={clearFilters} className="absolute right-0 top-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#8A543C] underline decoration-[#C99473] underline-offset-4">
-            Clear
-          </button>
-        )}
       </div>
 
-      <div className="mt-5">
+      <div>
         <button
+          type="button"
           onClick={() => { setSelectedFilter('All'); setSelectedSubcategories([]); }}
-          className={`mb-1 min-h-12 w-full rounded-[2px] px-4 py-3 text-left text-[11px] uppercase tracking-[0.16em] transition-all ${
-            selectedFilter === 'All' && selectedSubcategories.length === 0
-              ? 'bg-[#321A11] font-semibold text-[#FFF9F1] shadow-[0_8px_18px_rgba(50,26,17,0.12)]'
-              : 'text-[#5F5149] hover:bg-[#F2E8DE] hover:text-[#2C1810]'
-          }`}
+          aria-pressed={showingAll}
+          className={`flex min-h-12 w-full items-center justify-between border-t border-[#ECE5DF] px-3.5 text-left text-[15px] font-medium uppercase tracking-[0.07em] transition-colors ${filterRow(showingAll)}`}
         >
-          <span className="flex items-center justify-between"><span>All styles</span><span>{galleryCategories.length}</span></span>
+          <span>All styles</span>
+          <span className={filterCount(showingAll)}>{galleryCategories.length}</span>
         </button>
 
-        {galleryCategories.map((category) => (
-          <div key={category.title} className="border-b border-[#E4D3C4]">
-            <div className={`my-1 flex items-center rounded-[2px] transition-colors ${selectedFilter === category.title ? 'bg-[#321A11] text-[#FFF9F1]' : 'text-[#423832] hover:bg-[#F2E8DE]'}`}>
-              <button
-                onClick={() => { setSelectedFilter(category.title); setSelectedSubcategories([]); }}
-                className="flex min-h-12 flex-1 items-center justify-between px-4 text-left text-[11px] uppercase tracking-[0.16em]"
-              >
-                <span>{category.title}</span>
-                <span className={selectedFilter === category.title ? 'text-white/65' : 'text-[#A79385]'}>{category.subcategoryData.length}</span>
-              </button>
-              {category.subcategoryData.length > 0 && (
+        {galleryCategories.map((category) => {
+          const styles = withPhotos(category);
+          const isActive = selectedFilter === category.title;
+          const isExpanded = Boolean(expandedCategories[category.title]);
+          return (
+            <div key={category.title} className="border-t border-[#ECE5DF]">
+              <div className={`flex items-center transition-colors ${filterRow(isActive)}`}>
                 <button
-                  onClick={() => toggleCategory(category.title)}
-                  className="mr-1 flex h-10 w-10 items-center justify-center rounded-sm transition-colors hover:bg-black/5"
-                  aria-expanded={Boolean(expandedCategories[category.title])}
-                  aria-label={`${expandedCategories[category.title] ? 'Collapse' : 'Expand'} ${category.title}`}
+                  type="button"
+                  onClick={() => { setSelectedFilter(category.title); setSelectedSubcategories([]); }}
+                  aria-pressed={isActive}
+                  className="flex min-h-12 flex-1 items-center justify-between gap-2 pl-3.5 pr-1.5 text-left text-[15px] font-medium uppercase tracking-[0.07em]"
                 >
-                  {expandedCategories[category.title] ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                  <span>{category.title}</span>
+                  <span className={filterCount(isActive)}>{styles.length}</span>
                 </button>
+                {styles.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => toggleCategory(category.title)}
+                    className="flex h-12 w-10 items-center justify-center"
+                    aria-expanded={isExpanded}
+                    aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${category.title}`}
+                  >
+                    {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                  </button>
+                )}
+              </div>
+
+              {isExpanded && (
+                <div className="pb-2.5 pl-3.5 pt-1.5">
+                  {styles.map((sub) => {
+                    const subcategoryId = `${category.link}?style=${sub.slug}`;
+                    return (
+                      <label key={sub.slug} className="flex min-h-11 cursor-pointer items-center gap-2.5 text-base leading-tight text-[#4D4540] hover:text-[#2C1810] lg:min-h-9">
+                        <input
+                          type="checkbox"
+                          checked={selectedSubcategories.includes(subcategoryId)}
+                          onChange={() => toggleSubcategory(category.link, sub.slug)}
+                          className="h-[18px] w-[18px] flex-shrink-0 accent-[#2C1810]"
+                        />
+                        <span>{sub.name}</span>
+                      </label>
+                    );
+                  })}
+                </div>
               )}
             </div>
-
-            {expandedCategories[category.title] && (
-              <div className="mb-3 ml-3 space-y-1 border-l border-[#DABDA8] pl-3">
-                {category.subcategoryData.filter((sub) => sub.images.length > 0).map((sub) => {
-                  const subcategoryId = `${category.link}?style=${sub.slug}`;
-                  const isChecked = selectedSubcategories.includes(subcategoryId);
-                  return (
-                    <label key={sub.slug} className={`flex min-h-10 cursor-pointer items-center gap-2 rounded-[2px] px-3 text-[10px] uppercase tracking-wider transition ${isChecked ? 'bg-[#EBD9CB] text-[#2C1810]' : 'text-[#65574F] hover:bg-[#F2E8DE]'}`}>
-                      <input type="checkbox" checked={isChecked} onChange={() => toggleSubcategory(category.link, sub.slug)} className="h-4 w-4 rounded border-neutral-300 text-[#2C1810] focus:ring-[#2C1810]" />
-                      <span className="flex-1">{sub.name}</span>
-                      <span className="text-neutral-400">{sub.images.length}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        ))}
+          );
+        })}
       </div>
 
-      <div className="mt-6 text-center">
-        <span aria-hidden="true" className="mb-2 block text-[8px] text-[#B8754E]">✦</span>
-        <p className="text-[9px] font-medium uppercase tracking-[0.2em] text-[#8A786D]">
-          {displayItems.length} {displayItems.length === 1 ? 'style' : 'styles'} found
-        </p>
+      <div className="border-t border-[#ECE5DF] pt-4 text-center text-base text-[#5F5854]">
+        <p>{displayItems.length} {displayItems.length === 1 ? 'style' : 'styles'} found</p>
+        {hasActiveFilters && (
+          <button type="button" onClick={clearFilters} className="min-h-11 font-semibold text-[#2C1810] underline underline-offset-4">
+            Clear filters
+          </button>
+        )}
       </div>
     </>
   );
@@ -463,17 +422,15 @@ export default function GalleryPage() {
 
   return (
     <>
-      {!editMode && <Navbar />}
-      <div className="min-h-screen bg-[radial-gradient(circle_at_18%_0%,rgba(255,255,255,0.8),transparent_36%),linear-gradient(135deg,#FBF7F0_0%,#F5EDE3_58%,#F8F2EA_100%)]">
+      <Navbar />
+      <div className="min-h-screen bg-[#F6F5F1]">
         {/* Main Content with Sidebar and Gallery */}
         <div className="container mx-auto px-5 py-10 md:px-8 lg:px-12 lg:py-12">
           <div className="flex flex-col gap-8 lg:flex-row lg:gap-10">
             {/* Left Sidebar - Filters */}
             <aside className="hidden w-72 flex-shrink-0 lg:block">
-              <div className="sticky top-6 rounded-[4px] border border-[#D8BEAA] bg-[#FBF6EF]/90 p-2 shadow-[0_18px_45px_rgba(70,39,24,0.08)]">
-                <div className="border border-[#EADBCD] px-5 py-6">
-                  {renderFilters()}
-                </div>
+              <div className="sticky top-[94px] max-h-[calc(100vh-118px)] overflow-y-auto [scrollbar-width:thin] border border-[#D9CCC3] bg-white px-6 pb-5 pt-7">
+                {renderFilters()}
               </div>
             </aside>
 
@@ -483,27 +440,27 @@ export default function GalleryPage() {
                 <div className="flex items-center gap-2">
                   <div className="relative min-w-0 flex-1">
                     <label htmlFor="gallery-search-mobile" className="sr-only">Search gallery styles</label>
-                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-[#6B6864]" size={18} />
+                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-[#6B4433]" size={18} />
                     <input
                       id="gallery-search-mobile"
                       type="text"
-                      placeholder="Search styles"
+                      placeholder="Search a style"
                       value={searchQuery}
                       onChange={(event) => setSearchQuery(event.target.value)}
-                      className="h-12 w-full rounded-[2px] border border-[#D8D5CF] bg-[#FFFDFC]/85 py-3 pl-11 pr-4 text-sm text-[#2C1810] outline-none transition-colors placeholder:text-[#8F8A84] focus:border-[#2C1810] focus:bg-white"
+                      className="h-[50px] w-full border border-[#D9CCC3] bg-white pl-11 pr-3 text-base text-[#2C1810] outline-none transition-colors placeholder:text-[#6F6660] focus:border-[#2C1810]"
                     />
                   </div>
 
                   <button
                     type="button"
                     onClick={() => setMobileFiltersOpen(true)}
-                    className="relative flex h-12 flex-shrink-0 items-center justify-center gap-2 rounded-[2px] border border-[#D8D5CF] bg-[#FFFDFC]/85 px-4 text-[11px] font-semibold text-[#2C1810] transition-colors hover:border-[#2C1810]"
+                    className="relative flex h-[50px] flex-shrink-0 items-center justify-center gap-2 border border-[#D9CCC3] bg-white px-4 text-base font-semibold text-[#2C1810] transition-colors hover:border-[#2C1810]"
                     aria-label={`Filter gallery${activeFilterCount ? `, ${activeFilterCount} active` : ''}`}
                   >
                     <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
                     <span>Filter</span>
                     {activeFilterCount > 0 && (
-                      <span className="absolute -right-1.5 -top-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-[#E8E5DF] px-1 text-[10px] font-semibold text-[#2C1810]">
+                      <span className="absolute -right-1.5 -top-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-[#2C1810] px-1 text-sm font-semibold text-white">
                         {activeFilterCount}
                       </span>
                     )}
@@ -511,7 +468,7 @@ export default function GalleryPage() {
                 </div>
 
                 <div className="mt-4 flex min-h-9 items-center justify-between gap-3">
-                  <p className="flex-shrink-0 text-xs text-[#6B6864]" aria-live="polite">
+                  <p className="flex-shrink-0 text-base text-[#5F5854]" aria-live="polite">
                     {displayItems.length} {displayItems.length === 1 ? 'style' : 'styles'}
                   </p>
                   {activeFilterChips.length > 0 && (
@@ -521,7 +478,7 @@ export default function GalleryPage() {
                           key={chip.id}
                           type="button"
                           onClick={chip.onRemove}
-                          className="flex h-9 flex-shrink-0 items-center gap-2 rounded-[2px] border border-[#D8D5CF] bg-[#FFFDFC]/85 px-3 text-[11px] text-[#2C1810]"
+                          className="flex h-11 flex-shrink-0 items-center gap-2 border border-[#D9CCC3] bg-white px-3 text-base text-[#2C1810]"
                           aria-label={`Remove ${chip.label} filter`}
                         >
                           <span>{chip.label}</span>
@@ -533,24 +490,24 @@ export default function GalleryPage() {
                 </div>
               </div>
 
-              <div className="mb-8 hidden gap-4 lg:flex lg:flex-col">
+              <div className="mb-7 hidden gap-4 lg:flex lg:flex-col">
                 <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
                   <div className="relative w-full xl:max-w-3xl">
                   <label htmlFor="gallery-search" className="sr-only">Search gallery styles</label>
-                  <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-[#9B8171]" size={19} />
+                  <Search className="absolute left-[18px] top-1/2 -translate-y-1/2 text-[#6B4433]" size={19} />
                   <input
                     id="gallery-search"
                     type="text"
-                    placeholder="Search for a style..."
+                    placeholder="Search a style"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="min-h-12 w-full rounded-[3px] border border-[#D8C2B1] bg-[#FFFDFC]/70 py-3.5 pl-14 pr-6 text-sm text-[#2C1810] shadow-[0_7px_22px_rgba(78,44,27,0.04)] outline-none transition-all placeholder:text-[#A9988C] focus:border-[#A86544] focus:bg-white focus:shadow-[0_8px_24px_rgba(78,44,27,0.08)]"
+                    className="h-[50px] w-full border border-[#D9CCC3] bg-white pl-[50px] pr-6 text-base text-[#2C1810] outline-none transition-colors placeholder:text-[#6F6660] focus:border-[#2C1810]"
                   />
                   </div>
                   <div className="flex gap-3">
-                    <label className="flex min-h-12 items-center gap-4 border-b border-[#B8754E] px-2 text-[10px] text-[#7C685C]">
-                      <span className="whitespace-nowrap font-semibold uppercase tracking-[0.18em]">Sort by</span>
-                      <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} className="bg-transparent pr-1 text-xs font-medium uppercase tracking-[0.1em] text-[#2C1810] outline-none">
+                    <label className="flex min-h-12 items-center gap-1.5 text-base text-[#5F5854]">
+                      <span className="whitespace-nowrap">Sort by</span>
+                      <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} className="min-h-11 bg-transparent font-medium text-[#2C1810] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2C1810]">
                         <option value="featured">Featured</option>
                         <option value="newest">Newest</option>
                       </select>
@@ -568,7 +525,7 @@ export default function GalleryPage() {
                 </div>
               )}
               {loading && (
-                <div role="status" aria-label="Loading gallery" className="grid grid-cols-2 gap-x-3 gap-y-6 md:gap-6 xl:grid-cols-3">
+                <div role="status" aria-label="Loading gallery" className="grid grid-cols-2 gap-x-3 gap-y-[26px] md:gap-x-6 md:gap-y-8 xl:grid-cols-3">
                   {[0, 1, 2, 3, 4, 5].map((item) => (
                     <div key={item} className="animate-pulse">
                       <div className="aspect-[4/5] border-2 border-neutral-200 bg-neutral-200" />
@@ -577,177 +534,54 @@ export default function GalleryPage() {
                   ))}
                 </div>
               )}
-              <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:gap-6 xl:grid-cols-3">
-                {displayItems.map((item, index) => {
-                  const itemKey = item.id ? `${item.type}-${item.id}` : item.link || `item-${index}`;
-                  const isSubcategory = selectedSubcategories.length > 0 || item.type === 'subcategory';
-                  
-                  // For subcategories, always show the main image (first image)
-                  // For categories, use rotation index
-                  const stableKey = item.id ?? item.link;
-                  const cardImageIndex = isSubcategory ? 0 : Math.min(cardImageIndexes[stableKey] || 0, Math.max(0, (item.images?.length || 1) - 1));
-                  const cardImages = isSubcategory && item.thumbnailImages?.length
-                    ? item.thumbnailImages
-                    : item.images;
-                  const currentImage = cardImages && cardImages.length > 0
-                    ? cardImages[Math.min(cardImageIndex, cardImages.length - 1)]
-                    : item.image;
-                  
-                  const itemId = item.link || `item-${index}`;
-                  const isSelected = selectedItems.includes(itemId);
-                  
+              <div className="grid grid-cols-2 gap-x-3 gap-y-[26px] md:gap-x-6 md:gap-y-8 xl:grid-cols-3">
+                {displayItems.map((item) => {
+                  const isStyle = item.type === 'subcategory';
+                  const photo = (isStyle && item.thumbnailImages?.[0]) || item.images?.[0] || item.image;
+                  const open = () => (isStyle ? openModal(item, 0) : router.push(item.link));
+
                   return (
-                    <div
-                      key={itemKey}
-                      className="group cursor-pointer relative"
-                      role="link"
-                      tabIndex={0}
-                      aria-label={`${isSubcategory ? 'View' : 'Explore'} ${item.title}`}
-                      onClick={() => {
-                        if (editMode) {
-                          // In admin mode, open in new tab to avoid signing out
-                          window.open(item.link, '_blank');
-                        } else {
-                          isSubcategory ? openModal(item, 0) : router.push(item.link);
-                        }
-                      }}
-                      onKeyDown={(event) => {
-                        if (event.key !== 'Enter' && event.key !== ' ') return;
-                        event.preventDefault();
-                        isSubcategory ? openModal(item, 0) : router.push(item.link);
-                      }}
-                    >
-                      {/* Selection Checkbox (Edit Mode) */}
-                      {editMode && onToggleSelection && (
-                        <div className="absolute top-2 left-2 z-10">
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={(e) => {
-                              e.stopPropagation();
-                              onToggleSelection(itemId);
-                            }}
-                            className="h-5 w-5 rounded border-neutral-300 text-neutral-900 focus:ring-neutral-900 cursor-pointer"
-                          />
-                        </div>
-                      )}
-
-                      {/* Edit Controls (Edit Mode) */}
-                      {editMode && (
-                        <div className="absolute top-2 right-2 z-10 flex gap-1">
-                          {onEdit && !isSubcategory && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onEdit(item);
-                              }}
-                              className="p-2 bg-white rounded-full shadow-lg hover:bg-neutral-100 transition-colors"
-                              title={`Edit ${item.title}`}
-                              aria-label={`Edit ${item.title}`}
-                            >
-                              <Pencil className="h-4 w-4 text-neutral-700" />
-                            </button>
+                    <div key={`${item.type}-${item.link}`} className="group flex flex-col text-center">
+                      <div
+                        className="cursor-pointer border border-[#2C1810] p-1.5 transition-colors group-hover:border-[#6B4433] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2C1810] md:p-[11px]"
+                        role={isStyle ? 'button' : 'link'}
+                        tabIndex={0}
+                        aria-label={`View ${item.title}`}
+                        onClick={open}
+                        onKeyDown={(event) => {
+                          if (event.key !== 'Enter' && event.key !== ' ') return;
+                          event.preventDefault();
+                          open();
+                        }}
+                      >
+                        <div className="relative aspect-[4/5] overflow-hidden bg-[#E6E2DF]">
+                          {photo && !failedImages.has(photo) ? (
+                            <Image
+                              src={photo}
+                              alt={item.title}
+                              fill
+                              sizes="(max-width: 1279px) 50vw, 33vw"
+                              className="object-cover"
+                              onError={() => setFailedImages((previous) => new Set(previous).add(photo))}
+                            />
+                          ) : (
+                            <span className="flex h-full items-center justify-center text-base text-[#5F5854]">Image unavailable</span>
                           )}
-                          {onToggleFeatured && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onToggleFeatured(item);
-                              }}
-                              className="p-2 bg-white rounded-full shadow-lg hover:bg-neutral-100 transition-colors"
-                              title="Toggle Featured"
-                            >
-                              <svg className="h-4 w-4 text-yellow-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
-                              </svg>
-                            </button>
-                          )}
-                          {onDelete && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onDelete(item);
-                              }}
-                              className="p-2 bg-white rounded-full shadow-lg hover:bg-red-50 transition-colors"
-                              title="Delete"
-                            >
-                              <svg className="h-4 w-4 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                              </svg>
-                            </button>
-                          )}
-                        </div>
-                      )}
-
-                      {/* Image Container with Border */}
-                      <div className={`relative mb-2 overflow-hidden border border-[#2C1810] p-1.5 transition-colors hover:border-neutral-600 md:mb-3 md:border-2 md:border-black md:p-4 ${isSelected ? 'ring-4 ring-blue-500' : ''}`}>
-                        <div 
-                          className="aspect-[4/5] bg-neutral-200 overflow-hidden relative"
-                          style={{ perspective: '1000px' }}
-                        >
-                          <div
-                            className="w-full h-full transition-transform duration-600"
-                            style={{
-                              transformStyle: 'preserve-3d',
-                              transform: isFlipping[stableKey] ? 'rotateY(90deg)' : 'rotateY(0deg)',
-                            }}
-                          >
-                            {currentImage && !failedImages.has(currentImage) ? (
-                              <Image
-                                src={currentImage}
-                                alt={item.title}
-                                fill
-                                sizes="(max-width: 767px) 50vw, (max-width: 1279px) 50vw, 33vw"
-                                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                                style={{ backfaceVisibility: 'hidden' }}
-                                onError={() => setFailedImages((previous) => new Set(previous).add(currentImage))}
-                              />
-                            ) : (
-                              <div className="w-full h-full bg-neutral-300 flex items-center justify-center">
-                                <span className="text-neutral-500 text-sm">Image unavailable</span>
-                              </div>
-                            )}
-                          </div>
-                          {/* Hover Overlay */}
-                          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-all duration-300 flex items-center justify-center">
-                            <span className="text-white text-sm uppercase tracking-wider opacity-0 group-hover:opacity-100 transition-opacity duration-300 font-semibold">
-                              {isSubcategory ? 'Click to View' : 'View Gallery'}
-                            </span>
-                          </div>
                         </div>
                       </div>
 
-                      {/* Title and Button */}
-                      <div className="text-center mt-1">
-                        <h3 className={`uppercase tracking-[0.2em] md:tracking-[0.25em] text-neutral-900 font-semibold mb-3 ${
-                          isSubcategory 
-                            ? 'text-[10px] md:text-[13px] underline decoration-1 underline-offset-4 hover:decoration-2 transition-all' 
-                            : 'text-[11px] md:text-[15px] mb-2'
-                        }`}>
-                          {item.title}
-                        </h3>
-                        
-                        {!isSubcategory && (
-                          <p className="mb-4 hidden text-xs text-neutral-600 sm:block">
-                            {item.description}
-                          </p>
-                        )}
-                        
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (editMode) {
-                              // In admin mode, open in new tab to avoid signing out
-                              window.open(isSubcategory && item.bookingLink ? item.bookingLink : item.link, '_blank');
-                            } else {
-                              router.push(isSubcategory && item.bookingLink ? item.bookingLink : item.link);
-                            }
-                          }}
-                          className="inline-block bg-[#2C1810] px-3 py-2 text-[9px] font-semibold uppercase tracking-wider text-white transition-colors hover:bg-[#1a0f0a] md:px-4 md:text-xs"
-                        >
-                          {isSubcategory ? 'Book Now' : 'Explore'}
-                        </button>
-                      </div>
+                      <h3 className="my-2.5 text-balance text-[15px] font-semibold uppercase leading-tight tracking-[0.06em] text-[#2C1810] md:mb-3 md:mt-3.5 md:text-[17px] md:tracking-[0.12em]">
+                        {item.title}
+                      </h3>
+
+                      <button
+                        type="button"
+                        onClick={() => router.push(isStyle ? item.bookingLink : item.link)}
+                        aria-label={isStyle ? `Book ${item.title}` : `${seeStylesLabel(withPhotos(item).length)} in ${item.title}`}
+                        className="mx-auto mt-auto min-h-11 whitespace-nowrap bg-[#2C1810] px-4 text-base font-semibold text-white transition-colors hover:bg-[#4A2C1D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2C1810] md:px-[22px]"
+                      >
+                        {isStyle ? 'Book now' : seeStylesLabel(withPhotos(item).length)}
+                      </button>
                     </div>
                   );
                 })}
@@ -765,15 +599,17 @@ export default function GalleryPage() {
 
         {mobileFiltersOpen && (
           <div className="fixed inset-0 z-50 flex items-end bg-black/45 lg:hidden" role="dialog" aria-modal="true" aria-labelledby="mobile-gallery-filters" onMouseDown={(event) => { if (event.target === event.currentTarget) setMobileFiltersOpen(false); }}>
-            <div className="max-h-[88vh] w-full overflow-y-auto rounded-t-[24px] bg-white px-5 pb-7 pt-5 shadow-2xl">
+            <div className="max-h-[88vh] w-full overflow-y-auto rounded-t-[24px] bg-white px-5 pt-5 shadow-2xl">
               <div className="mb-4 flex items-center justify-between">
                 <h2 id="mobile-gallery-filters" className="font-serif text-2xl text-[#2C1810]">Filter</h2>
                 <button type="button" onClick={() => setMobileFiltersOpen(false)} className="flex h-11 w-11 items-center justify-center rounded-full bg-neutral-100" aria-label="Close filters"><X className="h-5 w-5" /></button>
               </div>
               {renderFilters()}
-              <button type="button" onClick={() => setMobileFiltersOpen(false)} className="sticky bottom-0 mt-6 min-h-12 w-full rounded-lg bg-[#2C1810] px-5 text-xs font-semibold uppercase tracking-[0.15em] text-white">
-                Show {displayItems.length} results
-              </button>
+              <div className="sticky bottom-0 -mx-5 mt-4 bg-white px-5 pb-6 pt-3">
+                <button type="button" onClick={() => setMobileFiltersOpen(false)} className="min-h-[52px] w-full bg-[#2C1810] px-5 text-base font-semibold text-white">
+                  Show {displayItems.length} {displayItems.length === 1 ? 'style' : 'styles'}
+                </button>
+              </div>
             </div>
           </div>
         )}
