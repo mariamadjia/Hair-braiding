@@ -346,10 +346,15 @@ export default function GalleryPage() {
 
   const renderFilters = () => (
     <>
-      <div className="mb-5 text-center">
+      <div className="text-center">
         <h2 className="font-[family-name:var(--font-playfair)] text-[29px] font-normal leading-tight tracking-[-0.01em] text-[#2C1810]">
           Browse Styles
         </h2>
+        <div aria-hidden="true" className="mb-5 mt-1.5 flex items-center justify-center gap-2 text-[11px] text-[#6B4433]">
+          <span className="h-px w-[30px] bg-[#B79D8D]" />
+          <span>✦</span>
+          <span className="h-px w-[30px] bg-[#B79D8D]" />
+        </div>
       </div>
 
       <div>
@@ -357,7 +362,7 @@ export default function GalleryPage() {
           type="button"
           onClick={() => { setSelectedFilter('All'); setSelectedSubcategories([]); }}
           aria-pressed={showingAll}
-          className={`flex min-h-12 w-full items-center justify-between px-3.5 text-left text-[15px] font-medium uppercase tracking-[0.07em] transition-colors ${filterRow(showingAll)}`}
+          className={`flex min-h-12 w-full items-center justify-between border-t border-[#ECE5DF] px-3.5 text-left text-[15px] font-medium uppercase tracking-[0.07em] transition-colors ${filterRow(showingAll)}`}
         >
           <span>All styles</span>
           <span className={filterCount(showingAll)}>{galleryCategories.length}</span>
