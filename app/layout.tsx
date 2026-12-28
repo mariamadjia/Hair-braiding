@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Script from "next/script";
-import { Geist, Geist_Mono, Oswald, Allura, Playfair_Display, Montserrat } from "next/font/google";
+import { Geist, Geist_Mono, Oswald, Playfair_Display, Montserrat } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import { Providers } from "./providers";
@@ -20,12 +20,6 @@ const oswald = Oswald({
   variable: "--font-oswald",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
-});
-
-const allura = Allura({
-  variable: "--font-allura",
-  subsets: ["latin"],
-  weight: ["400"],
 });
 
 const playfair = Playfair_Display({
@@ -97,7 +91,7 @@ export default function RootLayout({
         </Script>
       </head>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} ${oswald.variable} ${allura.variable} ${playfair.variable} ${montserrat.variable} antialiased bg-[#F6F5F1]`}
+        className={`${geistSans.variable} ${geistMono.variable} ${oswald.variable} ${playfair.variable} ${montserrat.variable} antialiased bg-[#F6F5F1]`}
       >
         <Providers>
           {children}

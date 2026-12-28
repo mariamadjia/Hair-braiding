@@ -3,7 +3,15 @@
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
+import { Cormorant_Garamond } from "next/font/google";
 import { useState, useEffect } from "react";
+
+const cormorant = Cormorant_Garamond({
+  variable: "--font-cormorant",
+  subsets: ["latin"],
+  weight: "500",
+  style: ["normal", "italic"],
+});
 
 // Temporarily leave the hero empty when no API/preview images are available.
 const DEFAULT_HERO_IMAGES = [];
@@ -55,7 +63,7 @@ export default function Hero({ videoSrc, useVideo, previewImages = /** @type {an
   }, [images.length, reduceMotion]);
 
   return (
-    <section className="flex flex-col md:flex-row md:min-h-[85vh] relative">
+    <section className={`${cormorant.variable} flex flex-col md:flex-row md:min-h-[85vh] relative`}>
       {/* Mobile & Desktop Layout */}
       <div className="flex flex-col md:flex-1 md:grid md:grid-cols-2">
         {/* Text Content */}
@@ -67,16 +75,15 @@ export default function Hero({ videoSrc, useVideo, previewImages = /** @type {an
         >
           <div className="w-full max-w-lg text-center">
             {/* Headline */}
-            <div className="mb-2 md:mb-8">
+            <div className="mb-2 md:mb-12">
               <h1 className="mx-auto max-w-[310px] text-[26px] font-semibold uppercase leading-[1.02] tracking-[-0.015em] text-[#2C1810] sm:max-w-[360px] sm:text-[32px] md:hidden">
                 A premium braiding experience in San Antonio, Texas.
               </h1>
-              <h1 className="hidden text-[80px] font-[family-name:var(--font-allura)] font-normal leading-[1.1] text-[#2C1810] md:mb-4 md:block lg:text-[96px]">
-                AH Braiding
+              {/* Sized to the column so "Elegant Braiding" always stays on one line. */}
+              <h1 className="hidden whitespace-nowrap font-[family-name:var(--font-cormorant)] font-medium leading-none tracking-[-0.015em] text-[#2C1810] md:block md:text-[min(50px,calc((50vw_-_144px)/6.2))] lg:text-[min(76px,calc((50vw_-_208px)/6.1))]">
+                The Art of <br />
+                <em>Elegant</em> Braiding
               </h1>
-              <p className="hidden text-[20px] font-serif italic font-light tracking-wide text-neutral-700 md:block lg:text-[24px]">
-                The Art of Elegant Braiding
-              </p>
             </div>
             
             {/* CTA - Desktop only */}
