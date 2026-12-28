@@ -73,36 +73,39 @@ export default function Hero({ videoSrc, useVideo, previewImages = /** @type {an
       {/* Mobile & Desktop Layout */}
       <div className="flex flex-col md:flex-1 md:grid md:grid-cols-2">
         {/* Text Content */}
-        <motion.div
-          initial={reduceMotion ? false : { opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.9, ease: "easeOut" }}
-          className="bg-[#F6F5F1] flex items-center justify-center px-6 pb-6 pt-28 md:py-0 md:px-16 lg:px-24"
-        >
-          <div className="w-full max-w-lg text-center">
+        <div className="flex items-center justify-center bg-[#F6F5F1] px-6 pb-6 pt-28 md:items-stretch md:bg-[#3B211A] md:px-8 md:py-12 lg:px-12 lg:py-14">
+          <motion.div
+            initial={reduceMotion ? false : { opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.9, ease: "easeOut" }}
+            className="w-full max-w-lg text-center md:flex md:max-w-none md:flex-col md:items-center md:justify-between md:gap-8"
+          >
+            <p className="hidden font-[family-name:var(--font-cormorant)] text-[24px] font-medium leading-tight text-[#E3C6B1] md:block lg:text-[30px]">
+              San Antonio, Texas
+            </p>
+
             {/* Headline */}
-            <div className="mb-2 md:mb-12">
+            <div className="mb-2 md:mb-0">
               <h1 className="mx-auto max-w-[310px] text-[26px] font-semibold uppercase leading-[1.02] tracking-[-0.015em] text-[#2C1810] sm:max-w-[360px] sm:text-[32px] md:hidden">
                 A premium braiding experience in San Antonio, Texas.
               </h1>
-              {/* Sized to the column so "Elegant Braiding" always stays on one line. */}
-              <h1 className="hidden whitespace-nowrap font-[family-name:var(--font-cormorant)] font-medium leading-none tracking-[-0.015em] text-[#2C1810] md:block md:text-[min(50px,calc((50vw_-_144px)/6.2))] lg:text-[min(76px,calc((50vw_-_208px)/6.1))]">
+              {/* Sized to the column and the screen height so "The Art of" always stays on one line. */}
+              <h1 className="hidden whitespace-nowrap font-[family-name:var(--font-cormorant)] font-medium leading-[0.94] tracking-[-0.035em] text-[#F8EFE6] md:block md:text-[min(168px,17.5vh,calc((50vw_-_64px)/4.2))] lg:text-[min(168px,17.5vh,calc((50vw_-_96px)/4.2))]">
                 The Art of <br />
-                <em>Elegant</em> Braiding
+                <em>Elegant</em> <br />
+                Braiding
               </h1>
             </div>
-            
+
             {/* CTA - Desktop only */}
-            <div className="hidden md:block">
-              <Link
-                href="/services"
-                className="inline-flex min-h-[52px] items-center justify-center bg-[#623D38] px-[30px] text-[17px] font-medium text-white transition-colors hover:bg-[#4F302C] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#623D38]"
-              >
-                Book an appointment
-              </Link>
-            </div>
-          </div>
-        </motion.div>
+            <Link
+              href="/services"
+              className="hidden min-h-[54px] items-center justify-center bg-[#F8EFE6] px-[30px] text-[17px] font-medium text-[#3B211A] transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#F8EFE6] md:inline-flex"
+            >
+              Book an appointment
+            </Link>
+          </motion.div>
+        </div>
 
         {/* Media Section - Video or Image Carousel */}
         <div className="relative h-[400px] sm:h-[500px] md:flex-1 md:h-auto bg-[#F6F5F1] md:p-0 overflow-hidden">

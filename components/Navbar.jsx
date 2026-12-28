@@ -7,16 +7,23 @@ import { Cormorant_Garamond } from "next/font/google";
 
 const cormorant = Cormorant_Garamond({ subsets: ["latin"], weight: "600" });
 
+// Larger screens show Pricing as a button instead of a link.
 const LINKS = [
+  { href: "/", label: "Home" },
+  { href: "/gallery", label: "Gallery" },
+  { href: "/services", label: "Services" },
+  { href: "/academy", label: "Academy" },
+  { href: "/contact", label: "Contact" },
+];
+
+const MOBILE_LINKS = [
   { href: "/", label: "Home" },
   { href: "/gallery", label: "Gallery" },
   { href: "/services", label: "Services" },
   { href: "/pricing", label: "Pricing" },
   { href: "/contact", label: "Contact" },
+  { href: "/academy", label: "Academy" },
 ];
-
-// Larger screens show Academy as a button, so only the phone menu lists it.
-const MOBILE_LINKS = [...LINKS, { href: "/academy", label: "Academy" }];
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#623D38]";
 
@@ -63,10 +70,11 @@ export default function Navbar() {
             </nav>
 
             <Link
-              href="/academy"
+              href="/pricing"
+              aria-current={pathname === "/pricing" ? "page" : undefined}
               className={`${FOCUS} hidden h-11 items-center justify-center whitespace-nowrap bg-[#623D38] px-[18px] text-[15px] font-medium text-white transition-colors hover:bg-[#4F302C] md:inline-flex lg:px-6 lg:text-base`}
             >
-              Academy
+              Pricing
             </Link>
 
             {/* Hamburger */}
