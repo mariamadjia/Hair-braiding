@@ -4,8 +4,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Cormorant_Garamond } from "next/font/google";
+import { displayFonts } from "./displayFonts";
 
-const cormorant = Cormorant_Garamond({ subsets: ["latin"], weight: "600" });
+// Phones keep this lettering for the name.
+const cormorant = Cormorant_Garamond({ subsets: ["latin"], weight: "600", variable: "--font-brand" });
 
 // Larger screens show Pricing as a button instead of a link.
 const LINKS = [
@@ -43,20 +45,20 @@ export default function Navbar() {
   return (
     <>
       {/* Other pages line up with this height (62px, 70px from md): see pricing.module.css. */}
-      <header className="sticky top-0 z-50 bg-[#F6F5F1] text-[#2C1810] border-b border-[#2C1810]/15">
+      <header className={`${cormorant.variable} ${displayFonts} sticky top-0 z-50 bg-[#F6F5F1] text-[#2C1810] border-b border-[#2C1810]/15`}>
         <div className="flex h-[62px] items-center justify-between pl-5 pr-3 md:h-[70px] md:px-8 lg:px-12">
 
           {/* Brand */}
           <Link
             href="/"
-            className={`${cormorant.className} ${FOCUS} whitespace-nowrap text-[27px] leading-none tracking-[-0.01em] lg:text-[32px]`}
+            className={`${FOCUS} whitespace-nowrap font-[family-name:var(--font-brand)] text-[27px] font-semibold leading-none tracking-[-0.01em] md:font-[family-name:var(--font-italiana)] md:text-[29px] md:font-normal lg:text-[34px]`}
           >
             AH Braiding
           </Link>
 
           <div className="flex items-center gap-2 md:gap-5 lg:gap-[34px]">
             {/* Desktop navigation */}
-            <nav aria-label="Main" className="hidden items-center gap-5 text-[15px] font-medium md:flex lg:gap-[34px] lg:text-base">
+            <nav aria-label="Main" className="hidden items-center gap-5 font-[family-name:var(--font-tenor)] text-[15px] md:flex lg:gap-[34px] lg:text-base">
               {LINKS.map(({ href, label }) => (
                 <Link
                   key={href}
@@ -72,7 +74,7 @@ export default function Navbar() {
             <Link
               href="/pricing"
               aria-current={pathname === "/pricing" ? "page" : undefined}
-              className={`${FOCUS} hidden h-11 items-center justify-center whitespace-nowrap bg-[#623D38] px-[18px] text-[15px] font-medium text-white transition-colors hover:bg-[#4F302C] md:inline-flex lg:px-6 lg:text-base`}
+              className={`${FOCUS} hidden h-11 items-center justify-center whitespace-nowrap bg-[#623D38] px-[18px] font-[family-name:var(--font-tenor)] text-[15px] text-white transition-colors hover:bg-[#4F302C] md:inline-flex lg:px-6 lg:text-base`}
             >
               Pricing
             </Link>

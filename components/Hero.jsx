@@ -3,15 +3,8 @@
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
-import { Cormorant_Garamond } from "next/font/google";
 import { useState, useEffect } from "react";
-
-const cormorant = Cormorant_Garamond({
-  variable: "--font-cormorant",
-  subsets: ["latin"],
-  weight: "300",
-  style: ["normal", "italic"],
-});
+import { displayFonts } from "./displayFonts";
 
 // Temporarily leave the hero empty when no API/preview images are available.
 const DEFAULT_HERO_IMAGES = [];
@@ -69,7 +62,7 @@ export default function Hero({ videoSrc, useVideo, previewImages = /** @type {an
   }, [images.length, reduceMotion]);
 
   return (
-    <section className={`${cormorant.variable} flex flex-col md:flex-row md:min-h-[85vh] relative`}>
+    <section className={`${displayFonts} flex flex-col md:flex-row md:min-h-[85vh] relative`}>
       {/* Mobile & Desktop Layout */}
       <div className="flex flex-col md:flex-1 md:grid md:grid-cols-2">
         {/* Text Content */}
@@ -86,18 +79,18 @@ export default function Hero({ videoSrc, useVideo, previewImages = /** @type {an
                 A premium braiding experience in San Antonio, Texas.
               </h1>
               {/* Sized to the column so "Elegant Braiding" always stays on one line. */}
-              <h1 className="hidden whitespace-nowrap font-[family-name:var(--font-cormorant)] font-light leading-[1.04] tracking-[-0.02em] text-[#4A2C24] md:block md:text-[calc((50vw_-_64px)/6.2)] lg:text-[min(100px,calc((50vw_-_112px)/6.2))] xl:text-[clamp(84px,5.4vw,100px)]">
+              <h1 className="hidden whitespace-nowrap font-[family-name:var(--font-italiana)] font-normal leading-[1.06] tracking-[-0.01em] text-[#4A2C24] md:block md:text-[calc((50vw_-_64px)/7.1)] lg:text-[min(100px,calc((50vw_-_112px)/7.1))]">
                 The Art of <br />
-                <em>Elegant</em> Braiding
+                Elegant Braiding
               </h1>
             </div>
 
             {/* City and CTA - Desktop only. The button matches Pricing in the navigation bar. */}
-            <div className="mt-8 hidden md:block">
+            <div className="mt-8 hidden font-[family-name:var(--font-tenor)] md:block">
               <p className="text-[17px] leading-[1.4] text-[#6B4A40]">San Antonio, Texas</p>
               <Link
                 href="/services"
-                className="mt-7 inline-flex h-11 items-center justify-center whitespace-nowrap bg-[#623D38] px-[18px] text-[15px] font-medium text-white transition-colors hover:bg-[#4F302C] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#623D38] lg:px-6 lg:text-base"
+                className="mt-7 inline-flex h-11 items-center justify-center whitespace-nowrap bg-[#623D38] px-[18px] text-[15px] text-white transition-colors hover:bg-[#4F302C] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#623D38] lg:px-6 lg:text-base"
               >
                 Book an appointment
               </Link>
