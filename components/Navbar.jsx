@@ -15,6 +15,9 @@ const LINKS = [
   { href: "/contact", label: "Contact" },
 ];
 
+// Larger screens show Academy as a button, so only the phone menu lists it.
+const MOBILE_LINKS = [...LINKS, { href: "/academy", label: "Academy" }];
+
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#623D38]";
 
 export default function Navbar() {
@@ -60,10 +63,10 @@ export default function Navbar() {
             </nav>
 
             <Link
-              href="/services"
+              href="/academy"
               className={`${FOCUS} hidden h-11 items-center justify-center whitespace-nowrap bg-[#623D38] px-[18px] text-[15px] font-medium text-white transition-colors hover:bg-[#4F302C] md:inline-flex lg:px-6 lg:text-base`}
             >
-              Book now
+              Academy
             </Link>
 
             {/* Hamburger */}
@@ -86,7 +89,7 @@ export default function Navbar() {
       {open && (
         <div id="mobile-navigation" className="fixed inset-x-0 top-[62px] z-40 bg-[#F6F5F1] text-[#2C1810] shadow-xl md:hidden">
           <nav aria-label="Main" className="flex flex-col px-5 pb-6 pt-2 text-[18px] font-medium">
-            {LINKS.map(({ href, label }) => (
+            {MOBILE_LINKS.map(({ href, label }) => (
               <Link
                 key={href}
                 href={href}
