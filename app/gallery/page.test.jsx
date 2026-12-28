@@ -1,7 +1,8 @@
 import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import GalleryPage from "./page";
+import { renderToString } from "react-dom/server";
+import GalleryPage from "./GalleryPage";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("next/image", () => ({ default: ({ src, alt }) => <img src={src} alt={alt} /> }));
@@ -43,4 +44,29 @@ test("choosing a category shows all of its styles with tidy names", async () => 
   fireEvent.click(screen.getByRole("button", { name: /^Cornrows\s*2$/ }));
   expect(titles()).toEqual(["Updo Ponytail", "Flip-Over Cornrows"]);
   expect(screen.getAllByText("Book now")).toHaveLength(2);
+});
+
+const saved = [category(1, "Twists Styles", "twists", [style(1, "Kinky Twists")])];
+
+test("the photos and names are in the page before any script runs", () => {
+  const html = renderToString(<GalleryPage initialCategories={saved} />);
+  expect(html).toContain("/cover.jpg");
+  expect(html).toContain("See style");
+  expect(html).not.toContain("Loading gallery");
+});
+
+test("a style added in admin since shows up by itself", async () => {
+  const added = [...saved, category(2, "Faux Locs", "locs", [style(2, "Soft")])];
+  global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => added });
+  render(<GalleryPage initialCategories={saved} />);
+  expect(titles()).toEqual(["Twists"]);
+  await waitFor(() => expect(titles()).toHaveLength(2));
+});
+
+test("the gallery stays when asking again fails", async () => {
+  global.fetch = vi.fn().mockResolvedValue({ ok: false, json: async () => ({}) });
+  render(<GalleryPage initialCategories={saved} />);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(titles()).toEqual(["Twists"]);
+  expect(screen.queryByRole("alert")).toBeNull();
 });

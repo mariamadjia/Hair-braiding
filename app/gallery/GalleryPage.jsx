@@ -31,7 +31,9 @@ const toStyleCard = (category, sub, displayOrder = category.displayOrder) => ({
 
 const seeStylesLabel = (count) => (count > 1 ? `See ${count} styles` : 'See style');
 
-export default function GalleryPage() {
+const NO_CATEGORIES = [];
+
+export default function GalleryPage({ initialCategories = NO_CATEGORIES }) {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState('All');
@@ -43,8 +45,8 @@ export default function GalleryPage() {
   const styleDetails = useStyleDetails();
   const [cardImageIndexes, setCardImageIndexes] = useState({});
   const [isFlipping, setIsFlipping] = useState({});
-  const [categories, setCategories] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [categories, setCategories] = useState(initialCategories);
+  const [loading, setLoading] = useState(initialCategories.length === 0);
   const [loadError, setLoadError] = useState('');
   const [retryCount, setRetryCount] = useState(0);
   const [filtersReady, setFiltersReady] = useState(false);
@@ -61,11 +63,12 @@ export default function GalleryPage() {
     setFiltersReady(true);
   }, []);
 
-  // Fetch gallery images from backend
+  // The page already carries the gallery so its photos load right away.
+  // Ask again for changes made in admin since; keep what is shown if that fails.
   useEffect(() => {
     const fetchGalleryData = async () => {
       try {
-        setLoading(true);
+        setLoading(initialCategories.length === 0);
         setLoadError('');
         const categoriesRes = await fetch('/api/gallery-collections?view=full');
 
@@ -75,9 +78,12 @@ export default function GalleryPage() {
 
         const categoriesData = await categoriesRes.json();
 
-        setCategories(categoriesData || []);
+        if (JSON.stringify(categoriesData) !== JSON.stringify(initialCategories)) {
+          setCategories(categoriesData || []);
+        }
       } catch (error) {
         console.error('Failed to load gallery:', error);
+        if (initialCategories.length > 0) return;
         setCategories([]);
         setLoadError('The gallery could not be loaded. Check your connection and try again.');
       } finally {
@@ -86,7 +92,7 @@ export default function GalleryPage() {
     };
 
     fetchGalleryData();
-  }, [retryCount]);
+  }, [retryCount, initialCategories]);
 
   // Transform backend data into gallery format
   const galleryCategories = useMemo(() => categories.map((cat) => {
@@ -510,7 +516,7 @@ export default function GalleryPage() {
                 </div>
               )}
               <div className="grid grid-cols-2 gap-x-3 gap-y-[26px] md:gap-x-6 md:gap-y-8 xl:grid-cols-3">
-                {displayItems.map((item) => {
+                {displayItems.map((item, index) => {
                   const isStyle = item.type === 'subcategory';
                   const cardKey = item.id ?? item.link;
                   const photos = item.images || [];
@@ -547,6 +553,8 @@ export default function GalleryPage() {
                                 alt={item.title}
                                 fill
                                 sizes="(max-width: 1279px) 50vw, 33vw"
+                                priority={index < 2}
+                                fetchPriority={index < 2 ? 'high' : 'auto'}
                                 className="object-cover"
                                 style={{ backfaceVisibility: 'hidden' }}
                                 onError={() => setFailedImages((previous) => new Set(previous).add(photo))}
