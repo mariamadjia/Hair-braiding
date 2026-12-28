@@ -1,10 +1,23 @@
 import type { NextConfig } from "next";
+import { PHOTO_PATHS, photoHosts } from "./lib/image-hosts";
 
 const API_URL = process.env.BACKEND_API_URL || process.env.NEXT_PUBLIC_API_URL || 'https://backend-hairbraiding.onrender.com';
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   async headers() {
     return [
+      {
+        // The admin rules below come later, so they win where both set a header.
+        source: '/:path*',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+          { key: 'Content-Security-Policy', value: "base-uri 'self'; object-src 'none'; frame-ancestors 'self'" },
+        ],
+      },
       {
         source: '/admin',
         headers: [
@@ -71,22 +84,21 @@ const nextConfig: NextConfig = {
       },
     ],
     remotePatterns: [
-      {
-        protocol: 'http',
-        hostname: 'localhost',
-        port: '8080',
-        pathname: '/Gallery/**',
-      },
-      {
-        protocol: 'http',
-        hostname: 'localhost',
-        port: '8080',
-        pathname: '/api/**',
-      },
-      {
-        protocol: 'https',
-        hostname: '**',
-      },
+      ...(process.env.NODE_ENV === 'development'
+        ? PHOTO_PATHS.map((path) => ({
+            protocol: 'http' as const,
+            hostname: 'localhost',
+            port: '8080',
+            pathname: `${path}**`,
+          }))
+        : []),
+      ...photoHosts(API_URL, process.env.NEXT_PUBLIC_API_URL).flatMap((hostname) =>
+        PHOTO_PATHS.map((path) => ({
+          protocol: 'https' as const,
+          hostname,
+          pathname: `${path}**`,
+        })),
+      ),
     ],
   },
   async rewrites() {

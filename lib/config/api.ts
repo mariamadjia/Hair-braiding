@@ -12,7 +12,6 @@ export const DIRECT_BACKEND_URL = configuredPublicBackend.startsWith('http')
 export const API_ENDPOINTS = {
   // Auth
   AUTH_LOGIN: '/api/auth/login',
-  AUTH_SETUP: '/api/auth/setup',
   
   // Appointments
   APPOINTMENTS: '/api/appointments',

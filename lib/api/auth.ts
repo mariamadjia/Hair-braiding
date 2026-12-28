@@ -6,14 +6,6 @@ export interface LoginRequest {
   rememberDevice?: boolean;
 }
 
-export interface AdminSetupRequest {
-  username: string;
-  email: string;
-  password: string;
-  firstName: string;
-  lastName: string;
-}
-
 export interface ChangePasswordRequest {
   oldPassword: string;
   newPassword: string;
@@ -46,14 +38,6 @@ export interface MessageResponse {
 }
 
 export const authApi = {
-  // Admin setup (first-time setup)
-  setupAdmin: async (data: AdminSetupRequest): Promise<MessageResponse> => {
-    return apiClient<MessageResponse>('/api/auth/setup', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    });
-  },
-
   // Login
   login: async (data: LoginRequest): Promise<LoginResponse> => {
     const response = await apiClient<LoginResponse>('/api/auth/login', {

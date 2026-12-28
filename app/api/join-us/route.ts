@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import nodemailer, { type Transporter } from 'nodemailer';
+import { detectPhotoType } from '@/lib/utils/photo-type';
 
 export const runtime = 'nodejs';
 
@@ -67,12 +68,19 @@ export async function POST(request: NextRequest) {
     if (photos.some((photo) => photo.size > MAX_FILE_BYTES)) return NextResponse.json({ error: 'Each photo must be 2 MB or smaller.' }, { status: 400 });
     if (photos.reduce((total, photo) => total + photo.size, 0) > MAX_TOTAL_BYTES) return NextResponse.json({ error: 'All photos together must be 4 MB or smaller.' }, { status: 400 });
 
-    const attachments = await Promise.all(photos.map(async (photo, index) => ({
-      filename: `portfolio-${index + 1}-${photo.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`,
-      content: Buffer.from(await photo.arrayBuffer()),
-      contentType: photo.type,
-      contentDisposition: 'attachment' as const,
-    })));
+    const attachments = [];
+    for (const [index, photo] of photos.entries()) {
+      const content = Buffer.from(await photo.arrayBuffer());
+      const actual = detectPhotoType(content);
+      if (!actual) return NextResponse.json({ error: 'One of these files is not a real photo. Use JPG, PNG, or WebP photos only.' }, { status: 400 });
+      const name = photo.name.replace(/\.[^.]*$/, '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80);
+      attachments.push({
+        filename: `portfolio-${index + 1}-${name}${actual.extension}`,
+        content,
+        contentType: actual.contentType,
+        contentDisposition: 'attachment' as const,
+      });
+    }
 
     const fullName = `${application.firstName} ${application.lastName}`;
     const recipient = process.env.APPLICATION_RECIPIENT_EMAIL || process.env.CONTACT_RECIPIENT_EMAIL || 'adjiashairbraiding@gmail.com';

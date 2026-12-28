@@ -1,4 +1,5 @@
 import { API_BASE_URL } from '../config/api';
+import { PHOTO_PATHS, photoHosts } from '../image-hosts';
 
 // Helper function to convert image URLs to proxy endpoint for authentication
 export const toProxyUrl = (imageUrl: string | null | undefined): string => {
@@ -45,8 +46,19 @@ export const toProxyUrl = (imageUrl: string | null | undefined): string => {
 };
 
 // next/image throws on sources next.config.ts doesn't allow, so check before using it.
-export const canOptimizeImage = (src: string): boolean =>
-  /^(https:\/\/|\/(Gallery|uploads|images|services|api\/gallery\/image|backend-api\/api\/gallery\/image)\/)/.test(src) && !src.includes('?');
+export const canOptimizeImage = (src: string): boolean => {
+  if (src.includes('?')) return false;
+  if (src.startsWith('https://')) {
+    try {
+      const { hostname, pathname } = new URL(src);
+      return photoHosts(process.env.NEXT_PUBLIC_API_URL).includes(hostname)
+        && PHOTO_PATHS.some((path) => pathname.startsWith(path));
+    } catch {
+      return false;
+    }
+  }
+  return /^\/(Gallery|uploads|images|services|api\/gallery\/image|backend-api\/api\/gallery\/image)\//.test(src);
+};
 
 // Helper function to convert proxy URLs back to backend URLs for saving
 export const fromProxyUrl = (imageUrl: string | null | undefined): string => {
