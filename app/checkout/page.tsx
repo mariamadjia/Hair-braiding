@@ -180,33 +180,33 @@ function CheckoutContent() {
         <>
             <Navbar />
             <main className="min-h-[70vh] bg-[#F6F5F1] pb-16 pt-5 text-[#2C1810] md:pb-24 md:pt-8">
-                <div className="mx-auto max-w-[1100px] px-4 sm:px-6 lg:px-8 xl:max-w-[1400px] 2xl:max-w-[1560px]">
+                <div className="mx-auto max-w-[1100px] px-4 sm:px-6 lg:px-8 xl:max-w-[1240px]">
                     <div className="mb-4 md:mb-6">
-                        {bookingStep !== "success" && <p className="mb-1 text-base text-[#5F5854] xl:text-lg 2xl:text-xl">Step {stepNumber} of {totalSteps}</p>}
-                        <h1 ref={headingRef} tabIndex={-1} className="font-[family-name:var(--font-playfair)] text-[30px] font-normal leading-[1.15] outline-none md:text-[40px] xl:text-[46px] 2xl:text-[54px]">
+                        {bookingStep !== "success" && <p className="mb-1 text-base text-[#5F5854] xl:text-lg">Step {stepNumber} of {totalSteps}</p>}
+                        <h1 ref={headingRef} tabIndex={-1} className="font-[family-name:var(--font-playfair)] text-[30px] font-normal leading-[1.15] outline-none md:text-[40px] xl:text-[46px]">
                             {heading}
                         </h1>
                     </div>
 
-                    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_310px] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_370px] xl:gap-8 2xl:grid-cols-[minmax(0,1fr)_440px]">
-                        <section aria-label="Your booking" className="border border-[#D9CCC3] bg-white lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1 lg:p-6 xl:p-7 2xl:p-9">
+                    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_310px] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_350px] xl:gap-6">
+                        <section aria-label="Your booking" className="border border-[#D9CCC3] bg-white lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1 lg:p-6 xl:p-7">
                             <div className="flex items-center gap-3.5 p-3 lg:items-start lg:p-0">
                                 {image && (
                                     <img
                                         src={image}
                                         alt={styleName}
-                                        className="h-[76px] w-16 flex-shrink-0 object-cover lg:h-24 lg:w-20 xl:h-[116px] xl:w-24 2xl:h-36 2xl:w-[120px]"
+                                        className="h-[76px] w-16 flex-shrink-0 object-cover lg:h-24 lg:w-20 xl:h-[116px] xl:w-24"
                                         onError={(e) => { e.currentTarget.style.display = "none"; }}
                                     />
                                 )}
                                 <div className="min-w-0">
-                                    <h2 className="font-[family-name:var(--font-playfair)] text-[22px] leading-tight lg:text-2xl xl:text-[28px] 2xl:text-[34px]">{styleName}</h2>
-                                    <p className="mt-0.5 text-base text-[#5F5854] xl:text-lg 2xl:text-xl">{[serviceName !== styleName && serviceName, lengthLabel].filter(Boolean).join(", ")}</p>
+                                    <h2 className="font-[family-name:var(--font-playfair)] text-[22px] leading-tight lg:text-2xl xl:text-[28px]">{styleName}</h2>
+                                    <p className="mt-0.5 text-base text-[#5F5854] xl:text-lg">{[serviceName !== styleName && serviceName, lengthLabel].filter(Boolean).join(", ")}</p>
                                     {bookingStep !== "success" && (
                                         <button
                                             type="button"
                                             onClick={changeService}
-                                            className="min-h-8 text-base xl:text-lg 2xl:text-xl text-[#4D4540] underline decoration-1 underline-offset-4 hover:text-[#2C1810] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2C1810] lg:min-h-11"
+                                            className="min-h-8 text-base xl:text-lg text-[#4D4540] underline decoration-1 underline-offset-4 hover:text-[#2C1810] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2C1810] lg:min-h-11"
                                         >
                                             Change style
                                         </button>
@@ -214,7 +214,7 @@ function CheckoutContent() {
                                 </div>
                             </div>
 
-                            <dl className="border-t border-[#D9CCC3] px-4 py-2 text-[17px] xl:text-[19px] 2xl:text-[21px] lg:mt-4 lg:border-t-0 lg:p-0 [&>div]:flex [&>div]:justify-between [&>div]:gap-3 [&>div]:py-1 lg:[&>div]:py-[7px] [&_dd]:text-right [&_dt]:text-[#5F5854]" aria-live="polite">
+                            <dl className="border-t border-[#D9CCC3] px-4 py-2 text-[17px] xl:text-[19px] lg:mt-4 lg:border-t-0 lg:p-0 [&>div]:flex [&>div]:justify-between [&>div]:gap-3 [&>div]:py-1 lg:[&>div]:py-[7px] [&_dd]:text-right [&_dt]:text-[#5F5854]" aria-live="polite">
                                 <div className="lg:hidden!">
                                     <dt>Day and time</dt>
                                     <dd className={dayLabel ? "font-semibold" : "text-[#5F5854]"}>{dayLabel ? [dayLabel, selectedTime].filter(Boolean).join(", ") : "Not chosen"}</dd>
