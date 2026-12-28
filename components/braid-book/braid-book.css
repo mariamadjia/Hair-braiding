@@ -69,3 +69,5 @@
 .bb3d .th button[aria-current] span{outline:2px solid #8f5e15;outline-offset:2px}
 @container (min-width:760px){.bb3d .nav{gap:18px}.bb3d .th{display:flex;align-items:flex-start;gap:4px}.bb3d .mid{display:none}}
 @container (min-width:760px) and (max-width:920px){.bb3d .nav{gap:8px}.bb3d .th button{width:56px;font-size:0}}
+/* The controls under the book share the homepage lettering on larger screens. The printed pages keep their own. */
+@media (min-width:48rem){.bb3d .nav{font-family:var(--font-dm-mono),monospace}.bb3d .nav .cta,.bb3d .nav .mid{font-size:13px;font-weight:500;letter-spacing:.08em;text-transform:uppercase}}

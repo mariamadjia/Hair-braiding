@@ -145,8 +145,8 @@ export default function BraidBook({ prices, content, openAt, onPage }: Props) {
         <section ref={section} className="bb3d bg-[#F6F5F1] py-12 sm:py-16" aria-label={cover.title} onKeyDown={onKeyDown}>
             {!content && (
                 <div className="mx-auto max-w-2xl px-5 text-center">
-                    <h2 className="pf text-[38px] leading-[1.1] sm:text-[52px]">{cover.title}</h2>
-                    <p className="soft mx-auto mt-3 max-w-xl text-[16px] leading-[1.55]">{cover.description}</p>
+                    <h2 className="font-[family-name:var(--font-playfair)] text-[38px] font-normal leading-[1.1] sm:text-[52px] md:font-[family-name:var(--font-forum)] md:uppercase md:tracking-[0.03em]">{cover.title}</h2>
+                    <p className="soft mx-auto mt-3 max-w-xl text-[16px] leading-[1.55] md:font-[family-name:var(--font-dm-mono)] md:text-balance md:text-[15px] md:leading-[1.7]">{cover.description}</p>
                 </div>
             )}
             <div ref={stage} className="stage" onClick={onClick} />

@@ -3,7 +3,6 @@ import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Hero from "./Hero";
 
-vi.mock("next/font/google", () => ({ Forum: () => ({ variable: "font" }), DM_Mono: () => ({ variable: "font" }) }));
 vi.mock("next/image", () => ({
   // eslint-disable-next-line @next/next/no-img-element
   default: ({ src, alt }: { src: string; alt: string }) => <img src={src} alt={alt} />,

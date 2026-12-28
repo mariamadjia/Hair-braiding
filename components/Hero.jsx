@@ -4,7 +4,6 @@ import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
 import { useState, useEffect } from "react";
-import { displayFonts } from "./displayFonts";
 
 // Temporarily leave the hero empty when no API/preview images are available.
 const DEFAULT_HERO_IMAGES = [];
@@ -62,7 +61,7 @@ export default function Hero({ videoSrc, useVideo, previewImages = /** @type {an
   }, [images.length, reduceMotion]);
 
   return (
-    <section className={`${displayFonts} flex flex-col md:flex-row md:min-h-[85vh] relative`}>
+    <section className="flex flex-col md:flex-row md:min-h-[85vh] relative">
       {/* Mobile & Desktop Layout */}
       <div className="flex flex-col md:flex-1 md:grid md:grid-cols-2">
         {/* Text Content */}

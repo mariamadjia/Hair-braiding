@@ -5,6 +5,7 @@ import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import { Providers } from "./providers";
 import Chatbot from "@/components/Chatbot";
+import { displayFonts } from "@/components/displayFonts";
 
 // Fonts with preload off are only used lower on a page, so they do not hold up its first photo.
 const geistSans = Geist({
@@ -89,7 +90,7 @@ export default function RootLayout({
         </Script>
       </head>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} ${playfair.variable} ${montserrat.variable} antialiased bg-[#F6F5F1]`}
+        className={`${geistSans.variable} ${geistMono.variable} ${playfair.variable} ${montserrat.variable} ${displayFonts} antialiased bg-[#F6F5F1]`}
       >
         <Providers>
           {children}

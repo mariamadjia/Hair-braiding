@@ -43,11 +43,11 @@ export default function Welcome({ items: propItems = defaultItems, editMode = fa
         {/* Desktop: Side by side layout */}
         <div className="hidden lg:grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
           {/* Left: Text Content */}
-          <div className="max-w-lg font-[family-name:var(--font-montserrat)]">
-            <h2 className="mb-4 text-[11px] font-semibold uppercase tracking-[0.24em] text-neutral-900">
+          <div className="max-w-lg">
+            <h2 className="mb-5 font-[family-name:var(--font-forum)] text-[28px] font-normal uppercase leading-[1.1] tracking-[0.03em] text-neutral-900 xl:text-[34px]">
               Welcome to AH Braiding.
             </h2>
-            <p className="text-[15px] font-normal leading-[1.75] text-neutral-700 md:text-[16px]">
+            <p className="font-[family-name:var(--font-dm-mono)] text-[15px] font-normal leading-[1.8] text-neutral-700">
               More than braids—AH Braiding is a San Antonio space for self-expression, beauty, culture, and confidence. Choose your style, review pricing and deposit details, then request an available time.
             </p>
           </div>
@@ -117,12 +117,12 @@ export default function Welcome({ items: propItems = defaultItems, editMode = fa
                 )}
                 {item.link ? (
                   <Link href={item.link}>
-                    <p className="text-[10px] uppercase tracking-[0.25em] text-center text-neutral-900 cursor-pointer hover:underline mt-4">
+                    <p className="font-[family-name:var(--font-dm-mono)] text-[11px] uppercase tracking-[0.03em] text-center text-neutral-900 xl:text-[12px] xl:tracking-[0.06em] cursor-pointer hover:underline mt-4">
                       {item.label}
                     </p>
                   </Link>
                 ) : (
-                  <p className="text-[10px] uppercase tracking-[0.25em] text-center text-neutral-900 mt-4">
+                  <p className="font-[family-name:var(--font-dm-mono)] text-[11px] uppercase tracking-[0.03em] text-center text-neutral-900 xl:text-[12px] xl:tracking-[0.06em] mt-4">
                     {item.label}
                   </p>
                 )}
@@ -135,10 +135,10 @@ export default function Welcome({ items: propItems = defaultItems, editMode = fa
         <div className="space-y-16 lg:hidden">
           {/* Intro Text */}
           <div className="px-1 text-center font-[family-name:var(--font-montserrat)]">
-            <h2 className="mb-4 text-[12px] font-semibold uppercase tracking-[0.24em] text-neutral-900">
+            <h2 className="mb-4 text-[12px] font-semibold uppercase tracking-[0.24em] text-neutral-900 md:font-[family-name:var(--font-forum)] md:text-[32px] md:font-normal md:leading-[1.1] md:tracking-[0.03em]">
               Welcome to AH Braiding.
             </h2>
-            <p className="mx-auto max-w-[34rem] text-[14px] font-normal leading-[1.75] text-neutral-700 sm:text-[15px]">
+            <p className="mx-auto max-w-[34rem] text-[14px] font-normal leading-[1.75] text-neutral-700 sm:text-[15px] md:font-[family-name:var(--font-dm-mono)]">
               More than braids—AH Braiding is a San Antonio space for self-expression, beauty, culture, and confidence. Choose your style, review pricing and deposit details, then request an available time.
             </p>
           </div>
@@ -190,12 +190,12 @@ export default function Welcome({ items: propItems = defaultItems, editMode = fa
             const action = item.link ? (
               <Link
                 href={item.link}
-                className="inline-block max-w-[9rem] text-left font-mono text-[12px] font-medium uppercase leading-[1.55] tracking-[0.16em] text-[#2C1810] transition-opacity hover:opacity-65 focus-visible:outline-2 focus-visible:outline-offset-4 sm:text-[13px]"
+                className="inline-block max-w-[9rem] text-left font-mono text-[12px] font-medium uppercase leading-[1.55] tracking-[0.16em] text-[#2C1810] md:font-[family-name:var(--font-dm-mono)] md:tracking-[0.08em] transition-opacity hover:opacity-65 focus-visible:outline-2 focus-visible:outline-offset-4 sm:text-[13px]"
               >
                 {item.label}
               </Link>
             ) : (
-              <p className="max-w-[9rem] text-left font-mono text-[12px] font-medium uppercase leading-[1.55] tracking-[0.16em] text-[#2C1810] sm:text-[13px]">
+              <p className="max-w-[9rem] text-left font-mono text-[12px] font-medium uppercase leading-[1.55] tracking-[0.16em] text-[#2C1810] md:font-[family-name:var(--font-dm-mono)] md:tracking-[0.08em] sm:text-[13px]">
                 {item.label}
               </p>
             );

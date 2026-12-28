@@ -91,7 +91,7 @@ export default function ReviewSpotlight() {
             exit={reduceMotion ? undefined : { opacity: 0, y: -6 }}
             transition={{ duration: reduceMotion ? 0 : 0.75, ease: "easeInOut" }}
           >
-            <figcaption className="mb-6 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 font-[family-name:var(--font-montserrat)] text-[9px] font-medium uppercase tracking-[0.24em] text-[#fff8ee] sm:text-[10px]">
+            <figcaption className="mb-6 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 font-[family-name:var(--font-montserrat)] text-[9px] font-medium uppercase tracking-[0.24em] text-[#fff8ee] sm:text-[10px] md:font-[family-name:var(--font-dm-mono)] md:text-[13px] md:font-normal md:tracking-[0.08em]">
               <span aria-label="5 out of 5 stars" className="tracking-[0.16em] text-white">
                 ★★★★★
               </span>
@@ -106,11 +106,11 @@ export default function ReviewSpotlight() {
               </a>
             </figcaption>
 
-            <blockquote className="mx-auto font-[family-name:var(--font-playfair)] text-[clamp(1.05rem,1.8vw,1.5rem)] font-normal leading-[1.4] tracking-[-0.015em] text-[#fff8ee] [text-shadow:0_2px_22px_rgba(22,9,5,.5)]">
+            <blockquote className="mx-auto font-[family-name:var(--font-playfair)] text-[clamp(1.05rem,1.8vw,1.5rem)] font-normal leading-[1.4] tracking-[-0.015em] text-[#fff8ee] md:font-[family-name:var(--font-forum)] md:text-[clamp(1.375rem,2vw,1.75rem)] md:tracking-[0.01em] [text-shadow:0_2px_22px_rgba(22,9,5,.5)]">
               “{review.quote}”
             </blockquote>
 
-            <p className="mt-7 font-[family-name:var(--font-montserrat)] text-[9px] font-medium uppercase tracking-[0.2em] text-white/80 sm:text-[10px]">
+            <p className="mt-7 font-[family-name:var(--font-montserrat)] text-[9px] font-medium uppercase tracking-[0.2em] text-white/80 sm:text-[10px] md:font-[family-name:var(--font-dm-mono)] md:text-[12px] md:font-normal md:tracking-[0.08em]">
               {review.name}
             </p>
           </motion.figure>
