@@ -9,7 +9,7 @@ export default function CategoryPageTemplate({
   categoryName, 
   categorySlug, 
   subcategories, 
-  description = 'Choose a Style' 
+  description = 'Choose a style' 
 }) {
   const router = useRouter();
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -72,71 +72,68 @@ export default function CategoryPageTemplate({
     <>
       <Navbar />
       <div className="min-h-screen bg-[#F6F5F1]">
-        {/* Breadcrumb */}
-        <div className="border-b border-[#2C1810]">
-          <div className="container mx-auto px-6 md:px-8 lg:px-12 py-4">
-            <button
-              onClick={() => router.push('/gallery')}
-              className="flex items-center gap-2 text-neutral-900 hover:text-neutral-600 transition-colors text-sm"
-            >
-              <ArrowLeft size={18} />
-              <span className="uppercase tracking-wider">Back to Gallery</span>
-            </button>
-          </div>
-        </div>
+        <div className="container mx-auto px-5 pb-14 pt-2.5 md:px-8 md:pb-[72px] md:pt-5 lg:px-12">
+          <button
+            type="button"
+            onClick={() => router.push('/gallery')}
+            className="flex min-h-11 items-center gap-2 text-base text-[#4D4540] transition-colors hover:text-[#2C1810]"
+          >
+            <ArrowLeft size={18} aria-hidden="true" />
+            <span>Back to gallery</span>
+          </button>
 
-        {/* Main Content */}
-        <div className="container mx-auto px-6 md:px-8 lg:px-12 py-10 md:py-14">
-          {/* Title */}
-          <div className="text-center mb-8 md:mb-12">
-            <h1 className="text-[28px] md:text-[40px] font-light text-neutral-900 mb-2">
+          <div className="mb-6 mt-1.5 text-center md:mb-9 md:mt-2">
+            <h1 className="mb-2 font-[family-name:var(--font-playfair)] text-[36px] font-normal leading-[1.15] tracking-[-0.01em] text-[#2C1810] md:mb-2.5 md:text-[46px]">
               {categoryName}
             </h1>
-            <p className="text-sm text-neutral-600 uppercase tracking-wider">
-              {description}
-            </p>
+            <p className="text-base text-[#5F5854] md:text-[17px]">{description}</p>
           </div>
 
-          {/* Categories Grid */}
-          <div className="mx-auto grid max-w-5xl grid-cols-2 gap-x-3 gap-y-6 md:gap-6 lg:grid-cols-3">
-            {subcategories.map((category, index) => (
+          {/* A short last row sits in the middle */}
+          <div className="mx-auto flex max-w-5xl flex-wrap justify-center gap-x-3 gap-y-[26px] md:gap-x-6 md:gap-y-9">
+            {subcategories.map((category) => (
               <div
-                key={index}
-                className="group cursor-pointer"
-                onClick={() => openModal(category, 0)}
+                key={category.slug}
+                className="group flex w-[calc((100%-12px)/2)] flex-col text-center md:w-[calc((100%-24px)/2)] lg:w-[calc((100%-48px)/3)]"
               >
-                {/* Image Container with Border */}
-                <div className="relative mb-2 overflow-hidden border border-[#2C1810] p-1.5 transition-colors hover:border-neutral-600 md:mb-3 md:border-2 md:border-black md:p-4">
-                  <div className="aspect-[4/5] bg-neutral-200 overflow-hidden relative">
+                <div
+                  className="cursor-pointer border border-[#2C1810] p-1.5 transition-colors group-hover:border-[#6B4433] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2C1810] md:p-[11px]"
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`View ${category.name}`}
+                  onClick={() => openModal(category, 0)}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Enter' && event.key !== ' ') return;
+                    event.preventDefault();
+                    openModal(category, 0);
+                  }}
+                >
+                  <div className="relative aspect-[4/5] overflow-hidden bg-[#E6E2DF]">
                     <img
                       src={category.image}
                       alt={category.name}
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                     />
                     {/* Hover Overlay */}
-                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-all duration-300 flex items-center justify-center">
-                      <span className="text-white text-sm uppercase tracking-wider opacity-0 group-hover:opacity-100 transition-opacity duration-300 font-semibold">
-                        Click to View
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/0 transition-all duration-300 group-hover:bg-black/40">
+                      <span className="text-base font-semibold text-white opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                        Click to view
                       </span>
                     </div>
                   </div>
                 </div>
 
-                {/* Title */}
-                <div className="text-center mt-1">
-                  <h3 className="mb-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-neutral-900 underline decoration-1 underline-offset-4 transition-all hover:decoration-2 md:text-[13px] md:tracking-[0.25em]">
-                    {category.name}
-                  </h3>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      router.push(`/booking/${categorySlug}/${category.slug}`);
-                    }}
-                    className="inline-block bg-[#2C1810] px-3 py-2 text-[9px] font-semibold uppercase tracking-wider text-white transition-colors hover:bg-[#1a0f0a] md:px-4 md:text-xs"
-                  >
-                    Book Now
-                  </button>
-                </div>
+                <h2 className="my-2.5 text-balance text-[15px] font-semibold uppercase leading-tight tracking-[0.06em] text-[#2C1810] md:mb-3 md:mt-3.5 md:text-[17px] md:tracking-[0.12em]">
+                  {category.name}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => router.push(`/booking/${categorySlug}/${category.slug}`)}
+                  aria-label={`Book ${category.name}`}
+                  className="mx-auto mt-auto min-h-11 whitespace-nowrap bg-[#2C1810] px-4 text-base font-semibold text-white transition-colors hover:bg-[#4A2C1D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2C1810] md:px-[22px]"
+                >
+                  Book now
+                </button>
               </div>
             ))}
           </div>
