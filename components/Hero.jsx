@@ -93,7 +93,7 @@ export default function Hero({ videoSrc, useVideo, previewImages = /** @type {an
             </div>
 
             {/* City and CTA - Desktop only. The button matches Pricing in the navigation bar. */}
-            <div className="mt-10 hidden border-t border-[#D9C3B7] pt-7 md:block">
+            <div className="mt-8 hidden md:block">
               <p className="text-[17px] leading-[1.4] text-[#6B4A40]">San Antonio, Texas</p>
               <Link
                 href="/services"
