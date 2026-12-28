@@ -37,14 +37,14 @@ export default function PhotoPicker({ label, items, testId }: { label: string; i
               type="button"
               aria-pressed={isShown}
               onClick={() => setShownSlug(item.slug)}
-              className={`${focus} flex h-20 w-full cursor-pointer items-center gap-5 px-[18px] text-left transition-colors hover:bg-[#F7F3F0] dark:hover:bg-neutral-900 ${isShown ? "shadow-[inset_3px_0_0_#6B4433]" : ""}`}
+              className={`${focus} flex h-20 w-full cursor-pointer items-center gap-5 px-[18px] text-left transition-colors hover:bg-[#F7F3F0] dark:hover:bg-neutral-900 ${isShown ? "shadow-[inset_3px_0_0_#623D38]" : ""}`}
             >
               <span className="min-w-0 flex-1">
                 <span className={`${serif} block text-[34px] !leading-[1.05] text-[#2A2523] dark:text-white`}>{item.name}</span>
                 {item.price && <span className={`${priceText} mt-1 block text-[17px] dark:text-[#EFE5DD]`}>{item.price}</span>}
               </span>
               {isShown && (
-                <svg width="10" height="18" viewBox="0 0 10 18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="shrink-0 text-[#6B4433] dark:text-[#EFE5DD]">
+                <svg width="10" height="18" viewBox="0 0 10 18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="shrink-0 text-[#623D38] dark:text-[#EFE5DD]">
                   <path d="M1.5 1.5L8.5 9l-7 7.5" />
                 </svg>
               )}
@@ -83,7 +83,7 @@ export default function PhotoPicker({ label, items, testId }: { label: string; i
             <Link
               href={shown.href}
               prefetch={true}
-              className={`${focus} inline-flex h-12 shrink-0 items-center whitespace-nowrap bg-[#6B4433] px-[26px] text-[17px] font-medium text-white transition-colors hover:bg-[#573628]`}
+              className={`${focus} inline-flex h-12 shrink-0 items-center whitespace-nowrap bg-[#623D38] px-[26px] text-[17px] font-medium text-white transition-colors hover:bg-[#4F302C]`}
             >
               {shown.button}<span className="sr-only">: {shown.name}</span>
             </Link>

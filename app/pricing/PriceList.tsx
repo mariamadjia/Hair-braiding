@@ -26,7 +26,7 @@ export type PriceStyle = {
 export type PriceSection = { slug: string; name: string; styles: PriceStyle[] };
 
 /** Links fill their whole cell, so there is no dead space along a row. */
-const cellLink = `${focus} flex min-h-[50px] items-center transition-colors lg:min-h-10 hover:bg-[#6B4433] hover:text-white active:bg-[#6B4433] active:text-white focus-visible:-outline-offset-2`;
+const cellLink = `${focus} flex min-h-[50px] items-center transition-colors lg:min-h-10 hover:bg-[#623D38] hover:text-white active:bg-[#623D38] active:text-white focus-visible:-outline-offset-2`;
 
 const calmMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -87,7 +87,7 @@ function SizePicker({ style, table }: { style: PriceStyle; table: PriceTable }) 
                         type="button"
                         aria-pressed={index === size}
                         onClick={() => setSize(index)}
-                        className={`${focus} min-h-12 border text-base ${index === size ? "border-[#6B4433] bg-[#6B4433] font-semibold text-white" : "border-[#D9CCC3] bg-white font-medium"}`}
+                        className={`${focus} min-h-12 border text-base ${index === size ? "border-[#623D38] bg-[#623D38] font-semibold text-white" : "border-[#D9CCC3] bg-white font-medium"}`}
                     >
                         {column}
                     </button>
@@ -108,7 +108,7 @@ function SizePicker({ style, table }: { style: PriceStyle; table: PriceTable }) 
                             >
                                 <span className="flex-1">{row.label}</span>
                                 <span className={`${priceText} text-[19px]`}>{cell.price}</span>
-                                <ChevronRight className="-mr-1 h-5 w-5 text-[#6B4433]" aria-hidden="true" />
+                                <ChevronRight className="-mr-1 h-5 w-5 text-[#623D38]" aria-hidden="true" />
                             </Link>
                         </li>
                     );
@@ -149,7 +149,7 @@ function Prices({ style }: { style: PriceStyle }) {
                                                 prefetch={false}
                                                 rel="nofollow"
                                                 aria-label={`Book ${[style.name, row.label, table.columns.length > 1 && table.columns[index], price.price].filter(Boolean).join(", ")}`}
-                                                className={`${cellLink} ml-1 justify-end text-[#6B4433] hover:shadow-[5px_0_0_#6B4433] active:shadow-[5px_0_0_#6B4433]`}
+                                                className={`${cellLink} ml-1 justify-end text-[#623D38] hover:shadow-[5px_0_0_#623D38] active:shadow-[5px_0_0_#623D38]`}
                                             >
                                                 {price.price}
                                             </Link>
@@ -251,7 +251,7 @@ export default function PriceList({ sections }: { sections: PriceSection[] }) {
                     <p className="mt-1.5 text-base text-[#5F5854] sm:text-lg">Tap a style to see its prices<span className="max-lg:hidden">, then tap a price to book</span>.</p>
                     <label className="relative mt-4 block">
                         <span className="sr-only">Search a style</span>
-                        <Search className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#6B4433]" aria-hidden="true" />
+                        <Search className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#623D38]" aria-hidden="true" />
                         <input
                             type="search"
                             value={query}
@@ -268,7 +268,7 @@ export default function PriceList({ sections }: { sections: PriceSection[] }) {
                             key={section.slug}
                             href={`#${section.slug}`}
                             aria-current={section.slug === activeSlug ? "location" : undefined}
-                            className={`${focus} flex min-h-11 shrink-0 items-center px-2 text-[15px] max-[359px]:px-1.5 max-[359px]:text-sm lg:text-sm xl:px-1 xl:text-[13px] min-[1440px]:text-sm focus-visible:-outline-offset-3 ${section.slug === activeSlug ? "font-semibold shadow-[inset_0_-3px_#6B4433]" : "text-[#5F5854] hover:text-[#2A2523]"}`}
+                            className={`${focus} flex min-h-11 shrink-0 items-center px-2 text-[15px] max-[359px]:px-1.5 max-[359px]:text-sm lg:text-sm xl:px-1 xl:text-[13px] min-[1440px]:text-sm focus-visible:-outline-offset-3 ${section.slug === activeSlug ? "font-semibold shadow-[inset_0_-3px_#623D38]" : "text-[#5F5854] hover:text-[#2A2523]"}`}
                         >
                             {section.name}
                         </a>
@@ -285,7 +285,7 @@ export default function PriceList({ sections }: { sections: PriceSection[] }) {
                             {section.styles.map(style => {
                                 const open = openKey === style.key;
                                 return (
-                                    <article key={style.key} className={`border-t ${open && !untouched ? "max-lg:border-transparent" : ""} ${open ? "lg:border-[#6B4433]" : ""} border-[#E6E2DF]`}>
+                                    <article key={style.key} className={`border-t ${open && !untouched ? "max-lg:border-transparent" : ""} ${open ? "lg:border-[#623D38]" : ""} border-[#E6E2DF]`}>
                                         {open && !untouched && style.photo && (
                                             <div className="-mx-4 h-[min(100vw,50svh)] bg-[#F1EEEB] sm:-mx-8 lg:hidden">
                                                 <SmartImage src={style.photo} alt={`${style.name} hairstyle`} width={800} height={1000} sizes="100vw" className="h-full w-full object-cover" style={{ objectPosition: style.photoPosition }} />
@@ -305,10 +305,10 @@ export default function PriceList({ sections }: { sections: PriceSection[] }) {
                                                     </span>
                                                 )}
                                                 <span className="flex min-w-0 flex-1 flex-col gap-1 lg:flex-row lg:items-center lg:gap-3">
-                                                    <span className={`min-w-0 lg:flex-1 max-lg:font-[family-name:var(--font-cormorant)] max-lg:font-medium max-lg:leading-[1.05] ${open && !untouched ? "max-lg:text-[34px]" : "max-lg:text-[26px]"} ${open ? "lg:font-semibold lg:text-[#6B4433]" : "font-medium"}`}>{style.name}</span>
+                                                    <span className={`min-w-0 lg:flex-1 max-lg:font-[family-name:var(--font-cormorant)] max-lg:font-medium max-lg:leading-[1.05] ${open && !untouched ? "max-lg:text-[34px]" : "max-lg:text-[26px]"} ${open ? "lg:font-semibold lg:text-[#623D38]" : "font-medium"}`}>{style.name}</span>
                                                     <span className={`${priceText} whitespace-nowrap max-lg:text-[17px]`}>{style.price}</span>
                                                 </span>
-                                                <ChevronDown className={`h-5 w-5 shrink-0 text-[#6B4433] transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+                                                <ChevronDown className={`h-5 w-5 shrink-0 text-[#623D38] transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`} aria-hidden="true" />
                                             </button>
                                         </h3>
                                         <div id={`prices-${style.key}`} hidden={!open} className={`pb-6 ${untouched ? "max-lg:hidden" : ""}`}>

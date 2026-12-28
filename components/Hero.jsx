@@ -83,7 +83,7 @@ export default function Hero({ videoSrc, useVideo, previewImages = /** @type {an
             <div className="hidden md:block">
               <Link
                 href="/services"
-                className="inline-flex min-h-[52px] items-center justify-center bg-[#6B4433] px-[30px] text-[17px] font-medium text-white transition-colors hover:bg-[#573628] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#6B4433]"
+                className="inline-flex min-h-[52px] items-center justify-center bg-[#623D38] px-[30px] text-[17px] font-medium text-white transition-colors hover:bg-[#4F302C] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#623D38]"
               >
                 Book an appointment
               </Link>
@@ -159,7 +159,7 @@ export default function Hero({ videoSrc, useVideo, previewImages = /** @type {an
       <div className="md:hidden bg-[#F6F5F1] flex items-center justify-center pb-20 pt-10">
         <Link
           href="/services"
-          className="inline-flex min-h-[52px] items-center justify-center bg-[#6B4433] px-[30px] text-[17px] font-medium text-white transition-colors hover:bg-[#573628] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#6B4433]"
+          className="inline-flex min-h-[52px] items-center justify-center bg-[#623D38] px-[30px] text-[17px] font-medium text-white transition-colors hover:bg-[#4F302C] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#623D38]"
         >
           Book an appointment
         </Link>
