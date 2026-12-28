@@ -1,3 +1,4 @@
+import "@/components/capitals.css";
 import HelpLine from "@/components/HelpLine";
 import ServiceList from "@/components/ServiceList";
 import { serif, softButton } from "@/lib/booking-styles";
@@ -47,10 +48,10 @@ export default async function Services({ bookingCategories = [] }) {
   const bookingBySlug = new Map(bookingCategories.map((category) => [category.slug, category]));
 
   return (
-    <div className="bg-white font-[family-name:var(--font-figtree)] text-[#2A2523] lining-nums dark:bg-neutral-950 dark:text-white">
+    <div className="capitals bg-white font-[family-name:var(--font-figtree)] text-[#2A2523] lining-nums dark:bg-neutral-950 dark:text-white">
       <header className="px-4 pb-3.5 pt-7 text-center sm:px-8 sm:pb-8 sm:pt-16">
-        <h1 className={`${serif} text-[38px] leading-[1.05] sm:text-[52px] lg:text-[64px]`}>Signature Services</h1>
-        <p className="mt-1 text-base text-[#5F5854] dark:text-neutral-300 sm:mt-3.5 sm:text-[19px]">
+        <h1 className={`${serif} cap-title text-[38px] leading-[1.05] sm:text-[52px] lg:text-[64px]`}>Signature Services</h1>
+        <p className="cap-text mt-1 text-base text-[#5F5854] dark:text-neutral-300 sm:mt-3.5 sm:text-[19px]">
           <span className="pointer-wide:hidden">Choose a style to begin.</span>
           <span className="hidden pointer-wide:inline">Choose a service to see it.</span>
         </p>
@@ -65,7 +66,7 @@ export default async function Services({ bookingCategories = [] }) {
             <p className="mb-6 mt-2 text-[#5F5854] dark:text-neutral-300">Please try again in a moment, or contact us to book.</p>
             {/* A plain link reloads the page from the server. */}
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-            <a href="/services" className={softButton}>Try again</a>
+            <a href="/services" className={`${softButton} cap-button`}>Try again</a>
           </div>
         )}
       </section>

@@ -37,14 +37,14 @@ export default function PhotoPicker({ label, items, testId }: { label: string; i
               type="button"
               aria-pressed={isShown}
               onClick={() => setShownSlug(item.slug)}
-              className={`${focus} flex h-20 w-full cursor-pointer items-center gap-5 px-[18px] text-left transition-colors hover:bg-[#F7F3F0] dark:hover:bg-neutral-900 ${isShown ? "shadow-[inset_3px_0_0_#623D38]" : ""}`}
+              className={`${focus} flex h-20 w-full cursor-pointer items-center gap-5 px-[18px] text-left transition-colors hover:bg-[#F7F3F0] dark:hover:bg-neutral-900 ${isShown ? "cap-shown shadow-[inset_3px_0_0_#623D38]" : ""}`}
             >
               <span className="min-w-0 flex-1">
-                <span className={`${serif} block text-[34px] !leading-[1.05] text-[#2A2523] dark:text-white`}>{item.name}</span>
-                {item.price && <span className={`${priceText} mt-1 block text-[17px] dark:text-[#EFE5DD]`}>{item.price}</span>}
+                <span className={`${serif} cap-title cap-row block text-[34px] !leading-[1.05] text-[#2A2523] dark:text-white`}>{item.name}</span>
+                {item.price && <span className={`${priceText} cap-price mt-1 block text-[17px] dark:text-[#EFE5DD]`}>{item.price}</span>}
               </span>
               {isShown && (
-                <svg width="10" height="18" viewBox="0 0 10 18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="shrink-0 text-[#623D38] dark:text-[#EFE5DD]">
+                <svg width="10" height="18" viewBox="0 0 10 18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="cap-arrow shrink-0 text-[#623D38] dark:text-[#EFE5DD]">
                   <path d="M1.5 1.5L8.5 9l-7 7.5" />
                 </svg>
               )}
@@ -74,16 +74,16 @@ export default function PhotoPicker({ label, items, testId }: { label: string; i
           </div>
           <div className="mt-[18px] flex items-center justify-between gap-5">
             <div aria-live="polite" className="min-w-0">
-              <h2 className={`${serif} text-4xl !leading-[1.05] text-[#2A2523] dark:text-white`}>{shown.name}</h2>
-              {shown.description && <p className="mt-[5px] text-[17px] leading-[1.4] text-[#5F5854] dark:text-neutral-300">{shown.description}</p>}
+              <h2 className={`${serif} cap-title cap-name text-4xl !leading-[1.05] text-[#2A2523] dark:text-white`}>{shown.name}</h2>
+              {shown.description && <p className="cap-text mt-[5px] text-[17px] leading-[1.4] text-[#5F5854] dark:text-neutral-300">{shown.description}</p>}
               {shown.count && (
-                <p className="mt-[3px] text-[17px] font-semibold leading-[1.4] text-[#2A2523] dark:text-white">{shown.count}</p>
+                <p className="cap-count mt-[3px] text-[17px] font-semibold leading-[1.4] text-[#2A2523] dark:text-white">{shown.count}</p>
               )}
             </div>
             <Link
               href={shown.href}
               prefetch={true}
-              className={`${focus} inline-flex h-12 shrink-0 items-center whitespace-nowrap bg-[#623D38] px-[26px] text-[17px] font-medium text-white transition-colors hover:bg-[#4F302C]`}
+              className={`${focus} cap-button inline-flex h-12 shrink-0 items-center whitespace-nowrap bg-[#623D38] px-[26px] text-[17px] font-medium text-white transition-colors hover:bg-[#4F302C]`}
             >
               {shown.button}<span className="sr-only">: {shown.name}</span>
             </Link>

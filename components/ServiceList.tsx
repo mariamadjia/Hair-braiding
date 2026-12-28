@@ -19,7 +19,7 @@ const stylesLabel = (count: number) => (count === 1 ? "1 style" : `${count} styl
 function PriceAndStyles({ price, styles }: Pick<ServiceCard, "price" | "styles">) {
   return (
     <>
-      {price && <span className={`${priceText} whitespace-nowrap dark:text-[#EFE5DD]`}>{price}</span>}
+      {price && <span className={`${priceText} cap-price whitespace-nowrap dark:text-[#EFE5DD]`}>{price}</span>}
       {price && styles > 0 && " "}
       {styles > 0 && (
         <span className="block whitespace-nowrap min-[350px]:inline">
@@ -55,14 +55,14 @@ function ServiceRows({ services }: { services: ServiceCard[] }) {
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <h2 className={`${serif} text-[25px] !leading-[1.05] text-[#2A2523] dark:text-white sm:text-[30px]`}>{service.name}</h2>
-            <p className="mt-1 hidden text-base leading-[1.4] text-[#5F5854] dark:text-neutral-300 sm:block">{service.description}</p>
-            <p className="mt-1.5 text-[15px] text-[#5F5854] dark:text-neutral-300 min-[390px]:text-base sm:text-[17px]">
+            <h2 className={`${serif} cap-title cap-row text-[25px] !leading-[1.05] text-[#2A2523] dark:text-white sm:text-[30px]`}>{service.name}</h2>
+            <p className="cap-text mt-1 hidden text-base leading-[1.4] text-[#5F5854] dark:text-neutral-300 sm:block">{service.description}</p>
+            <p className="cap-price mt-1.5 text-[15px] text-[#5F5854] dark:text-neutral-300 min-[390px]:text-base sm:text-[17px]">
               <PriceAndStyles price={service.price} styles={service.styles} />
             </p>
           </div>
           {/* The ::after covers the whole row, so the photo and text are clickable too. */}
-          <Link href={`/booking/${service.slug}`} prefetch={true} className={`${softButton} shrink-0 after:absolute after:inset-0`}>
+          <Link href={`/booking/${service.slug}`} prefetch={true} className={`${softButton} cap-button shrink-0 after:absolute after:inset-0`}>
             Select <span className="sr-only">{service.name}</span>
           </Link>
         </article>

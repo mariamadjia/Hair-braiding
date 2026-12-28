@@ -6,6 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ChevronLeft, Ruler, Rows3 } from "lucide-react";
 
+import "@/components/capitals.css";
 import { Button } from "@/components/ui/button";
 import type { BookingCategory, BookingSubcategory } from "@/lib/booking-types";
 import Navbar from "@/components/Navbar";
@@ -65,14 +66,14 @@ function StyleRow({ categorySlug, style, preload }: { categorySlug: string; styl
 
             <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-8">
                 <div className="min-w-0 sm:flex-1">
-                    <h2 className={`${serif} ${name.length > 16 ? "text-2xl" : "text-[27px]"} !leading-[1.05] sm:text-4xl`}>{name}</h2>
-                    {description && <p className="mt-[3px] line-clamp-2 text-[15px] leading-[1.4] text-[#5F5854] sm:mt-2 sm:line-clamp-none sm:text-lg">{description}</p>}
+                    <h2 className={`${serif} cap-title cap-row ${name.length > 16 ? "text-2xl" : "text-[27px]"} !leading-[1.05] sm:text-4xl`}>{name}</h2>
+                    {description && <p className="cap-text mt-[3px] line-clamp-2 text-[15px] leading-[1.4] text-[#5F5854] sm:mt-2 sm:line-clamp-none sm:text-lg">{description}</p>}
                 </div>
 
                 <div className="mt-auto flex items-center justify-between gap-2 pt-1 sm:mt-0 sm:gap-8 sm:pt-0">
-                    <p className={`${priceText} whitespace-nowrap text-base sm:text-[19px]`}>{price}</p>
+                    <p className={`${priceText} cap-price whitespace-nowrap text-base sm:text-[19px]`}>{price}</p>
                     {/* The ::after covers the row, so the photo and text are clickable too. */}
-                    <Link href={`/booking/${categorySlug}/${style.slug}`} className={`${softButton} after:absolute after:inset-0`}>
+                    <Link href={`/booking/${categorySlug}/${style.slug}`} className={`${softButton} cap-button after:absolute after:inset-0`}>
                         Select <span className="sr-only">{name}</span>
                     </Link>
                 </div>
@@ -232,14 +233,14 @@ export default function CategoryPageClient({ category }: { category: BookingCate
     return (
         <>
             <Navbar />
-            <main className="min-h-[calc(100dvh-62px)] bg-white font-[family-name:var(--font-figtree)] text-[#2A2523] lining-nums">
+            <main className="capitals min-h-[calc(100dvh-62px)] bg-white font-[family-name:var(--font-figtree)] text-[#2A2523] lining-nums">
                 <header className="px-4 pb-3.5 pt-1.5 text-center sm:px-8 sm:pb-8 sm:pt-6">
-                    <Link href="/services" className={`${focus} inline-flex min-h-11 items-center gap-1 font-semibold text-[#2A2523] hover:text-[#5F5854]`}>
+                    <Link href="/services" className={`${focus} cap-link inline-flex min-h-11 items-center gap-1 font-semibold text-[#2A2523] hover:text-[#5F5854]`}>
                         <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                         All services
                     </Link>
-                    <h1 className={`${serif} text-[38px] leading-[1.05] sm:mt-1.5 sm:text-[52px] lg:text-[64px]`}>{serviceName(category.name)}</h1>
-                    <p className="mt-1 text-base text-[#5F5854] sm:mt-3 sm:text-[19px]">
+                    <h1 className={`${serif} cap-title text-[38px] leading-[1.05] sm:mt-1.5 sm:text-[52px] lg:text-[64px]`}>{serviceName(category.name)}</h1>
+                    <p className="cap-text mt-1 text-base text-[#5F5854] sm:mt-3 sm:text-[19px]">
                         <span className={hasSubcategories ? "pointer-wide:hidden" : undefined}>Choose your style.</span>
                         {hasSubcategories && <span className="hidden pointer-wide:inline">Choose a style to see it.</span>}
                     </p>
@@ -263,7 +264,7 @@ export default function CategoryPageClient({ category }: { category: BookingCate
                                 className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border border-[#E6E2DF] bg-white py-6 px-6 md:px-8 transition-all duration-300 hover:border-[#BDB5AF]"
                             >
                                 <div className="w-full text-neutral-900">
-                                    <span className="block text-base md:text-lg font-light tracking-wide">
+                                    <span className="cap-title block text-base md:text-lg font-light tracking-wide">
                                         {item.name}
                                     </span>
                                     <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs md:text-sm text-neutral-600 font-light">
