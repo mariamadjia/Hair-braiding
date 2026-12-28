@@ -52,8 +52,8 @@ const MONTHS = [
     "July", "August", "September", "October", "November", "December"
 ];
 
-const CARD = "border border-[#D9CCC3] bg-white p-4 sm:p-6";
-const FIELD = "mt-1.5 h-[50px] rounded-none border-[#BFA998] bg-white text-[17px] font-normal text-[#2C1810] focus:border-[#2C1810] focus:ring-[#2C1810] md:text-[17px]";
+const CARD = "border border-[#D9CCC3] bg-white p-4 sm:p-6 xl:p-7 2xl:p-9";
+const FIELD = "mt-1.5 h-[50px] rounded-none border-[#BFA998] bg-white text-[17px] font-normal text-[#2C1810] focus:border-[#2C1810] focus:ring-[#2C1810] md:text-[17px] xl:h-14 xl:text-[19px] 2xl:h-16 2xl:text-[21px]";
 const LINK = "underline decoration-1 underline-offset-4 hover:text-[#2C1810]";
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2C1810]";
 
@@ -721,7 +721,7 @@ export default function BookingCalendar({
         <div className={className}>
             {/* Day and time */}
             {(step === "date" || step === "time") && (
-                <div className={cn(CARD, "grid gap-7 md:grid-cols-[minmax(0,1fr)_216px] md:gap-6")}>
+                <div className={cn(CARD, "grid gap-7 md:grid-cols-[minmax(0,1fr)_216px] md:gap-6 xl:grid-cols-[minmax(0,1fr)_260px] xl:gap-8 2xl:grid-cols-[minmax(0,1fr)_310px] 2xl:gap-10")}>
                     <div>
                         <div className="mb-2 flex items-center justify-between">
                             <button
@@ -733,7 +733,7 @@ export default function BookingCalendar({
                             >
                                 <ChevronLeft className="h-5 w-5" />
                             </button>
-                            <h2 className="text-xl font-semibold text-[#2C1810]" aria-live="polite">
+                            <h2 className="text-xl font-semibold text-[#2C1810] xl:text-2xl 2xl:text-[28px]" aria-live="polite">
                                 {MONTHS[currentDate.getMonth()]} {currentDate.getFullYear()}
                             </h2>
                             <button
@@ -747,7 +747,7 @@ export default function BookingCalendar({
                         </div>
                         <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
                             {DAYS.map((day) => (
-                                <div key={day} className="py-1.5 text-center text-[15px] text-[#5F5854]">{day}</div>
+                                <div key={day} className="py-1.5 text-center text-[15px] text-[#5F5854] xl:text-[17px] 2xl:text-[19px]">{day}</div>
                             ))}
                             {getDaysInMonth(currentDate).map((day, index) => {
                                 if (day === null) return <span key={index} aria-hidden="true" />;
@@ -764,7 +764,7 @@ export default function BookingCalendar({
                                         aria-current={isToday(day) ? "date" : undefined}
                                         aria-pressed={selected}
                                         className={cn(
-                                            "h-11 border text-[17px] transition-colors sm:h-[50px]",
+                                            "h-11 border text-[17px] transition-colors sm:h-[50px] xl:h-[58px] xl:text-[20px] 2xl:h-[70px] 2xl:text-[23px]",
                                             FOCUS,
                                             disabled
                                                 ? "cursor-not-allowed border-transparent text-[#A39A93]"
@@ -781,19 +781,19 @@ export default function BookingCalendar({
                     </div>
 
                     <div ref={timesRef} className="scroll-mb-6">
-                        <h2 className="text-lg font-semibold text-[#2C1810] md:flex md:min-h-11 md:items-center" aria-live="polite">
+                        <h2 className="text-lg font-semibold text-[#2C1810] xl:text-[21px] 2xl:text-2xl md:flex md:min-h-11 md:items-center" aria-live="polite">
                             {selectedDate
                                 ? selectedDate.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })
                                 : "Choose a day to see times"}
                         </h2>
                         {!selectedDate ? (
-                            error && <p role="alert" className="mt-3 text-base text-red-700">{error}</p>
+                            error && <p role="alert" className="mt-3 text-base xl:text-lg 2xl:text-xl text-red-700">{error}</p>
                         ) : loading ? (
-                            <p role="status" className="mt-3 flex items-center gap-2 text-base text-[#5F5854]">
+                            <p role="status" className="mt-3 flex items-center gap-2 text-base xl:text-lg 2xl:text-xl text-[#5F5854]">
                                 <Loader2 className="h-4 w-4 animate-spin" /> Loading times
                             </p>
                         ) : error ? (
-                            <div className="mt-3 text-base text-[#5F5854]">
+                            <div className="mt-3 text-base xl:text-lg 2xl:text-xl text-[#5F5854]">
                                 <p role="alert">We couldn&apos;t load the times for this day.</p>
                                 <button
                                     type="button"
@@ -807,7 +807,7 @@ export default function BookingCalendar({
                                 </button>
                             </div>
                         ) : openSlots.length === 0 ? (
-                            <p className="mt-3 text-base text-[#5F5854]">No times left on this day. Please choose another day.</p>
+                            <p className="mt-3 text-base xl:text-lg 2xl:text-xl text-[#5F5854]">No times left on this day. Please choose another day.</p>
                         ) : (
                             <div className="mt-3 grid grid-cols-2 gap-2.5">
                                 {openSlots.map((slot) => (
@@ -818,7 +818,7 @@ export default function BookingCalendar({
                                         aria-label={`${slot.time} available`}
                                         aria-pressed={selectedTime === slot.time}
                                         className={cn(
-                                            "min-h-[50px] whitespace-nowrap border border-[#BFA998] text-[17px] font-semibold text-[#2C1810] transition-colors hover:bg-[#F3EAE2]",
+                                            "min-h-[50px] whitespace-nowrap border border-[#BFA998] text-[17px] xl:min-h-[58px] xl:text-[19px] 2xl:min-h-[66px] 2xl:text-[22px] font-semibold text-[#2C1810] transition-colors hover:bg-[#F3EAE2]",
                                             FOCUS,
                                             selectedTime === slot.time && "border-[#2C1810] bg-[#2C1810] text-white hover:bg-[#2C1810]"
                                         )}
@@ -828,7 +828,7 @@ export default function BookingCalendar({
                                 ))}
                             </div>
                         )}
-                        <p className="mt-4 text-base leading-snug text-[#5F5854]">All times are San Antonio Central Time.</p>
+                        <p className="mt-4 text-base xl:text-lg 2xl:text-xl leading-snug text-[#5F5854]">All times are San Antonio Central Time.</p>
                     </div>
                 </div>
             )}
@@ -836,10 +836,10 @@ export default function BookingCalendar({
             {/* Details Form */}
             {step === "details" && (
                 <form onSubmit={handleSubmit} className={cn(CARD, "space-y-4")}>
-                    <button type="button" onClick={resetToTimeSelection} disabled={isSubmitting} className={cn("-mt-1 min-h-11 text-base text-[#4D4540] disabled:opacity-40", LINK, FOCUS)}>
+                    <button type="button" onClick={resetToTimeSelection} disabled={isSubmitting} className={cn("-mt-1 min-h-11 text-base xl:text-lg 2xl:text-xl text-[#4D4540] disabled:opacity-40", LINK, FOCUS)}>
                         Back
                     </button>
-                    <div className="grid gap-4 text-base font-semibold text-[#2C1810] sm:grid-cols-2">
+                    <div className="grid gap-4 text-base xl:text-lg 2xl:text-xl font-semibold text-[#2C1810] sm:grid-cols-2">
                         <label>
                             First name
                             <Input type="text" required autoComplete="given-name" value={formData.firstName} onChange={(e) => setFormData({ ...formData, firstName: e.target.value })} className={FIELD} />
@@ -858,19 +858,19 @@ export default function BookingCalendar({
                         </label>
                     </div>
                     <div>
-                        <label htmlFor="booking-notes" className="text-base font-semibold text-[#2C1810]">Note for your stylist (optional)</label>
+                        <label htmlFor="booking-notes" className="text-base xl:text-lg 2xl:text-xl font-semibold text-[#2C1810]">Note for your stylist (optional)</label>
                         <textarea
                             id="booking-notes"
                             value={formData.notes}
                             maxLength={1000}
                             rows={3}
                             onChange={(event) => setFormData({ ...formData, notes: event.target.value })}
-                            className="mt-1.5 block min-h-20 w-full resize-y border border-[#BFA998] bg-white px-3 py-3 text-[17px] text-[#2C1810] outline-none focus:border-[#2C1810] focus:ring-1 focus:ring-[#2C1810]"
+                            className="mt-1.5 block min-h-20 w-full resize-y border border-[#BFA998] bg-white px-3 py-3 text-[17px] xl:text-[19px] 2xl:text-[21px] text-[#2C1810] outline-none focus:border-[#2C1810] focus:ring-1 focus:ring-[#2C1810]"
                         />
-                        {formData.notes.length > 800 && <p className="mt-1 text-right text-base text-[#5F5854]">{formData.notes.length}/1000</p>}
+                        {formData.notes.length > 800 && <p className="mt-1 text-right text-base xl:text-lg 2xl:text-xl text-[#5F5854]">{formData.notes.length}/1000</p>}
                     </div>
 
-                    <label className="flex cursor-pointer items-start gap-3 text-base leading-normal text-[#4D4540]">
+                    <label className="flex cursor-pointer items-start gap-3 text-base xl:text-lg 2xl:text-xl leading-normal text-[#4D4540]">
                         <input
                             type="checkbox"
                             checked={policyAccepted}
@@ -896,7 +896,7 @@ export default function BookingCalendar({
                         </span>
                     </label>
 
-                    <label className="flex cursor-pointer items-start gap-3 text-base leading-normal text-[#4D4540]">
+                    <label className="flex cursor-pointer items-start gap-3 text-base xl:text-lg 2xl:text-xl leading-normal text-[#4D4540]">
                         <input
                             type="checkbox"
                             checked={smsConsentAccepted}
@@ -911,13 +911,13 @@ export default function BookingCalendar({
                     </label>
 
                     {error && step === "details" && (
-                        <p role="alert" className="text-base text-red-700">{error}</p>
+                        <p role="alert" className="text-base xl:text-lg 2xl:text-xl text-red-700">{error}</p>
                     )}
 
                     <Button
                         type="submit"
                         disabled={loading || isSubmitting || !policyAccepted}
-                        className="h-auto min-h-[54px] w-full rounded-none bg-[#2C1810] px-6 text-[17px] font-semibold text-white hover:bg-[#45271B] disabled:cursor-not-allowed disabled:bg-[#E3DAD3] disabled:text-[#5F5854] disabled:opacity-100"
+                        className="h-auto min-h-[54px] w-full rounded-none bg-[#2C1810] px-6 text-[17px] xl:min-h-[62px] xl:text-[19px] 2xl:min-h-[70px] 2xl:text-[22px] font-semibold text-white hover:bg-[#45271B] disabled:cursor-not-allowed disabled:bg-[#E3DAD3] disabled:text-[#5F5854] disabled:opacity-100"
                     >
                         {loading || isSubmitting ? (
                             <>
@@ -965,7 +965,7 @@ export default function BookingCalendar({
             )}
 
             {step === "payment" && !stripePromise && (
-                <div className={cn(CARD, "text-center text-base text-red-700")}>
+                <div className={cn(CARD, "text-center text-base xl:text-lg 2xl:text-xl text-red-700")}>
                     Payments are temporarily unavailable. Please contact the salon or try again later.
                     <button type="button" onClick={() => setStep("details")} className={cn("mx-auto mt-2 block min-h-11 text-[#4D4540]", LINK, FOCUS)}>
                         Back
