@@ -59,15 +59,6 @@ export default function Navbar() {
               ))}
             </nav>
 
-            {/* Phones show Pricing here; larger screens show Book now */}
-            <Link
-              href="/pricing"
-              onClick={() => setOpen(false)}
-              className={`${FOCUS} inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap border border-[#623D38] px-2.5 text-[15px] min-[360px]:px-4 font-medium text-[#623D38] transition-colors hover:bg-[#623D38] hover:text-white md:hidden`}
-            >
-              <span className="font-serif text-base leading-none" aria-hidden="true">$</span>
-              Pricing
-            </Link>
             <Link
               href="/services"
               className={`${FOCUS} hidden h-11 items-center justify-center whitespace-nowrap bg-[#623D38] px-[18px] text-[15px] font-medium text-white transition-colors hover:bg-[#4F302C] md:inline-flex lg:px-6 lg:text-base`}
