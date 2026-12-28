@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Calendar, Clock, User, Mail, Loader2, Phone, X, ShieldCheck, LockKeyhole } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Loader2, X, ShieldCheck, LockKeyhole } from "lucide-react";
 import { Elements } from "@stripe/react-stripe-js";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,11 +46,16 @@ type BookingData = {
     notes?: string;
 };
 
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const DAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 const MONTHS = [
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December"
 ];
+
+const CARD = "border border-[#D9CCC3] bg-white p-4 sm:p-6";
+const FIELD = "mt-1.5 h-[50px] rounded-none border-[#BFA998] bg-white text-[17px] font-normal text-[#2C1810] focus:border-[#2C1810] focus:ring-[#2C1810] md:text-[17px]";
+const LINK = "underline decoration-1 underline-offset-4 hover:text-[#2C1810]";
+const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2C1810]";
 
 const PENDING_PAYMENT_STORAGE_KEY = "ah-braiding-pending-payment";
 const SALON_TIME_ZONE = "America/Chicago";
@@ -162,6 +167,11 @@ export default function BookingCalendar({
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [stripePromise] = useState(() => getStripe());
     const availabilityRequest = useRef<AbortController | null>(null);
+    const latestDate = useRef<string | null>(null);
+    // The day and time the saved request was made for, so a later change makes a new request.
+    const requestedSlot = useRef<string | null>(null);
+    const timesRef = useRef<HTMLDivElement>(null);
+    const showTimes = useRef(false);
     const slotsCache = useRef(new Map<string, TimeSlot[]>());
     const [dateAvailability, setDateAvailability] = useState<Record<string, DateAvailability>>({});
     const [policyAccepted, setPolicyAccepted] = useState(false);
@@ -170,6 +180,16 @@ export default function BookingCalendar({
     const [expandedPolicy, setExpandedPolicy] = useState(0);
 
     useEffect(() => () => availabilityRequest.current?.abort(), []);
+
+    // On phones the times are under the calendar, so bring them into view once they are on the page.
+    useEffect(() => {
+        if (loading || !showTimes.current) return;
+        showTimes.current = false;
+        timesRef.current?.scrollIntoView?.({
+            block: "nearest",
+            behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        });
+    }, [loading]);
 
     useEffect(() => {
         onStepChange?.(step);
@@ -315,11 +335,19 @@ export default function BookingCalendar({
         if (isDateDisabled(day)) return;
         
         const date = new Date(currentDate.getFullYear(), currentDate.getMonth(), day!);
+        const dateKey = formatLocalDate(date);
+        latestDate.current = dateKey;
         setSelectedDate(date);
         onDateSelected?.(date);
+        setSelectedTime(null);
+        onTimeSelected?.(null);
+        setAvailableSlots([]);
+        setError(null);
         setStep("time");
         setLoading(true);
         await fetchAvailableSlots(date);
+        if (latestDate.current !== dateKey) return;
+        showTimes.current = true;
         setLoading(false);
     };
 
@@ -366,12 +394,12 @@ export default function BookingCalendar({
         const dateStr = formatLocalDate(date);
         const cacheKey = slotCacheKey(date);
         const cached = slotsCache.current.get(cacheKey);
+        availabilityRequest.current?.abort();
         if (!force && cached) {
             setError(null);
             setAvailableSlots(cached);
             return;
         }
-        availabilityRequest.current?.abort();
         const controller = new AbortController();
         availabilityRequest.current = controller;
         try {
@@ -509,7 +537,7 @@ export default function BookingCalendar({
         const appointmentDateTime = convertTimeToDateTime(selectedDate, selectedTime);
 
         try {
-            if (createdAppointmentId && paymentToken) {
+            if (createdAppointmentId && paymentToken && requestedSlot.current === appointmentDateTime) {
                 if (!paymentClientSecret) {
                     const paymentResponse = await fetch(`${API_BASE_URL}/api/payments/create-intent`, {
                         method: "POST",
@@ -575,6 +603,8 @@ export default function BookingCalendar({
             }
 
             const result = await response.json();
+            requestedSlot.current = appointmentDateTime;
+            setPaymentClientSecret(null);
             setCreatedAppointmentId(result.id);
             setPaymentToken(result.paymentToken);
             setConfirmationNumber(`APT-${result.id}`);
@@ -681,454 +711,213 @@ export default function BookingCalendar({
         setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1));
     };
 
-    const resetToDateSelection = () => {
-        setStep("date");
-        setSelectedTime(null);
-        onTimeSelected?.(null);
-    };
-
     const resetToTimeSelection = () => {
         setStep("time");
     };
 
+    const openSlots = availableSlots.filter(slot => slot.available);
+
     return (
-        <div className={cn("bg-[#FFFDF9] rounded-lg shadow-sm border border-[#E5D5C8] overflow-hidden", className)}>
-            {/* Header */}
-            <div className="bg-[#FFFDF9] border-b border-[#E9DDD3] px-8 py-6">
-                <div className="flex items-center justify-between">
-                    {step === "date" || step === "time" || step === "details" ? (
-                        <>
-                            <div>
-                                <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-[#B0633E]">
-                                    {step === "date" && "Choose Your Visit"}
-                                    {step === "time" && "Choose Your Time"}
-                                    {step === "details" && "Complete Your Request"}
-                                </p>
-                                <h3 className="mt-2 font-serif text-3xl font-normal tracking-[-0.02em] text-[#2C1810] sm:text-4xl">
-                                    {step === "date" && "Select a Date"}
-                                    {step === "time" && "Select a Time"}
-                                    {step === "details" && "Your Details"}
-                                </h3>
-                                <p className="mt-3 text-xs tracking-wide text-[#76675E]">
-                                    {step === "date" && "Select a date to view available times"}
-                                    {step === "time" && "Choose an available appointment start"}
-                                    {step === "details" && "Tell us how to contact you about your appointment"}
-                                </p>
-                            </div>
-                            {step === "date" && (
-                                <span className="hidden min-h-11 items-center gap-2 rounded-[4px] border border-[#CDB5A2] px-4 text-xs text-[#4F4038] sm:flex">
-                                    <Clock className="h-4 w-4 text-[#8B735F]" />
-                                    San Antonio Central Time
-                                </span>
-                            )}
-                        </>
-                    ) : (
-                        <div className="flex items-center gap-3">
-                            <div className="p-2 bg-white rounded-lg shadow-sm">
-                                <Calendar className="h-5 w-5 text-neutral-700" />
-                            </div>
-                            <h3 className="text-xl font-light tracking-tight text-neutral-900">
-                                {step === "payment" && "Payment"}
-                            </h3>
-                        </div>
-                    )}
-                    {step !== "date" && (
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            onClick={step === "time" ? resetToDateSelection : resetToTimeSelection}
-                            className="text-[10px] uppercase tracking-[0.18em] text-[#8B735F] hover:text-[#2C1810] hover:bg-[#F4E9E0]"
-                        >
-                            <ChevronLeft className="h-3.5 w-3.5 mr-1.5" />
-                            {step === "time" ? "Back to Dates" : "Back"}
-                        </Button>
-                    )}
-                </div>
-                
-                {selectedDate && (step === "details" || step === "payment") && (
-                    <div className="mt-5 border-t border-[#E9DDD3] pt-4 sm:hidden">
-                        <div className="flex items-center gap-3 border border-[#D9C4B3] bg-[#F8EFE7] px-3 py-3">
-                            <Calendar className="h-4 w-4 flex-shrink-0 text-[#B0633E]" aria-hidden="true" />
-                            <div className="min-w-0">
-                                <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-[#A25735]">
-                                    Your Appointment
-                                </p>
-                                <p className="mt-1 truncate text-xs font-medium text-[#2C1810]">
-                                    {selectedDate.toLocaleDateString("en-US", {
-                                        weekday: "short",
-                                        month: "short",
-                                        day: "numeric",
-                                    })}
-                                    {selectedTime && <span> · {selectedTime}</span>}
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-                )}
-            </div>
-
-            {/* Date Selection */}
-            {step === "date" && (
-                <div className="p-8">
-                    <div className="mb-7 flex sm:hidden">
-                        <span className="flex min-h-11 items-center gap-2 rounded-[4px] border border-[#CDB5A2] px-3 text-[11px] text-[#4F4038]">
-                            <Clock className="h-4 w-4 text-[#8B735F]" />
-                            San Antonio Central Time
-                        </span>
-                    </div>
-                    <div className="flex items-center justify-between mb-7">
-                        <button
-                            onClick={goToPreviousMonth}
-                            disabled={!canGoToPreviousMonth()}
-                            className="p-2.5 text-[#B0633E] transition-all duration-200 hover:bg-[#F4E9E0] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#B8754E] disabled:opacity-25 disabled:pointer-events-none"
-                            aria-label="Previous month"
-                        >
-                            <ChevronLeft className="h-5 w-5" />
-                        </button>
-                        <h4 className="font-serif text-2xl font-normal tracking-[-0.01em] text-[#2C1810]">
-                            {MONTHS[currentDate.getMonth()]} {currentDate.getFullYear()}
-                        </h4>
-                        <button
-                            onClick={goToNextMonth}
-                            className="p-2.5 text-[#B0633E] transition-all duration-200 hover:bg-[#F4E9E0] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#B8754E]"
-                            aria-label="Next month"
-                        >
-                            <ChevronRight className="h-5 w-5" />
-                        </button>
-                    </div>
-
-                    <div className="grid grid-cols-7 gap-2 sm:gap-3">
-                        {DAYS.map((day) => (
-                            <div
-                                key={day}
-                                className="py-3 text-center text-[11px] font-semibold uppercase tracking-[0.16em] text-[#665850]"
-                            >
-                                {day}
-                            </div>
-                        ))}
-                        
-                        {getDaysInMonth(currentDate).map((day, index) => {
-                            const date = day ? new Date(currentDate.getFullYear(), currentDate.getMonth(), day) : null;
-                            const status = date ? dateAvailability[formatLocalDate(date)] : undefined;
-                            return (
+        <div className={className}>
+            {/* Day and time */}
+            {(step === "date" || step === "time") && (
+                <div className={cn(CARD, "grid gap-7 md:grid-cols-[minmax(0,1fr)_216px] md:gap-6")}>
+                    <div>
+                        <div className="mb-2 flex items-center justify-between">
                             <button
-                                key={index}
-                                onClick={() => handleDateSelect(day)}
-                                disabled={isDateDisabled(day)}
-                                aria-label={day ? `${MONTHS[currentDate.getMonth()]} ${day}${status === 'available' ? ', appointments available' : status === 'unavailable' ? ', unavailable' : ''}` : "Empty day"}
-                                aria-pressed={isSameDay(selectedDate, day)}
-                                className={cn(
-                                    "relative aspect-square min-h-11 rounded-[8px] border p-2 text-sm font-medium transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#B8754E]",
-                                    day === null && "invisible",
-                                    !isDateDisabled(day) && "cursor-pointer border-[#EADFD5] bg-[#FFFCF8] text-[#2C1810] hover:-translate-y-0.5 hover:border-[#B8754E] hover:bg-[#F8EFE7] hover:shadow-sm",
-                                    isDateDisabled(day) && "cursor-not-allowed border-[#F1EBE5] bg-[#FBF8F4]/70 text-[#D1C8C0]",
-                                    isToday(day) && !isSameDay(selectedDate, day) && "ring-1 ring-inset ring-[#A58D7C] font-semibold",
-                                    isSameDay(selectedDate, day) && "border-[#2C1810] bg-[#FFFDF9] text-[#2C1810] ring-2 ring-[#2C1810] ring-offset-1 shadow-sm"
-                                )}
+                                type="button"
+                                onClick={goToPreviousMonth}
+                                disabled={!canGoToPreviousMonth()}
+                                className={cn("flex h-11 w-11 items-center justify-center hover:bg-[#F3EAE2] disabled:pointer-events-none disabled:opacity-25", FOCUS)}
+                                aria-label="Previous month"
                             >
-                                {day}
-                                {status === "loading" && day && (
-                                    <span className="absolute bottom-1.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-neutral-300 animate-pulse" />
-                                )}
-                                {status === "available" && day && !isSameDay(selectedDate, day) && (
-                                    <span className="absolute bottom-1.5 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-[#B7602E]" />
-                                )}
+                                <ChevronLeft className="h-5 w-5" />
                             </button>
-                        )})}
-                    </div>
-                    <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[#EEE3DA] pt-5 text-[11px] text-[#76675E]">
-                        <span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-[#B7602E]" /> Available</span>
-                        <span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-[#DED7D0]" /> Fully booked or closed</span>
-                    </div>
-                </div>
-            )}
-
-            {/* Time Selection */}
-            {step === "time" && (
-                <div className="h-[430px] space-y-7 overflow-y-auto p-8 sm:h-[580px]">
-                    {loading ? (
-                        <div className="space-y-4">
-                            <div className="flex items-center gap-2 text-[#8B735F]">
-                                <Loader2 className="h-4 w-4 animate-spin text-[#B0633E]" />
-                                <span className="text-xs tracking-wide">Loading available times...</span>
-                            </div>
-                            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                                {[1, 2, 3, 4, 5, 6].map((i) => (
-                                    <div key={i} className="h-12 animate-pulse rounded-[4px] border border-[#EEE3DA] bg-[#FBF7F2]" />
-                                ))}
-                            </div>
-                        </div>
-                    ) : error ? (
-                        <div className="flex flex-col items-center justify-center py-12">
-                            <p className="text-xs text-[#76675E] text-center max-w-md mb-4 tracking-wide">We couldn't load available times. Please try again.</p>
-                            <Button
-                                onClick={() => {
-                                    setError(null);
-                                    if (selectedDate) fetchAvailableSlots(selectedDate);
-                                }}
-                                variant="ghost"
-                                className="border border-[#B8754E] text-xs tracking-wide text-[#8E4E30] hover:bg-[#F4E9E0]"
+                            <h2 className="text-xl font-semibold text-[#2C1810]" aria-live="polite">
+                                {MONTHS[currentDate.getMonth()]} {currentDate.getFullYear()}
+                            </h2>
+                            <button
+                                type="button"
+                                onClick={goToNextMonth}
+                                className={cn("flex h-11 w-11 items-center justify-center hover:bg-[#F3EAE2]", FOCUS)}
+                                aria-label="Next month"
                             >
-                                Try again
-                            </Button>
+                                <ChevronRight className="h-5 w-5" />
+                            </button>
                         </div>
-                    ) : availableSlots.filter(slot => slot.available).length === 0 ? (
-                        <div className="flex flex-col items-center justify-center py-12">
-                            <p className="mb-1 text-xs font-medium tracking-wide text-[#4F4038]">No available times</p>
-                            <p className="mb-4 text-xs text-[#8B7B71]">
-                                This date is fully booked or the salon is closed.
+                        <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+                            {DAYS.map((day) => (
+                                <div key={day} className="py-1.5 text-center text-[15px] text-[#5F5854]">{day}</div>
+                            ))}
+                            {getDaysInMonth(currentDate).map((day, index) => {
+                                if (day === null) return <span key={index} aria-hidden="true" />;
+                                const status = dateAvailability[formatLocalDate(new Date(currentDate.getFullYear(), currentDate.getMonth(), day))];
+                                const disabled = isDateDisabled(day);
+                                const selected = isSameDay(selectedDate, day);
+                                return (
+                                    <button
+                                        key={index}
+                                        type="button"
+                                        onClick={() => handleDateSelect(day)}
+                                        disabled={disabled}
+                                        aria-label={`${MONTHS[currentDate.getMonth()]} ${day}${status === "available" ? ", appointments available" : status === "unavailable" ? ", unavailable" : ""}`}
+                                        aria-current={isToday(day) ? "date" : undefined}
+                                        aria-pressed={selected}
+                                        className={cn(
+                                            "h-11 border text-[17px] transition-colors sm:h-[50px]",
+                                            FOCUS,
+                                            disabled
+                                                ? "cursor-not-allowed border-transparent text-[#A39A93]"
+                                                : "border-[#BFA998] font-semibold text-[#2C1810] hover:bg-[#F3EAE2]",
+                                            !disabled && status === "loading" && "border-[#E9E0D9] font-normal text-[#746A63]",
+                                            selected && "border-[#2C1810] bg-[#2C1810] font-semibold text-white hover:bg-[#2C1810]"
+                                        )}
+                                    >
+                                        {day}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    <div ref={timesRef} className="scroll-mb-6">
+                        <h2 className="text-lg font-semibold text-[#2C1810] md:flex md:min-h-11 md:items-center" aria-live="polite">
+                            {selectedDate
+                                ? selectedDate.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })
+                                : "Choose a day to see times"}
+                        </h2>
+                        {!selectedDate ? (
+                            error && <p role="alert" className="mt-3 text-base text-red-700">{error}</p>
+                        ) : loading ? (
+                            <p role="status" className="mt-3 flex items-center gap-2 text-base text-[#5F5854]">
+                                <Loader2 className="h-4 w-4 animate-spin" /> Loading times
                             </p>
-                            <Button
-                                onClick={resetToDateSelection}
-                                variant="ghost"
-                                className="border border-[#B8754E] text-xs tracking-wide text-[#8E4E30] hover:bg-[#F4E9E0]"
-                            >
-                                Choose another date
-                            </Button>
-                        </div>
-                    ) : (
-                        <>
-                    {/* Morning */}
-                    {availableSlots.filter(slot => {
-                        const hour = parseInt(slot.time.split(':')[0]);
-                        const isPM = slot.time.includes('PM');
-                        const hour24 = isPM && hour !== 12 ? hour + 12 : (!isPM && hour === 12 ? 0 : hour);
-                        return hour24 < 12 && slot.available;
-                    }).length > 0 && (
-                        <fieldset className="space-y-3">
-                            <legend className="text-[10px] font-semibold uppercase tracking-[0.24em] text-[#B0633E]">Morning</legend>
-                            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                                {availableSlots.filter(slot => {
-                                    const hour = parseInt(slot.time.split(':')[0]);
-                                    const isPM = slot.time.includes('PM');
-                                    const hour24 = isPM && hour !== 12 ? hour + 12 : (!isPM && hour === 12 ? 0 : hour);
-                                    return hour24 < 12 && slot.available;
-                                }).map((slot, index) => (
+                        ) : error ? (
+                            <div className="mt-3 text-base text-[#5F5854]">
+                                <p role="alert">We couldn&apos;t load the times for this day.</p>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setError(null);
+                                        fetchAvailableSlots(selectedDate);
+                                    }}
+                                    className={cn("mt-1 min-h-11", LINK, FOCUS)}
+                                >
+                                    Try again
+                                </button>
+                            </div>
+                        ) : openSlots.length === 0 ? (
+                            <p className="mt-3 text-base text-[#5F5854]">No times left on this day. Please choose another day.</p>
+                        ) : (
+                            <div className="mt-3 grid grid-cols-2 gap-2.5">
+                                {openSlots.map((slot) => (
                                     <button
-                                        key={index}
+                                        key={slot.time}
+                                        type="button"
                                         onClick={() => handleTimeSelect(slot.time)}
                                         aria-label={`${slot.time} available`}
                                         aria-pressed={selectedTime === slot.time}
                                         className={cn(
-                                            "rounded-[4px] border px-4 py-3 text-xs font-medium tracking-wide transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#B8754E]",
-                                            "cursor-pointer border-[#D9C4B3] bg-[#FFFDF9] text-[#4F4038] hover:border-[#B8754E] hover:bg-[#F8EFE7]",
-                                            selectedTime === slot.time && "border-[#2C1810] bg-[#2C1810] text-[#FFF8EF] hover:bg-[#2C1810]"
+                                            "min-h-[50px] whitespace-nowrap border border-[#BFA998] text-[17px] font-semibold text-[#2C1810] transition-colors hover:bg-[#F3EAE2]",
+                                            FOCUS,
+                                            selectedTime === slot.time && "border-[#2C1810] bg-[#2C1810] text-white hover:bg-[#2C1810]"
                                         )}
                                     >
                                         {slot.time}
                                     </button>
                                 ))}
                             </div>
-                        </fieldset>
-                    )}
-
-                    {/* Afternoon */}
-                    {availableSlots.filter(slot => {
-                        const hour = parseInt(slot.time.split(':')[0]);
-                        const isPM = slot.time.includes('PM');
-                        const hour24 = isPM && hour !== 12 ? hour + 12 : (!isPM && hour === 12 ? 0 : hour);
-                        return hour24 >= 12 && hour24 < 17 && slot.available;
-                    }).length > 0 && (
-                        <fieldset className="space-y-3">
-                            <legend className="text-[10px] font-semibold uppercase tracking-[0.24em] text-[#B0633E]">Afternoon</legend>
-                            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                                {availableSlots.filter(slot => {
-                                    const hour = parseInt(slot.time.split(':')[0]);
-                                    const isPM = slot.time.includes('PM');
-                                    const hour24 = isPM && hour !== 12 ? hour + 12 : (!isPM && hour === 12 ? 0 : hour);
-                                    return hour24 >= 12 && hour24 < 17 && slot.available;
-                                }).map((slot, index) => (
-                                    <button
-                                        key={index}
-                                        onClick={() => handleTimeSelect(slot.time)}
-                                        aria-label={`${slot.time} available`}
-                                        aria-pressed={selectedTime === slot.time}
-                                        className={cn(
-                                            "rounded-[4px] border px-4 py-3 text-xs font-medium tracking-wide transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#B8754E]",
-                                            "cursor-pointer border-[#D9C4B3] bg-[#FFFDF9] text-[#4F4038] hover:border-[#B8754E] hover:bg-[#F8EFE7]",
-                                            selectedTime === slot.time && "border-[#2C1810] bg-[#2C1810] text-[#FFF8EF] hover:bg-[#2C1810]"
-                                        )}
-                                    >
-                                        {slot.time}
-                                    </button>
-                                ))}
-                            </div>
-                        </fieldset>
-                    )}
-
-                    {/* Evening */}
-                    {availableSlots.filter(slot => {
-                        const hour = parseInt(slot.time.split(':')[0]);
-                        const isPM = slot.time.includes('PM');
-                        const hour24 = isPM && hour !== 12 ? hour + 12 : (!isPM && hour === 12 ? 0 : hour);
-                        return hour24 >= 17 && slot.available;
-                    }).length > 0 && (
-                        <fieldset className="space-y-3">
-                            <legend className="text-[10px] font-semibold uppercase tracking-[0.24em] text-[#B0633E]">Evening</legend>
-                            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                                {availableSlots.filter(slot => {
-                                    const hour = parseInt(slot.time.split(':')[0]);
-                                    const isPM = slot.time.includes('PM');
-                                    const hour24 = isPM && hour !== 12 ? hour + 12 : (!isPM && hour === 12 ? 0 : hour);
-                                    return hour24 >= 17 && slot.available;
-                                }).map((slot, index) => (
-                                    <button
-                                        key={index}
-                                        onClick={() => handleTimeSelect(slot.time)}
-                                        aria-label={`${slot.time} available`}
-                                        aria-pressed={selectedTime === slot.time}
-                                        className={cn(
-                                            "rounded-[4px] border px-4 py-3 text-xs font-medium tracking-wide transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#B8754E]",
-                                            "cursor-pointer border-[#D9C4B3] bg-[#FFFDF9] text-[#4F4038] hover:border-[#B8754E] hover:bg-[#F8EFE7]",
-                                            selectedTime === slot.time && "border-[#2C1810] bg-[#2C1810] text-[#FFF8EF] hover:bg-[#2C1810]"
-                                        )}
-                                    >
-                                        {slot.time}
-                                    </button>
-                                ))}
-                            </div>
-                        </fieldset>
-                    )}
-                    </>
-                    )}
+                        )}
+                        <p className="mt-4 text-base leading-snug text-[#5F5854]">All times are San Antonio Central Time.</p>
+                    </div>
                 </div>
             )}
 
             {/* Details Form */}
             {step === "details" && (
-                <form onSubmit={handleSubmit} className="h-[430px] space-y-5 overflow-y-auto p-8 sm:h-[580px]">
-                    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                        <div>
-                            <label className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#665850]">
-                                <User className="h-4 w-4 text-[#B0633E]" />
-                                First Name
-                            </label>
-                            <Input
-                                type="text"
-                                required
-                                value={formData.firstName}
-                                onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
-                                placeholder="First name"
-                                className="h-12 rounded-[4px] border-[#D9C4B3] bg-[#FFFDF9] text-[#2C1810] focus:border-[#B8754E] focus:ring-[#B8754E]"
-                            />
-                        </div>
-                        <div>
-                            <label className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.18em] text-[#665850]">
-                                Last Name
-                            </label>
-                            <Input
-                                type="text"
-                                required
-                                value={formData.lastName}
-                                onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
-                                placeholder="Last name"
-                                className="h-12 rounded-[4px] border-[#D9C4B3] bg-[#FFFDF9] text-[#2C1810] focus:border-[#B8754E] focus:ring-[#B8754E]"
-                            />
-                        </div>
-                    </div>
-
-                    <div>
-                        <label className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#665850]">
-                            <Mail className="h-4 w-4 text-[#B0633E]" />
-                            Email Address
+                <form onSubmit={handleSubmit} className={cn(CARD, "space-y-4")}>
+                    <button type="button" onClick={resetToTimeSelection} disabled={isSubmitting} className={cn("-mt-1 min-h-11 text-base text-[#4D4540] disabled:opacity-40", LINK, FOCUS)}>
+                        Back
+                    </button>
+                    <div className="grid gap-4 text-base font-semibold text-[#2C1810] sm:grid-cols-2">
+                        <label>
+                            First name
+                            <Input type="text" required autoComplete="given-name" value={formData.firstName} onChange={(e) => setFormData({ ...formData, firstName: e.target.value })} className={FIELD} />
                         </label>
-                        <Input
-                            type="email"
-                            required
-                            value={formData.email}
-                            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                            placeholder="your@email.com"
-                            className="h-12 rounded-[4px] border-[#D9C4B3] bg-[#FFFDF9] text-[#2C1810] focus:border-[#B8754E] focus:ring-[#B8754E]"
-                        />
-                    </div>
-
-                    <div>
-                        <label className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#665850]">
-                            <Phone className="h-4 w-4 text-[#B0633E]" />
-                            Phone Number
+                        <label>
+                            Last name
+                            <Input type="text" required autoComplete="family-name" value={formData.lastName} onChange={(e) => setFormData({ ...formData, lastName: e.target.value })} className={FIELD} />
                         </label>
-                        <Input
-                            type="tel"
-                            required
-                            value={formData.phoneNumber}
-                            onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
-                            placeholder="+1 (555) 123-4567"
-                            className="h-12 rounded-[4px] border-[#D9C4B3] bg-[#FFFDF9] text-[#2C1810] focus:border-[#B8754E] focus:ring-[#B8754E]"
-                        />
-                    </div>
-
-                    <div>
-                        <label htmlFor="booking-notes" className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.18em] text-[#665850]">
-                            Note for your stylist <span className="normal-case tracking-normal text-[#8A7A70]">(optional)</span>
+                        <label>
+                            Email
+                            <Input type="email" required autoComplete="email" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} className={FIELD} />
                         </label>
+                        <label>
+                            Phone
+                            <Input type="tel" required autoComplete="tel" value={formData.phoneNumber} onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })} className={FIELD} />
+                        </label>
+                    </div>
+                    <div>
+                        <label htmlFor="booking-notes" className="text-base font-semibold text-[#2C1810]">Note for your stylist (optional)</label>
                         <textarea
                             id="booking-notes"
                             value={formData.notes}
                             maxLength={1000}
-                            rows={4}
+                            rows={3}
                             onChange={(event) => setFormData({ ...formData, notes: event.target.value })}
-                            placeholder="Share anything you would like us to know about your appointment."
-                            className="min-h-24 w-full resize-y rounded-[4px] border border-[#D9C4B3] bg-[#FFFDF9] px-3 py-3 text-sm text-[#2C1810] outline-none transition placeholder:text-[#9A8B82] focus:border-[#B8754E] focus:ring-2 focus:ring-[#B8754E]/20"
+                            className="mt-1.5 block min-h-20 w-full resize-y border border-[#BFA998] bg-white px-3 py-3 text-[17px] text-[#2C1810] outline-none focus:border-[#2C1810] focus:ring-1 focus:ring-[#2C1810]"
                         />
-                        <p className="mt-1 text-right text-xs text-[#8A7A70]">{formData.notes.length}/1000</p>
+                        {formData.notes.length > 800 && <p className="mt-1 text-right text-base text-[#5F5854]">{formData.notes.length}/1000</p>}
                     </div>
 
-                    <section className="border border-[#D9C4B3] bg-[#FCF7F1] p-4" aria-labelledby="booking-policy-consent">
-                        <div className="flex items-center gap-2 text-[#B0633E]">
-                            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                            <h4 id="booking-policy-consent" className="text-[10px] font-semibold uppercase tracking-[0.22em]">Booking Policies</h4>
-                        </div>
-                        <label className="mt-3 flex cursor-pointer items-start gap-3 text-sm leading-6 text-[#4F4038]">
-                            <input
-                                type="checkbox"
-                                checked={policyAccepted}
-                                onChange={(event) => {
-                                    setPolicyAccepted(event.target.checked);
-                                    if (event.target.checked) setError(null);
+                    <label className="flex cursor-pointer items-start gap-3 text-base leading-normal text-[#4D4540]">
+                        <input
+                            type="checkbox"
+                            checked={policyAccepted}
+                            onChange={(event) => {
+                                setPolicyAccepted(event.target.checked);
+                                if (event.target.checked) setError(null);
+                            }}
+                            className="mt-0.5 h-[22px] w-[22px] flex-shrink-0 accent-[#2C1810]"
+                            required
+                        />
+                        <span>
+                            I have read and agree to AH Braiding Salon’s Booking Policies.{" "}
+                            <button
+                                type="button"
+                                onClick={(event) => {
+                                    event.preventDefault();
+                                    setPolicyModalOpen(true);
                                 }}
-                                className="mt-1 h-5 w-5 flex-shrink-0 rounded-sm border-[#BBA18E] text-[#2C1810] focus:ring-[#B8754E]"
-                                required
-                            />
-                            <span>
-                                I have read and agree to AH Braiding Salon’s Booking Policies.{" "}
-                                <button
-                                    type="button"
-                                    onClick={(event) => {
-                                        event.preventDefault();
-                                        setPolicyModalOpen(true);
-                                    }}
-                                    className="font-medium text-[#A25735] underline decoration-[#B8754E] underline-offset-4 hover:text-[#2C1810]"
-                                >
-                                    View full policies
-                                </button>
-                            </span>
-                        </label>
-                    </section>
+                                className={cn(LINK, FOCUS)}
+                            >
+                                View full policies
+                            </button>
+                        </span>
+                    </label>
 
-                    <section className="border border-[#D9C4B3] bg-white p-4" aria-labelledby="sms-consent">
-                        <label className="flex cursor-pointer items-start gap-3 text-sm leading-6 text-[#4F4038]">
-                            <input
-                                type="checkbox"
-                                checked={smsConsentAccepted}
-                                onChange={(event) => setSmsConsentAccepted(event.target.checked)}
-                                className="mt-1 h-5 w-5 flex-shrink-0 rounded-sm border-[#BBA18E] text-[#2C1810] focus:ring-[#B8754E]"
-                            />
-                            <span id="sms-consent">
+                    <label className="flex cursor-pointer items-start gap-3 text-base leading-normal text-[#4D4540]">
+                        <input
+                            type="checkbox"
+                            checked={smsConsentAccepted}
+                            onChange={(event) => setSmsConsentAccepted(event.target.checked)}
+                            className="mt-0.5 h-[22px] w-[22px] flex-shrink-0 accent-[#2C1810]"
+                        />
+                        <span id="sms-consent">
                                 I agree to receive transactional SMS messages from AH Braiding about my appointments. Message frequency varies. Message and data rates may apply. Reply HELP for help or STOP to opt out. Stopping texts does not cancel an appointment. Consent is not a condition of purchase. View our{" "}
-                                <a href="/privacy" target="_blank" className="font-medium text-[#A25735] underline underline-offset-4">Privacy Policy</a>{" "}
-                                and{" "}<a href="/terms" target="_blank" className="font-medium text-[#A25735] underline underline-offset-4">Terms &amp; Conditions</a>.
+                                <a href="/privacy" target="_blank" className={LINK}>Privacy Policy</a>{" "}
+                                and{" "}<a href="/terms" target="_blank" className={LINK}>Terms &amp; Conditions</a>.
                             </span>
-                        </label>
-                    </section>
+                    </label>
 
                     {error && step === "details" && (
-                        <p role="alert" className="text-xs text-red-700">{error}</p>
+                        <p role="alert" className="text-base text-red-700">{error}</p>
                     )}
 
                     <Button
                         type="submit"
                         disabled={loading || isSubmitting || !policyAccepted}
-                        className="w-full rounded-none bg-[#2C1810] hover:bg-[#45271B] text-white px-6 py-3 text-xs font-medium uppercase tracking-[0.25em] transition disabled:cursor-not-allowed disabled:bg-[#D8CFC8] disabled:text-[#8E8178]"
+                        className="h-auto min-h-[54px] w-full rounded-none bg-[#2C1810] px-6 text-[17px] font-semibold text-white hover:bg-[#45271B] disabled:cursor-not-allowed disabled:bg-[#E3DAD3] disabled:text-[#5F5854] disabled:opacity-100"
                     >
                         {loading || isSubmitting ? (
                             <>
@@ -1136,7 +925,7 @@ export default function BookingCalendar({
                                 Confirming...
                             </>
                         ) : (
-                            depositAmountCents === 0 ? "Submit Appointment Request" : "Continue to Payment"
+                            depositAmountCents === 0 ? "Request my appointment" : "Continue to payment"
                         )}
                     </Button>
                 </form>
@@ -1144,7 +933,7 @@ export default function BookingCalendar({
 
             {/* Payment Step */}
             {step === "payment" && stripePromise && paymentClientSecret && (
-                <div className="p-6">
+                <div className={CARD}>
                     <Elements
                         stripe={stripePromise}
                         options={{
@@ -1176,14 +965,17 @@ export default function BookingCalendar({
             )}
 
             {step === "payment" && !stripePromise && (
-                <div className="p-6 text-center text-sm text-red-700">
+                <div className={cn(CARD, "text-center text-base text-red-700")}>
                     Payments are temporarily unavailable. Please contact the salon or try again later.
+                    <button type="button" onClick={() => setStep("details")} className={cn("mx-auto mt-2 block min-h-11 text-[#4D4540]", LINK, FOCUS)}>
+                        Back
+                    </button>
                 </div>
             )}
 
             {/* Success Step */}
             {step === "success" && (
-                <div className="p-8 text-center">
+                <div className={cn(CARD, "text-center")}>
                     <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
                         <svg className="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
@@ -1218,6 +1010,10 @@ export default function BookingCalendar({
                             setConfirmationNumber(null);
                             setPolicyAccepted(false);
                             setSmsConsentAccepted(false);
+                            requestedSlot.current = null;
+                            setPaymentClientSecret(null);
+                            onDateSelected?.(null);
+                            onTimeSelected?.(null);
                             setStep("date");
                         }}
                         className="w-full rounded-none bg-neutral-900 hover:bg-neutral-800 text-white px-6 py-3 text-xs font-medium uppercase tracking-[0.25em] transition"

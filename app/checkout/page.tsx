@@ -1,8 +1,8 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { AlertCircle, CalendarDays } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import BookingCalendar from "@/components/BookingCalendar";
@@ -71,7 +71,6 @@ function CheckoutContent() {
         ? String(Number(basePrice.replace(/[^0-9.]/g, "")) + Number((authoritativeService?.knotlessPriceAdjustment || "0").replace(/[^0-9.]/g, "")))
         : basePrice;
     const price = quote?.servicePrice ?? fallbackPrice;
-    const description = authoritativeService?.description || "";
     const texture = searchParams.get("texture") || "";
     const image = toProxyUrl(
         selectedOption?.imageUrl
@@ -84,12 +83,27 @@ function CheckoutContent() {
     const depositAmountCents = quote?.depositCents ?? 0;
     const depositAmount = depositAmountCents / 100;
     const remainingBalance = (quote?.remainingBalanceCents ?? 0) / 100;
-    const formatCurrency = (value: number) => `$${value.toFixed(2)}`;
-    const activeProgressStep = bookingStep === "date" || bookingStep === "time"
-        ? 2
-        : bookingStep === "details"
-            ? 3
-            : 4;
+    const formatCurrency = (value: number) => `$${Number.isInteger(value) ? value : value.toFixed(2)}`;
+    const dayLabel = selectedDate?.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) || "";
+    const totalSteps = depositAmountCents > 0 ? 3 : 2;
+    const stepNumber = bookingStep === "details" ? 2 : bookingStep === "payment" ? 3 : 1;
+    const heading = {
+        date: "Choose a day and time",
+        time: "Choose a day and time",
+        details: "Your details",
+        payment: "Pay your deposit",
+        success: "Your appointment",
+    }[bookingStep];
+    const headingRef = useRef<HTMLHeadingElement>(null);
+    const previousHeading = useRef(heading);
+
+    // Each new step starts at the top of the page.
+    useEffect(() => {
+        if (previousHeading.current === heading) return;
+        previousHeading.current = heading;
+        window.scrollTo({ top: 0 });
+        headingRef.current?.focus({ preventScroll: true });
+    }, [heading]);
 
     const changeService = () => {
         if (categorySlug && subcategorySlug) {
@@ -150,7 +164,8 @@ function CheckoutContent() {
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === "Escape") {
+            // Escape closes an open window (such as the policies) before it leaves the page.
+            if (e.key === "Escape" && !document.querySelector('[role="dialog"]')) {
                 router.back();
             }
         };
@@ -164,211 +179,95 @@ function CheckoutContent() {
     return (
         <>
             <Navbar />
-            <section className="relative isolate overflow-hidden bg-[#FBF7F1] pb-16 pt-6 text-neutral-900 md:pb-20 md:pt-7">
-                <img
-                    src="/checkout/checkout-hero.png"
-                    alt=""
-                    aria-hidden="true"
-                    className="absolute inset-0 -z-30 h-full w-full scale-[1.01] object-cover object-center opacity-90"
-                />
-                <div className="absolute inset-0 -z-20 bg-[#FBF7F1]/25" aria-hidden="true" />
-                <div
-                    className="absolute inset-0 -z-10 bg-gradient-to-b from-[#FFFDF9]/15 via-[#FBF7F1]/25 to-[#FBF7F1]/65"
-                    aria-hidden="true"
-                />
-
-                <div className="container relative z-10 mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-                    <ol className="mx-auto mb-6 grid max-w-3xl grid-cols-4" aria-label="Booking progress">
-                        {["Style", "Date & Time", "Details", "Payment"].map((label, index) => {
-                            const stepNumber = index + 1;
-                            const isActive = activeProgressStep === stepNumber;
-                            const isComplete = activeProgressStep > stepNumber;
-                            return (
-                                <li key={label} className="relative flex flex-col items-center text-center">
-                                    {index > 0 && (
-                                        <span className="absolute right-1/2 top-4 h-px w-full bg-[#D8C3B1]" aria-hidden="true" />
-                                    )}
-                                    <span
-                                        className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full border text-xs font-semibold ${
-                                            isActive
-                                                ? "border-[#B8754E] bg-[#B8754E] text-white ring-2 ring-[#E8D5C5]"
-                                                : isComplete
-                                                    ? "border-[#A58D7C] bg-[#FBF7F1] text-[#2C1810]"
-                                                    : "border-[#CDB9A9] bg-[#FBF7F1] text-[#76675E]"
-                                        }`}
-                                    >
-                                        {stepNumber}
-                                    </span>
-                                    <span className={`mt-2 text-[9px] font-semibold uppercase tracking-[0.16em] sm:text-[10px] ${
-                                        isActive ? "text-[#A25735]" : "text-[#665850]"
-                                    }`}>
-                                        {label}
-                                    </span>
-                                </li>
-                            );
-                        })}
-                    </ol>
-                    <div className="text-center">
-                        <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.38em] text-[#A25735] sm:text-xs">
-                            Book Your Appointment
-                        </p>
-                        <h1 className="text-4xl font-light leading-tight tracking-[0.025em] text-[#2C1810] md:text-5xl lg:text-[3.25rem]">
-                            <span className="font-serif">Complete Your Appointment</span>
+            <main className="min-h-[70vh] bg-[#F6F5F1] pb-16 pt-5 text-[#2C1810] md:pb-24 md:pt-8">
+                <div className="mx-auto max-w-[1100px] px-4 sm:px-6 lg:px-8">
+                    <div className="mb-4 md:mb-6">
+                        {bookingStep !== "success" && <p className="mb-1 text-base text-[#5F5854]">Step {stepNumber} of {totalSteps}</p>}
+                        <h1 ref={headingRef} tabIndex={-1} className="font-[family-name:var(--font-playfair)] text-[30px] font-normal leading-[1.15] outline-none md:text-[40px]">
+                            {heading}
                         </h1>
-                        <p className="mx-auto mt-3 max-w-3xl text-sm font-light leading-relaxed tracking-[0.04em] text-[#665850] md:text-[16px]">
-                          Review your selection, choose a date, and continue to payment.
-                        </p>
-                        <div className="mx-auto mt-4 flex max-w-[280px] items-center gap-3" aria-hidden="true">
-                            <span className="h-px flex-1 bg-[#D9C2B1]" />
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#B8754E]" />
-                            <span className="h-px flex-1 bg-[#D9C2B1]" />
-                        </div>
                     </div>
-                </div>
 
-                <svg
-                    className="pointer-events-none absolute -bottom-[44px] left-0 h-16 w-full"
-                    viewBox="0 0 1440 96"
-                    preserveAspectRatio="none"
-                    aria-hidden="true"
-                >
-                    <path
-                        d="M0 5 Q720 52 1440 5 L1440 96 L0 96 Z"
-                        fill="#FBF7F1"
-                    />
-                    <path
-                        d="M0 5 Q720 52 1440 5"
-                        fill="none"
-                        stroke="#DEC8B8"
-                        strokeWidth="1"
-                    />
-                </svg>
-            </section>
-
-            <section className="relative z-20 min-h-[70vh] bg-transparent pb-24 pt-6 md:pb-32">
-                <div className="container mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-                    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                        {/* Left Column - Appointment Summary */}
-                        <div className="space-y-6 lg:sticky lg:top-24 lg:h-full">
-                            {/* Appointment Summary Card */}
-                            <div className="border border-[#D9C4B3] bg-[#FFFDF9] p-6 shadow-[0_10px_30px_rgba(44,24,16,0.06)] sm:p-7 lg:h-full">
-                                {/* Header */}
-                                <div className="mb-6 flex items-center gap-3 border-b border-[#E9DDD3] pb-5">
-                                    <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[#D9C4B3] bg-[#F8EFE7]">
-                                        <CalendarDays className="h-5 w-5 text-[#B0633E]" />
-                                    </div>
-                                    <h2 className="text-xs font-semibold uppercase tracking-[0.22em] text-[#2C1810]">
-                                        Appointment Summary
-                                    </h2>
-                                </div>
-
-                                {/* Service Info */}
-                                <div className="mb-5 flex gap-5 border-b border-[#E9DDD3] pb-6">
-                                    <div className="h-36 w-36 flex-shrink-0 overflow-hidden rounded-[6px] bg-[#F5ECE3] sm:h-44 sm:w-44">
-                                        {image ? (
-                                            <img
-                                                src={image}
-                                                alt={styleName}
-                                                className="w-full h-full object-cover"
-                                                onError={(e) => {
-                                                    console.error("Image failed to load:", image);
-                                                    e.currentTarget.style.display = 'none';
-                                                }}
-                                            />
-                                        ) : (
-                                            <div className="w-full h-full bg-gradient-to-br from-neutral-200 via-neutral-100 to-neutral-300" />
-                                        )}
-                                    </div>
-                                    <div className="flex min-w-0 flex-1 flex-col">
-                                        <h3 className="font-serif text-2xl leading-tight text-[#2C1810]">{styleName}</h3>
+                    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_310px] lg:gap-6">
+                        <section aria-label="Your booking" className="border border-[#D9CCC3] bg-white lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1 lg:p-6">
+                            <div className="flex items-center gap-3.5 p-3 lg:items-start lg:p-0">
+                                {image && (
+                                    <img
+                                        src={image}
+                                        alt={styleName}
+                                        className="h-[76px] w-16 flex-shrink-0 object-cover lg:h-24 lg:w-20"
+                                        onError={(e) => { e.currentTarget.style.display = "none"; }}
+                                    />
+                                )}
+                                <div className="min-w-0">
+                                    <h2 className="font-[family-name:var(--font-playfair)] text-[22px] leading-tight lg:text-2xl">{styleName}</h2>
+                                    <p className="mt-0.5 text-base text-[#5F5854]">{[serviceName !== styleName && serviceName, lengthLabel].filter(Boolean).join(", ")}</p>
+                                    {bookingStep !== "success" && (
                                         <button
                                             type="button"
                                             onClick={changeService}
-                                            className="mt-3 w-fit text-xs font-medium text-[#A25735] underline decoration-[#B8754E] underline-offset-4 transition hover:text-[#2C1810]"
+                                            className="min-h-8 text-base text-[#4D4540] underline decoration-1 underline-offset-4 hover:text-[#2C1810] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2C1810] lg:min-h-11"
                                         >
-                                            Edit selection
+                                            Change style
                                         </button>
-                                        <div className="mt-auto space-y-3">
-                                            {serviceName && (
-                                                <div className="flex items-center justify-between border-b border-[#EEE3DA] pb-2">
-                                                    <span className="text-xs tracking-wide text-[#76675E]">{authoritativeService.pricingMode === "FIXED" && !authoritativeService.lengthOptions?.length ? "Service" : "Size"}</span>
-                                                    <span className="text-sm font-medium text-[#2C1810]">{serviceName}</span>
-                                                </div>
-                                            )}
-                                            {lengthLabel && (
-                                                <div className="flex items-center justify-between">
-                                                    <span className="text-xs tracking-wide text-[#76675E]">Length</span>
-                                                    <span className="text-sm font-medium text-[#2C1810]">{lengthLabel}</span>
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Selected Date/Time */}
-                                <div className="space-y-1 border-b border-[#E9DDD3] pb-4">
-                                    <div className="flex items-center justify-between px-1 py-3">
-                                        <span className="text-xs tracking-wide text-[#76675E]">Selected Date</span>
-                                        <span className="text-sm font-medium text-[#2C1810]">
-                                            {selectedDate ? selectedDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) : 'Not selected'}
-                                        </span>
-                                    </div>
-                                    <div className="flex items-center justify-between px-1 py-3">
-                                        <span className="text-xs tracking-wide text-[#76675E]">Selected Time</span>
-                                        <span className="text-sm font-medium text-[#2C1810]">
-                                            {selectedTime || 'Not selected'}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                {/* Price Breakdown */}
-                                <div className="space-y-1 pt-3">
-                                    {quote.addOns?.length > 0 && <div className="mb-2 border-b border-[#E9DDD3] pb-3"><p className="px-1 pb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#8E4E30]">Add-ons</p>{quote.addOns.map(addOn => <div key={addOn.id} className="flex items-center justify-between px-1 py-2"><span className="text-sm text-[#4F4038]">{addOn.name}{addOn.confirmationRequired ? <small className="ml-1 text-[#8E7568]">(confirmed later)</small> : null}</span><span className="text-sm font-medium text-[#2C1810]">{addOn.pricingMode === "STARTING_AT" ? "From " : "+"}{formatCurrency(addOn.advertisedPriceCents / 100)}</span></div>)}</div>}
-                                    <div className="flex items-center justify-between px-1 py-3">
-                                        <span className="text-sm font-medium tracking-wide text-[#4F4038]">Total Price</span>
-                                        <span className="font-semibold text-[#2C1810]">
-                                            {formatCurrency(numericPrice)}
-                                        </span>
-                                    </div>
-
-                                    <div className="flex items-center justify-between rounded-[4px] border border-[#E2CDBB] bg-[#F8EFE7] px-3 py-3">
-                                        <span className="text-sm font-medium text-[#8E4E30]">Deposit Today</span>
-                                        <span className="font-semibold text-[#8E4E30]">{formatCurrency(depositAmount)}</span>
-                                    </div>
-
-                                    <div className="flex items-center justify-between px-1 py-3">
-                                        <span className="text-sm font-medium tracking-wide text-[#4F4038]">Remaining Balance</span>
-                                        <span className="font-semibold text-[#2C1810]">{formatCurrency(remainingBalance)}</span>
-                                    </div>
+                                    )}
                                 </div>
                             </div>
 
-</div>
-                        {/* Right Column - Embedded Calendar */}
-                        <div className="flex h-full flex-col">
-                            <div className="h-full rounded-sm shadow-[0_4px_20px_rgb(0,0,0,0.06)]">
-                                <BookingCalendar
-                                    className="h-full"
-                                    serviceName={styleName}
-                                    serviceSize={serviceName}
-                                    serviceLength={lengthLabel}
-                                    servicePrice={price}
-                                    serviceId={serviceId}
-                                    lengthOptionId={lengthOptionId}
-                                    selectedTexture={texture}
-                                    selectedFoundation={foundation}
-                                    depositAmountCents={depositAmountCents}
-                                    quoteToken={quote.quoteToken}
-                                    onDateSelected={setSelectedDate}
-                                    onTimeSelected={setSelectedTime}
-                                    onStepChange={setBookingStep}
-                                    onBookingComplete={() => undefined}
-                                />
-                            </div>
-                        </div>
+                            <dl className="border-t border-[#D9CCC3] px-4 py-2 text-[17px] lg:mt-4 lg:border-t-0 lg:p-0 [&>div]:flex [&>div]:justify-between [&>div]:gap-3 [&>div]:py-1 lg:[&>div]:py-[7px] [&_dd]:text-right [&_dt]:text-[#5F5854]" aria-live="polite">
+                                <div className="lg:hidden!">
+                                    <dt>Day and time</dt>
+                                    <dd className={dayLabel ? "font-semibold" : "text-[#5F5854]"}>{dayLabel ? [dayLabel, selectedTime].filter(Boolean).join(", ") : "Not chosen"}</dd>
+                                </div>
+                                <div className="max-lg:hidden!">
+                                    <dt>Day</dt>
+                                    <dd className={dayLabel ? "font-semibold" : "text-[#5F5854]"}>{dayLabel || "Not chosen"}</dd>
+                                </div>
+                                <div className="max-lg:hidden!">
+                                    <dt>Time</dt>
+                                    <dd className={selectedTime ? "font-semibold" : "text-[#5F5854]"}>{selectedTime || "Not chosen"}</dd>
+                                </div>
+                                {quote.addOns?.map(addOn => (
+                                    <div key={addOn.id}>
+                                        <dt>{addOn.name}{addOn.confirmationRequired ? " (confirmed later)" : ""}</dt>
+                                        <dd className="whitespace-nowrap font-semibold">{addOn.pricingMode === "STARTING_AT" ? "From " : "+"}{formatCurrency(addOn.advertisedPriceCents / 100)}</dd>
+                                    </div>
+                                ))}
+                                <div>
+                                    <dt>Total</dt>
+                                    <dd className="font-semibold">{formatCurrency(numericPrice)}</dd>
+                                </div>
+                                <div className="-mx-2.5 bg-[#F3EAE2] px-2.5 py-[7px]! font-semibold lg:py-2.5!">
+                                    <dt className="text-[#2C1810]!">Deposit</dt>
+                                    <dd>{formatCurrency(depositAmount)}</dd>
+                                </div>
+                                <div>
+                                    <dt>Remaining</dt>
+                                    <dd className="font-semibold">{formatCurrency(remainingBalance)}</dd>
+                                </div>
+                            </dl>
+                        </section>
+
+                        <BookingCalendar
+                            className="min-w-0 lg:col-start-1 lg:row-start-1"
+                            serviceName={styleName}
+                            serviceSize={serviceName}
+                            serviceLength={lengthLabel}
+                            servicePrice={price}
+                            serviceId={serviceId}
+                            lengthOptionId={lengthOptionId}
+                            selectedTexture={texture}
+                            selectedFoundation={foundation}
+                            depositAmountCents={depositAmountCents}
+                            quoteToken={quote.quoteToken}
+                            onDateSelected={setSelectedDate}
+                            onTimeSelected={setSelectedTime}
+                            onStepChange={setBookingStep}
+                            onBookingComplete={() => undefined}
+                        />
                     </div>
                 </div>
-            </section>
+            </main>
 
             <FooterWrapper />
         </>
