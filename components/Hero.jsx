@@ -99,10 +99,9 @@ export default function Hero({ videoSrc, useVideo, previewImages = /** @type {an
         </motion.div>
 
         {/* Media Section - Video or Image Carousel */}
-        <div className="relative h-[400px] sm:h-[500px] md:flex md:flex-1 md:h-auto md:items-center md:justify-center bg-[#F6F5F1] md:p-0 overflow-hidden">
-          {/* On computers the photo is a portrait with a thin line frame showing behind it. */}
-          <div className="absolute inset-0 md:relative md:inset-auto md:aspect-[430/568] md:w-[min(76%,53.75vh,545px)] md:-translate-x-3.5 md:-translate-y-3.5 lg:w-[min(67%,53.75vh,545px)]">
-            <div className="absolute inset-0 hidden translate-x-7 translate-y-7 border border-[#623D38] md:block" aria-hidden="true" />
+        <div className="relative h-[400px] sm:h-[500px] md:flex md:flex-1 md:h-auto md:items-center md:justify-center lg:justify-end bg-[#F6F5F1] lg:pr-12 overflow-hidden">
+          {/* On computers the photo has space around it and lines up with the end of the navigation bar. */}
+          <div className="absolute inset-0 md:relative md:inset-auto md:aspect-[560/584] md:w-[min(88%,70vh,760px)] lg:w-[min(94%,70vh,760px)]">
             <div className="absolute inset-0 hidden bg-[#EFE5DD] md:block" aria-hidden="true" />
             {useVideo && videoSrc ? (
               /* Background Video */
@@ -176,6 +175,9 @@ export default function Hero({ videoSrc, useVideo, previewImages = /** @type {an
           Book an appointment
         </Link>
       </div>
+      
+      {/* Horizontal separator line at the bottom */}
+      <div className="absolute bottom-0 left-0 right-0 h-px bg-[#2C1810]"></div>
     </section>
   );
 }
