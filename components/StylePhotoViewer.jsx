@@ -30,9 +30,9 @@ function Details({ details, loading }) {
   if (!details) return null;
   return (
     <>
-      {details.description && <p className="text-[17px] leading-relaxed text-[#4D4540] lg:text-lg">{details.description}</p>}
+      {details.description && <p className="cap-text text-[17px] leading-relaxed text-[#4D4540] lg:text-lg">{details.description}</p>}
       {details.facts.length > 0 && (
-        <dl className="mt-3 text-[17px] lg:mt-4">
+        <dl className="cap-price mt-3 text-[17px] lg:mt-4">
           {details.facts.map(({ label, value }) => (
             <div key={label} className="flex justify-between gap-4 py-[7px]">
               <dt className="text-[#5F5854]">{label}</dt>
@@ -88,12 +88,12 @@ export default function StylePhotoViewer({ name, groupName, images, thumbnails, 
     <button
       type="button"
       onClick={() => router.push(bookingLink)}
-      className="min-h-[54px] w-full bg-[#2C1810] px-6 text-[17px] font-semibold text-white transition-colors hover:bg-[#4A2C1D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2C1810]"
+      className="cap-button min-h-[54px] w-full bg-[#2C1810] px-6 text-[17px] font-semibold text-white transition-colors hover:bg-[#4A2C1D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2C1810]"
     >
       Book this style
     </button>
   );
-  const title = 'font-[family-name:var(--font-playfair)] font-normal leading-[1.1] tracking-[-0.01em] text-balance text-[#2C1810]';
+  const title = 'cap-title font-[family-name:var(--font-playfair)] font-normal leading-[1.1] tracking-[-0.01em] text-balance text-[#2C1810]';
 
   return (
     // Above the chat bubble, which would otherwise cover the book button on phones.
@@ -111,7 +111,7 @@ export default function StylePhotoViewer({ name, groupName, images, thumbnails, 
         </button>
 
         <div className="px-4 pb-3 pr-14 pt-4 lg:hidden">
-          <p className="text-base text-[#5F5854]">{groupName}</p>
+          <p className="cap-text text-base text-[#5F5854]">{groupName}</p>
           <h2 className={`${title} text-[32px]`}>{name}</h2>
         </div>
 
@@ -161,7 +161,7 @@ export default function StylePhotoViewer({ name, groupName, images, thumbnails, 
                   ))}
                 </div>
               </div>
-              <p className="mt-1.5 text-center text-base text-[#5F5854]" aria-live="polite">Photo {index + 1} of {count}</p>
+              <p className="cap-text mt-1.5 text-center text-base text-[#5F5854]" aria-live="polite">Photo {index + 1} of {count}</p>
             </>
           )}
 
@@ -173,11 +173,11 @@ export default function StylePhotoViewer({ name, groupName, images, thumbnails, 
         <div className="px-4 pb-4 pt-3 shadow-[0_-4px_14px_rgba(44,24,16,0.08)] lg:hidden">{bookButton}</div>
 
         <div className="hidden flex-col justify-center pl-4 pr-12 lg:flex">
-          <p className="pr-8 text-[17px] text-[#5F5854]">{groupName}</p>
+          <p className="cap-text pr-8 text-[17px] text-[#5F5854]">{groupName}</p>
           <h2 className={`${title} mb-4 mt-1.5 break-words text-[clamp(36px,4vw,52px)]`}>{name}</h2>
           <Details details={details} loading={loadingDetails} />
           <div className="mt-6">{bookButton}</div>
-          <button type="button" onClick={onClose} className="mt-2 min-h-11 w-fit text-left text-base text-[#4D4540] underline decoration-1 underline-offset-4 transition-colors hover:text-[#2C1810]">
+          <button type="button" onClick={onClose} className="cap-link mt-2 min-h-11 w-fit text-left text-base text-[#4D4540] underline decoration-1 underline-offset-4 transition-colors hover:text-[#2C1810]">
             {backLabel}
           </button>
         </div>

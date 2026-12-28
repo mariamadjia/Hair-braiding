@@ -27,22 +27,22 @@ export default function CategoryPageTemplate({
   return (
     <>
       <Navbar />
-      <div className="min-h-screen bg-[#F6F5F1]">
+      <div className="capitals min-h-screen bg-[#F6F5F1]">
         <div className="container mx-auto px-5 pb-14 pt-2.5 md:px-8 md:pb-[72px] md:pt-5 lg:px-12">
           <button
             type="button"
             onClick={() => router.push('/gallery')}
-            className="flex min-h-11 items-center gap-2 text-base text-[#4D4540] transition-colors hover:text-[#2C1810]"
+            className="cap-link flex min-h-11 items-center gap-2 text-base text-[#4D4540] transition-colors hover:text-[#2C1810]"
           >
             <ArrowLeft size={18} aria-hidden="true" />
             <span>Back to gallery</span>
           </button>
 
           <div className="mb-6 mt-1.5 text-center md:mb-9 md:mt-2">
-            <h1 className="mb-2 font-[family-name:var(--font-playfair)] text-[36px] font-normal leading-[1.15] tracking-[-0.01em] text-[#2C1810] md:mb-2.5 md:text-[46px]">
+            <h1 className="cap-title mb-2 font-[family-name:var(--font-playfair)] text-[36px] font-normal leading-[1.15] tracking-[-0.01em] text-[#2C1810] md:mb-2.5 md:text-[46px]">
               {categoryName}
             </h1>
-            <p className="text-base text-[#5F5854] md:text-[17px]">{description}</p>
+            <p className="cap-text text-base text-[#5F5854] md:text-[17px]">{description}</p>
           </div>
 
           {/* A short last row sits in the middle */}
@@ -72,21 +72,21 @@ export default function CategoryPageTemplate({
                     />
                     {/* Hover Overlay */}
                     <div className="absolute inset-0 flex items-center justify-center bg-black/0 transition-all duration-300 group-hover:bg-black/40">
-                      <span className="text-base font-semibold text-white opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                      <span className="cap-link text-base font-semibold text-white opacity-0 transition-opacity duration-300 group-hover:opacity-100">
                         Click to view
                       </span>
                     </div>
                   </div>
                 </div>
 
-                <h2 className="my-2.5 text-balance text-[15px] font-semibold uppercase leading-tight tracking-[0.06em] text-[#2C1810] md:mb-3 md:mt-3.5 md:text-[17px] md:tracking-[0.12em]">
+                <h2 className="cap-label my-2.5 text-balance text-[15px] font-semibold uppercase leading-tight tracking-[0.06em] text-[#2C1810] md:mb-3 md:mt-3.5 md:text-[17px] md:tracking-[0.12em]">
                   {category.name}
                 </h2>
                 <button
                   type="button"
                   onClick={() => router.push(`/booking/${categorySlug}/${category.slug}`)}
                   aria-label={`Book ${category.name}`}
-                  className="mx-auto mt-auto min-h-11 whitespace-nowrap bg-[#2C1810] px-4 text-base font-semibold text-white transition-colors hover:bg-[#4A2C1D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2C1810] md:px-[22px]"
+                  className="cap-button mx-auto mt-auto min-h-11 whitespace-nowrap bg-[#2C1810] px-4 text-base font-semibold text-white transition-colors hover:bg-[#4A2C1D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2C1810] md:px-[22px]"
                 >
                   Book now
                 </button>

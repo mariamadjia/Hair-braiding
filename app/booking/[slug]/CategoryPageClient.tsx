@@ -6,7 +6,6 @@ import Link from "next/link";
 import Image from "next/image";
 import { ChevronLeft, Ruler, Rows3 } from "lucide-react";
 
-import "@/components/capitals.css";
 import { Button } from "@/components/ui/button";
 import type { BookingCategory, BookingSubcategory } from "@/lib/booking-types";
 import Navbar from "@/components/Navbar";

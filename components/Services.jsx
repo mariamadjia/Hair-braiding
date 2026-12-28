@@ -1,4 +1,3 @@
-import "@/components/capitals.css";
 import HelpLine from "@/components/HelpLine";
 import ServiceList from "@/components/ServiceList";
 import { serif, softButton } from "@/lib/booking-styles";

@@ -319,7 +319,7 @@ export default function GalleryPage({ initialCategories = NO_CATEGORIES }) {
   const renderFilters = () => (
     <>
       <div className="text-center">
-        <h2 className="font-[family-name:var(--font-playfair)] text-[29px] font-normal leading-tight tracking-[-0.01em] text-[#2C1810]">
+        <h2 className="cap-title cap-row font-[family-name:var(--font-playfair)] text-[29px] font-normal leading-tight tracking-[-0.01em] text-[#2C1810]">
           Browse Styles
         </h2>
         <div aria-hidden="true" className="mb-5 mt-1.5 flex items-center justify-center gap-2 text-[11px] text-[#6B4433]">
@@ -334,7 +334,7 @@ export default function GalleryPage({ initialCategories = NO_CATEGORIES }) {
           type="button"
           onClick={() => { setSelectedFilter('All'); setSelectedSubcategories([]); }}
           aria-pressed={showingAll}
-          className={`flex min-h-12 w-full items-center justify-between border-t border-[#ECE5DF] px-3.5 text-left text-[15px] font-medium uppercase tracking-[0.07em] transition-colors ${filterRow(showingAll)}`}
+          className={`cap-link flex min-h-12 w-full items-center justify-between border-t border-[#ECE5DF] px-3.5 text-left text-[15px] font-medium uppercase tracking-[0.07em] transition-colors ${filterRow(showingAll)}`}
         >
           <span>All styles</span>
           <span className={filterCount(showingAll)}>{galleryCategories.length}</span>
@@ -351,7 +351,7 @@ export default function GalleryPage({ initialCategories = NO_CATEGORIES }) {
                   type="button"
                   onClick={() => { setSelectedFilter(category.title); setSelectedSubcategories([]); }}
                   aria-pressed={isActive}
-                  className="flex min-h-12 flex-1 items-center justify-between gap-2 pl-3.5 pr-1.5 text-left text-[15px] font-medium uppercase tracking-[0.07em]"
+                  className="cap-link flex min-h-12 flex-1 items-center justify-between gap-2 pl-3.5 pr-1.5 text-left text-[15px] font-medium uppercase tracking-[0.07em]"
                 >
                   <span>{category.title}</span>
                   <span className={filterCount(isActive)}>{styles.length}</span>
@@ -374,7 +374,7 @@ export default function GalleryPage({ initialCategories = NO_CATEGORIES }) {
                   {styles.map((sub) => {
                     const subcategoryId = `${category.link}?style=${sub.slug}`;
                     return (
-                      <label key={sub.slug} className="flex min-h-11 cursor-pointer items-center gap-2.5 text-base leading-tight text-[#4D4540] hover:text-[#2C1810] lg:min-h-9">
+                      <label key={sub.slug} className="cap-text flex min-h-11 cursor-pointer items-center gap-2.5 text-base leading-tight text-[#4D4540] hover:text-[#2C1810] lg:min-h-9">
                         <input
                           type="checkbox"
                           checked={selectedSubcategories.includes(subcategoryId)}
@@ -392,10 +392,10 @@ export default function GalleryPage({ initialCategories = NO_CATEGORIES }) {
         })}
       </div>
 
-      <div className="border-t border-[#ECE5DF] pt-4 text-center text-base text-[#5F5854]">
+      <div className="cap-text border-t border-[#ECE5DF] pt-4 text-center text-base text-[#5F5854]">
         <p>{displayItems.length} {displayItems.length === 1 ? 'style' : 'styles'} found</p>
         {hasActiveFilters && (
-          <button type="button" onClick={clearFilters} className="min-h-11 font-semibold text-[#2C1810] underline underline-offset-4">
+          <button type="button" onClick={clearFilters} className="cap-link min-h-11 font-semibold text-[#2C1810] underline underline-offset-4">
             Clear filters
           </button>
         )}
@@ -406,7 +406,7 @@ export default function GalleryPage({ initialCategories = NO_CATEGORIES }) {
   return (
     <>
       <Navbar />
-      <div className="min-h-screen bg-[#F6F5F1]">
+      <div className="capitals min-h-screen bg-[#F6F5F1]">
         {/* Main Content with Sidebar and Gallery */}
         <div className="container mx-auto px-5 py-10 md:px-8 lg:px-12 lg:py-12">
           <div className="flex flex-col gap-8 lg:flex-row lg:gap-10">
@@ -430,14 +430,14 @@ export default function GalleryPage({ initialCategories = NO_CATEGORIES }) {
                       placeholder="Search a style"
                       value={searchQuery}
                       onChange={(event) => setSearchQuery(event.target.value)}
-                      className="h-[50px] w-full border border-[#D9CCC3] bg-white pl-11 pr-3 text-base text-[#2C1810] outline-none transition-colors placeholder:text-[#6F6660] focus:border-[#2C1810]"
+                      className="cap-text h-[50px] w-full border border-[#D9CCC3] bg-white pl-11 pr-3 text-base text-[#2C1810] outline-none transition-colors placeholder:text-[#6F6660] focus:border-[#2C1810]"
                     />
                   </div>
 
                   <button
                     type="button"
                     onClick={() => setMobileFiltersOpen(true)}
-                    className="relative flex h-[50px] flex-shrink-0 items-center justify-center gap-2 border border-[#D9CCC3] bg-white px-4 text-base font-semibold text-[#2C1810] transition-colors hover:border-[#2C1810]"
+                    className="cap-link relative flex h-[50px] flex-shrink-0 items-center justify-center gap-2 border border-[#D9CCC3] bg-white px-4 text-base font-semibold text-[#2C1810] transition-colors hover:border-[#2C1810]"
                     aria-label={`Filter gallery${activeFilterCount ? `, ${activeFilterCount} active` : ''}`}
                   >
                     <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
@@ -460,7 +460,7 @@ export default function GalleryPage({ initialCategories = NO_CATEGORIES }) {
                           key={chip.id}
                           type="button"
                           onClick={chip.onRemove}
-                          className="flex h-11 flex-shrink-0 items-center gap-2 border border-[#D9CCC3] bg-white px-3 text-base text-[#2C1810]"
+                          className="cap-text flex h-11 flex-shrink-0 items-center gap-2 border border-[#D9CCC3] bg-white px-3 text-base text-[#2C1810]"
                           aria-label={`Remove ${chip.label} filter`}
                         >
                           <span>{chip.label}</span>
@@ -482,11 +482,11 @@ export default function GalleryPage({ initialCategories = NO_CATEGORIES }) {
                     placeholder="Search a style"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="h-[50px] w-full border border-[#D9CCC3] bg-white pl-[50px] pr-6 text-base text-[#2C1810] outline-none transition-colors placeholder:text-[#6F6660] focus:border-[#2C1810]"
+                    className="cap-text h-[50px] w-full border border-[#D9CCC3] bg-white pl-[50px] pr-6 text-base text-[#2C1810] outline-none transition-colors placeholder:text-[#6F6660] focus:border-[#2C1810]"
                   />
                   </div>
                   <div className="flex gap-3">
-                    <label className="flex min-h-12 items-center gap-1.5 text-base text-[#5F5854]">
+                    <label className="cap-text flex min-h-12 items-center gap-1.5 text-base text-[#5F5854]">
                       <span className="whitespace-nowrap">Sort by</span>
                       <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} className="min-h-11 bg-transparent font-medium text-[#2C1810] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2C1810]">
                         <option value="featured">Featured</option>
@@ -566,7 +566,7 @@ export default function GalleryPage({ initialCategories = NO_CATEGORIES }) {
                         </div>
                       </div>
 
-                      <h3 className="my-2.5 text-balance text-[15px] font-semibold uppercase leading-tight tracking-[0.06em] text-[#2C1810] md:mb-3 md:mt-3.5 md:text-[17px] md:tracking-[0.12em]">
+                      <h3 className="cap-label my-2.5 text-balance text-[15px] font-semibold uppercase leading-tight tracking-[0.06em] text-[#2C1810] md:mb-3 md:mt-3.5 md:text-[17px] md:tracking-[0.12em]">
                         {item.title}
                       </h3>
 
@@ -574,7 +574,7 @@ export default function GalleryPage({ initialCategories = NO_CATEGORIES }) {
                         type="button"
                         onClick={() => router.push(isStyle ? item.bookingLink : item.link)}
                         aria-label={isStyle ? `Book ${item.title}` : `${seeStylesLabel(withPhotos(item).length)} in ${item.title}`}
-                        className="mx-auto mt-auto min-h-11 whitespace-nowrap bg-[#2C1810] px-4 text-base font-semibold text-white transition-colors hover:bg-[#4A2C1D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2C1810] md:px-[22px]"
+                        className="cap-button mx-auto mt-auto min-h-11 whitespace-nowrap bg-[#2C1810] px-4 text-base font-semibold text-white transition-colors hover:bg-[#4A2C1D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2C1810] md:px-[22px]"
                       >
                         {isStyle ? 'Book now' : seeStylesLabel(withPhotos(item).length)}
                       </button>
@@ -584,9 +584,9 @@ export default function GalleryPage({ initialCategories = NO_CATEGORIES }) {
               </div>
               {!loading && !loadError && displayItems.length === 0 && (
                 <div className="border border-neutral-200 bg-white p-10 text-center">
-                  <h2 className="text-lg font-medium text-[#2C1810]">No styles found</h2>
-                  <p className="mt-2 text-sm text-neutral-600">Try a different search or clear your selected filters.</p>
-                  <button type="button" onClick={clearFilters} className="mt-5 min-h-11 bg-[#2C1810] px-6 text-xs font-semibold uppercase tracking-wider text-white">Clear filters</button>
+                  <h2 className="cap-title cap-row text-lg font-medium text-[#2C1810]">No styles found</h2>
+                  <p className="cap-text mt-2 text-sm text-neutral-600">Try a different search or clear your selected filters.</p>
+                  <button type="button" onClick={clearFilters} className="cap-button mt-5 min-h-11 bg-[#2C1810] px-6 text-xs font-semibold uppercase tracking-wider text-white">Clear filters</button>
                 </div>
               )}
             </div>
@@ -597,12 +597,12 @@ export default function GalleryPage({ initialCategories = NO_CATEGORIES }) {
           <div className="fixed inset-0 z-50 flex items-end bg-black/45 lg:hidden" role="dialog" aria-modal="true" aria-labelledby="mobile-gallery-filters" onMouseDown={(event) => { if (event.target === event.currentTarget) setMobileFiltersOpen(false); }}>
             <div className="max-h-[88vh] w-full overflow-y-auto rounded-t-[24px] bg-white px-5 pt-5 shadow-2xl">
               <div className="mb-4 flex items-center justify-between">
-                <h2 id="mobile-gallery-filters" className="font-serif text-2xl text-[#2C1810]">Filter</h2>
+                <h2 id="mobile-gallery-filters" className="cap-title font-serif text-2xl text-[#2C1810]">Filter</h2>
                 <button type="button" onClick={() => setMobileFiltersOpen(false)} className="flex h-11 w-11 items-center justify-center rounded-full bg-neutral-100" aria-label="Close filters"><X className="h-5 w-5" /></button>
               </div>
               {renderFilters()}
               <div className="sticky bottom-0 -mx-5 mt-4 bg-white px-5 pb-6 pt-3">
-                <button type="button" onClick={() => setMobileFiltersOpen(false)} className="min-h-[52px] w-full bg-[#2C1810] px-5 text-base font-semibold text-white">
+                <button type="button" onClick={() => setMobileFiltersOpen(false)} className="cap-button min-h-[52px] w-full bg-[#2C1810] px-5 text-base font-semibold text-white">
                   Show {displayItems.length} {displayItems.length === 1 ? 'style' : 'styles'}
                 </button>
               </div>

@@ -3,6 +3,7 @@ import Script from "next/script";
 import { Geist, Geist_Mono, Playfair_Display, Montserrat } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
+import "@/components/capitals.css";
 import { Providers } from "./providers";
 import Chatbot from "@/components/Chatbot";
 import { displayFonts } from "@/components/displayFonts";
