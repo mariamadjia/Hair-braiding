@@ -79,18 +79,18 @@ export default function Hero({ videoSrc, useVideo, previewImages = /** @type {an
                 A premium braiding experience in San Antonio, Texas.
               </h1>
               {/* Sized to the column so "Elegant Braiding" always stays on one line. */}
-              <h1 className="hidden whitespace-nowrap font-[family-name:var(--font-italiana)] font-normal leading-[1.06] tracking-[-0.01em] text-[#4A2C24] md:block md:text-[calc((50vw_-_64px)/7.1)] lg:text-[min(100px,calc((50vw_-_112px)/7.1))]">
+              <h1 className="hidden whitespace-nowrap font-[family-name:var(--font-forum)] font-normal uppercase leading-[1.08] tracking-[0.03em] text-[#2C1810] md:block md:text-[calc((50vw_-_64px)/8.9)] lg:text-[clamp(44px,4vw,80px)]">
                 The Art of <br />
                 Elegant Braiding
               </h1>
             </div>
 
             {/* City and CTA - Desktop only. The button matches Pricing in the navigation bar. */}
-            <div className="mt-8 hidden font-[family-name:var(--font-tenor)] md:block">
-              <p className="text-[17px] leading-[1.4] text-[#6B4A40]">San Antonio, Texas</p>
+            <div className="mt-8 hidden font-[family-name:var(--font-dm-mono)] md:block">
+              <p className="text-[14px] uppercase leading-[1.4] tracking-[0.1em] text-[#2C1810]">San Antonio, Texas</p>
               <Link
                 href="/services"
-                className="mt-7 inline-flex h-11 items-center justify-center whitespace-nowrap bg-[#623D38] px-[18px] text-[15px] text-white transition-colors hover:bg-[#4F302C] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#623D38] lg:px-6 lg:text-base"
+                className="mt-7 inline-flex h-11 items-center justify-center whitespace-nowrap bg-[#2C1810] px-[18px] text-[12px] font-medium uppercase tracking-[0.08em] text-white transition-colors hover:bg-[#4A2C24] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2C1810] lg:px-6 lg:text-[13px]"
               >
                 Book an appointment
               </Link>

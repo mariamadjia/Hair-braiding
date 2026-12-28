@@ -51,20 +51,20 @@ export default function Navbar() {
           {/* Brand */}
           <Link
             href="/"
-            className={`${FOCUS} whitespace-nowrap font-[family-name:var(--font-brand)] text-[27px] font-semibold leading-none tracking-[-0.01em] md:font-[family-name:var(--font-italiana)] md:text-[29px] md:font-normal lg:text-[34px]`}
+            className={`${FOCUS} whitespace-nowrap font-[family-name:var(--font-brand)] text-[27px] font-semibold leading-none tracking-[-0.01em] md:font-[family-name:var(--font-forum)] md:text-[24px] md:font-normal md:uppercase md:tracking-[0.04em] lg:text-[28px]`}
           >
             AH Braiding
           </Link>
 
-          <div className="flex items-center gap-2 md:gap-5 lg:gap-[34px]">
+          <div className="flex items-center gap-2 md:gap-4 lg:gap-[30px]">
             {/* Desktop navigation */}
-            <nav aria-label="Main" className="hidden items-center gap-5 font-[family-name:var(--font-tenor)] text-[15px] md:flex lg:gap-[34px] lg:text-base">
+            <nav aria-label="Main" className="hidden items-center gap-4 font-[family-name:var(--font-dm-mono)] text-[12px] uppercase tracking-[0.08em] md:flex lg:gap-[30px] lg:text-[13px]">
               {LINKS.map(({ href, label }) => (
                 <Link
                   key={href}
                   href={href}
                   aria-current={pathname === href ? "page" : undefined}
-                  className={`${FOCUS} border-b-2 border-transparent py-2 transition-colors hover:border-[#623D38]/40 aria-[current=page]:border-[#623D38]`}
+                  className={`${FOCUS} border-b-2 border-transparent py-2 transition-colors hover:border-[#2C1810]/40 aria-[current=page]:border-[#2C1810]`}
                 >
                   {label}
                 </Link>
@@ -74,7 +74,7 @@ export default function Navbar() {
             <Link
               href="/pricing"
               aria-current={pathname === "/pricing" ? "page" : undefined}
-              className={`${FOCUS} hidden h-11 items-center justify-center whitespace-nowrap bg-[#623D38] px-[18px] font-[family-name:var(--font-tenor)] text-[15px] text-white transition-colors hover:bg-[#4F302C] md:inline-flex lg:px-6 lg:text-base`}
+              className={`${FOCUS} hidden h-11 items-center justify-center whitespace-nowrap bg-[#2C1810] px-[18px] font-[family-name:var(--font-dm-mono)] text-[12px] font-medium uppercase tracking-[0.08em] text-white transition-colors hover:bg-[#4A2C24] md:inline-flex lg:px-6 lg:text-[13px]`}
             >
               Pricing
             </Link>
