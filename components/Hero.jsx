@@ -83,9 +83,9 @@ export default function Hero({ videoSrc, useVideo, previewImages = /** @type {an
             <div className="hidden md:block">
               <Link
                 href="/services"
-                className="inline-block border-b-2 border-neutral-900 pb-1 text-[11px] font-medium uppercase tracking-[0.3em] text-neutral-900 transition-opacity hover:opacity-70"
+                className="inline-flex min-h-[52px] items-center justify-center border-[1.5px] border-[#6B4433] px-[30px] text-[17px] font-medium text-[#6B4433] transition-colors hover:bg-[#6B4433] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#6B4433]"
               >
-                Book an Appointment
+                Book an appointment
               </Link>
             </div>
           </div>
@@ -159,9 +159,9 @@ export default function Hero({ videoSrc, useVideo, previewImages = /** @type {an
       <div className="md:hidden bg-[#F6F5F1] flex items-center justify-center pb-20 pt-10">
         <Link
           href="/services"
-          className="inline-block border-b-2 border-[#2C1810] pb-1 text-[13px] font-medium uppercase leading-none tracking-[0.22em] text-[#2C1810] transition-opacity hover:opacity-70 sm:text-[14px]"
+          className="inline-flex min-h-[52px] items-center justify-center border-[1.5px] border-[#6B4433] px-[30px] text-[17px] font-medium text-[#6B4433] transition-colors hover:bg-[#6B4433] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#6B4433]"
         >
-          Book an Appointment
+          Book an appointment
         </Link>
       </div>
       
