@@ -1,17 +1,9 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import Image from "next/image";
-import { useEffect, useState } from "react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 const reviews = [
-  {
-    quote:
-      "First time here and I was impressed! Professional and kind from start to finish. They had me in and out in just 3 hours!! I’ve never had knotless braids done that quickly. My hair turned out great, the price was reasonable, and the hair was included. I’ll definitely be back and will update my review after future visits!",
-    name: "Ruta SD",
-    source: "Google Review",
-    sourceUrl: "https://www.google.com/maps/contrib/104076181694074372514/reviews?hl=en",
-  },
   {
     quote:
       "Excellent service... very easy to book and very helpful with the style I wanted. This was my second visit. The first time I was able to pull my braids up the same day-- no pain, not too tight. This time I got crochet boho braids. I’m very pleased with both and will be back",
@@ -21,10 +13,10 @@ const reviews = [
   },
   {
     quote:
-      "I have been going to AH braiding for the last 2 years and can honestly say they are the best! Miriam and her team are very professional and create any braided style to perfection. As per pictures bellow, I have gone so long as to keep my braids in for (3 months) and they still looked great!",
-    name: "Zelnita Williams",
+      "First time here and I was impressed! Professional and kind from start to finish. They had me in and out in just 3 hours!! I’ve never had knotless braids done that quickly. My hair turned out great, the price was reasonable, and the hair was included. I’ll definitely be back and will update my review after future visits!",
+    name: "Ruta SD",
     source: "Google Review",
-    sourceUrl: "https://www.google.com/maps/contrib/106334529932890913163/reviews?hl=en-US",
+    sourceUrl: "https://www.google.com/maps/contrib/104076181694074372514/reviews?hl=en",
   },
   {
     quote:
@@ -40,82 +32,96 @@ const reviews = [
     source: "Google Review",
     sourceUrl: "https://www.google.com/maps/contrib/106924192576058337013/reviews?hl=en-US",
   },
+  {
+    quote:
+      "I have been going to AH braiding for the last 2 years and can honestly say they are the best! Miriam and her team are very professional and create any braided style to perfection. As per pictures bellow, I have gone so long as to keep my braids in for (3 months) and they still looked great!",
+    name: "Zelnita Williams",
+    source: "Google Review",
+    sourceUrl: "https://www.google.com/maps/contrib/106334529932890913163/reviews?hl=en-US",
+  },
 ];
 
-const DISPLAY_TIME_MS = 7000;
+const arrowButton =
+  "flex h-12 w-12 items-center justify-center border border-[#CFC9C5] text-[#2C1810] transition-colors hover:border-[#2C1810] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2C1810] disabled:cursor-default disabled:opacity-35 disabled:hover:border-[#CFC9C5]";
 
 export default function ReviewSpotlight() {
-  const [activeReview, setActiveReview] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
-  const reduceMotion = useReducedMotion();
+  const trackRef = useRef<HTMLUListElement>(null);
+  const [atStart, setAtStart] = useState(true);
+  const [atEnd, setAtEnd] = useState(false);
+
+  const updateArrows = () => {
+    const track = trackRef.current;
+    if (!track) return;
+    setAtStart(track.scrollLeft <= 2);
+    setAtEnd(track.scrollLeft + track.clientWidth >= track.scrollWidth - 2);
+  };
 
   useEffect(() => {
-    if (isPaused || reduceMotion || reviews.length < 2) return;
+    updateArrows();
+    window.addEventListener("resize", updateArrows);
+    return () => window.removeEventListener("resize", updateArrows);
+  }, []);
 
-    const timer = window.setInterval(() => {
-      setActiveReview((current) => (current + 1) % reviews.length);
-    }, DISPLAY_TIME_MS);
-
-    return () => window.clearInterval(timer);
-  }, [isPaused, reduceMotion]);
-
-  const review = reviews[activeReview];
+  const move = (direction: 1 | -1) => {
+    const track = trackRef.current;
+    if (!track) return;
+    const [first, second] = Array.from(track.children) as HTMLElement[];
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    track.scrollBy({
+      left: direction * (second.offsetLeft - first.offsetLeft),
+      behavior: reduceMotion ? "auto" : "smooth",
+    });
+  };
 
   return (
-    <section
-      aria-label="Client reviews"
-      className="relative isolate flex min-h-[27rem] items-center justify-center overflow-hidden bg-[#24130d] px-5 py-14 sm:min-h-[30rem] sm:px-8 lg:min-h-[34rem]"
-      onMouseEnter={() => setIsPaused(true)}
-      onMouseLeave={() => setIsPaused(false)}
-      onFocusCapture={() => setIsPaused(true)}
-      onBlurCapture={() => setIsPaused(false)}
-    >
-      <Image
-        src="/services-background.webp"
-        alt="Braiding services background"
-        fill
-        sizes="100vw"
-        unoptimized
-        className="-z-20 object-cover"
-      />
-      <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_center,rgba(47,25,16,.42)_0%,rgba(30,15,10,.68)_72%,rgba(20,10,7,.8)_100%)]" />
+    <section aria-labelledby="client-reviews-title" className="bg-white py-12 md:py-20">
+      <div className="flex items-end justify-between gap-6 px-6 md:px-8 lg:px-12">
+        <h2
+          id="client-reviews-title"
+          className="font-[family-name:var(--font-forum)] text-[28px] font-normal uppercase leading-[1.1] tracking-[0.03em] text-neutral-900 md:text-[38px]"
+        >
+          What clients say
+        </h2>
+        <div className="hidden gap-3 md:flex">
+          <button type="button" onClick={() => move(-1)} disabled={atStart} aria-label="Previous reviews" className={arrowButton}>
+            <ArrowLeft size={20} strokeWidth={1.5} aria-hidden="true" />
+          </button>
+          <button type="button" onClick={() => move(1)} disabled={atEnd} aria-label="More reviews" className={arrowButton}>
+            <ArrowRight size={20} strokeWidth={1.5} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
 
-      <div className="relative w-full max-w-[44rem]">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.figure
-            key={`${review.name}-${activeReview}`}
-            aria-live="polite"
-            className="m-0 px-1 py-5 text-center sm:px-8 sm:py-7"
-            initial={reduceMotion ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reduceMotion ? undefined : { opacity: 0, y: -6 }}
-            transition={{ duration: reduceMotion ? 0 : 0.75, ease: "easeInOut" }}
-          >
-            <figcaption className="mb-6 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 font-[family-name:var(--font-dm-mono)] text-[12px] font-normal uppercase tracking-[0.08em] text-[#fff8ee] md:text-[13px]">
-              <span aria-label="5 out of 5 stars" className="tracking-[0.16em] text-white">
+      <ul
+        ref={trackRef}
+        onScroll={updateArrows}
+        className="relative mt-6 flex snap-x snap-mandatory scroll-px-6 gap-3 overflow-x-auto px-6 [scrollbar-width:none] md:mt-9 md:scroll-px-8 md:gap-4 md:px-8 lg:scroll-px-12 lg:px-12 [&::-webkit-scrollbar]:hidden"
+      >
+        {reviews.map((review) => (
+          <li key={review.name} className="flex w-[300px] max-w-[82vw] flex-none snap-start md:w-[420px]">
+            <figure className="flex w-full flex-col bg-[#F7F2EE] px-[22px] py-6 md:p-8">
+              <span role="img" aria-label="5 out of 5 stars" className="text-[16px] tracking-[0.12em] text-[#6B4433]">
                 ★★★★★
               </span>
-              <a
-                href={review.sourceUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="underline-offset-4 transition-opacity hover:opacity-70 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
-                aria-label={`Read ${review.name}’s review on Google Maps`}
-              >
-                {review.source}
-              </a>
-            </figcaption>
-
-            <blockquote className="mx-auto font-[family-name:var(--font-forum)] text-[18px] font-normal leading-[1.4] tracking-[0.01em] text-[#fff8ee] md:text-[clamp(1.375rem,2vw,1.75rem)] [text-shadow:0_2px_22px_rgba(22,9,5,.5)]">
-              “{review.quote}”
-            </blockquote>
-
-            <p className="mt-7 font-[family-name:var(--font-dm-mono)] text-[12px] font-normal uppercase tracking-[0.08em] text-white/80">
-              {review.name}
-            </p>
-          </motion.figure>
-        </AnimatePresence>
-      </div>
+              <blockquote className="mb-6 mt-3 font-[family-name:var(--font-forum)] text-[18px] font-normal leading-[1.45] tracking-[0.01em] text-neutral-900 md:text-[20px]">
+                {review.quote}
+              </blockquote>
+              <figcaption className="mt-auto flex flex-wrap items-baseline gap-x-4 gap-y-1 font-[family-name:var(--font-dm-mono)] text-[12px] uppercase tracking-[0.08em] md:text-[13px]">
+                <span className="font-medium text-[#2C1810]">{review.name}</span>
+                <a
+                  href={review.sourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={`Read ${review.name}’s review on Google Maps`}
+                  className="text-[#5F5854] underline underline-offset-4 transition-opacity hover:opacity-65 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2C1810]"
+                >
+                  {review.source}
+                </a>
+              </figcaption>
+            </figure>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
