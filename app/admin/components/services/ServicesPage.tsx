@@ -148,7 +148,7 @@ export function ServicesPage({ token, categorySummaries, openCategory, onChanged
     const header = <AdminPageHeader title="Services" description="The braiding styles customers can book." actions={categories && <>
         <AdminMenu label="More service options" text="More">
             <AdminMenuItem onClick={() => void leaveFor(() => setOpen("wizard"))}>New category</AdminMenuItem>
-            <AdminMenuItem onClick={() => setOpen("guides")}>Size and length guides</AdminMenuItem>
+            <AdminMenuItem onClick={() => setOpen("guides")}>Guides</AdminMenuItem>
             <AdminMenuItem disabled={!all.length} onClick={() => void leaveFor(() => { setTab("all"); setOrder("website"); setQuery(""); setOrdering(true); })}>Change the order</AdminMenuItem>
             <p className="admin-meta mt-1 border-t border-line px-2.5 pb-1 pt-2" role="presentation">Show the list by</p>
             {(Object.keys(ORDERS) as ListOrder[]).map(value => <AdminMenuItem key={value} role="menuitemradio" aria-checked={order === value} className="justify-between" onClick={() => { setOrder(value); setOrdering(false); }}>{ORDERS[value]}{order === value && <Check />}</AdminMenuItem>)}

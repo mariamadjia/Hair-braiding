@@ -10,9 +10,10 @@ import Navbar from "@/components/Navbar";
 import HelpLine from "@/components/HelpLine";
 import SmartImage from "@/components/SmartImage";
 import HairFigure from "@/components/HairFigure";
+import CompareSizes from "@/components/CompareSizes";
 import SizeGuideOverlay from "@/components/SizeGuideOverlay";
 import { darkButton, darkRowButton, focus, lineButton, priceText, serif, textLink } from "@/lib/booking-styles";
-import { guideKeyForSize, useGuideSettings } from "@/lib/guides";
+import { comparedSizes, sizeGuideFor, useGuideSettings } from "@/lib/guides";
 import { FIGURE_HEIGHT, FIGURE_WIDTH, findGuideLength } from "@/lib/length-guide";
 import type { BookingChoice } from "@/lib/price-table";
 import { itemPriceRangeLabel } from "@/lib/pricing-ranges";
@@ -98,6 +99,7 @@ export default function SubcategoryPageClient({ category, subcategory, choice = 
     const [photoImageIndex, setPhotoImageIndex] = useState(0);
     const [selectedTexture, setSelectedTexture] = useState<string | null>(chosenItem?.hairTextures?.[0] ?? null);
     const [showSizeGuide, setShowSizeGuide] = useState(false);
+    const [comparing, setComparing] = useState(false);
     const guides = useGuideSettings();
     const [availableAddOns, setAvailableAddOns] = useState<BookingAddOn[]>([]);
     const [selectedAddOnIds, setSelectedAddOnIds] = useState<number[]>([]);
@@ -124,7 +126,8 @@ export default function SubcategoryPageClient({ category, subcategory, choice = 
     const heroImage = subcategoryImages[0] ?? null;
 
     const selectedItem = selectedItemIndex !== null ? items[selectedItemIndex] : null;
-    const selectedSizeGuide = guides?.sizes.find(size => size.guideKey === (selectedItem?.sizeGuideKey || guideKeyForSize(selectedItem?.name)));
+    const selectedSizeGuide = sizeGuideFor(selectedItem, guides);
+    const compared = comparedSizes(items, guides).map(size => ({ ...size, price: itemPriceRangeLabel(items[size.index]) }));
     const lengthOptions = sortLengthOptionsByPrice(selectedItem?.lengthOptions);
     const selectedLengthOption = lengthOptions.find((option) => option.id?.toString() === selectedLength);
     const selectedAddOns = availableAddOns.filter(addOn => selectedAddOnIds.includes(addOn.id));
@@ -303,6 +306,7 @@ export default function SubcategoryPageClient({ category, subcategory, choice = 
                     )}
                     <h1 className={`${serif} ${title.length > 16 ? "text-[32px]" : "text-[38px]"} text-balance leading-[1.05] sm:text-[52px] lg:text-[64px]`}>{title}</h1>
                     {intro && <p className="mt-1.5 text-base text-[#5F5854] sm:mt-3 sm:text-[19px]">{intro}</p>}
+                    {compared.length > 1 && <button type="button" onClick={() => setComparing(true)} className={textLink}>Compare sizes</button>}
                 </header>
 
                 <section aria-label="Sizes" className="mx-auto w-full flex max-w-[904px] flex-col gap-2.5 px-4 sm:gap-4 sm:px-8">
@@ -317,6 +321,8 @@ export default function SubcategoryPageClient({ category, subcategory, choice = 
                 </section>
                 <HelpLine />
             </main>
+
+            {comparing && <CompareSizes sizes={compared} onClose={() => setComparing(false)} onBook={size => { setComparing(false); openModalForItem(size.index); }} />}
 
             {photoItem && photoGallery.length > 0 && (
                 <div
