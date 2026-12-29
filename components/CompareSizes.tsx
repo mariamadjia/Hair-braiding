@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ChevronLeft, X } from "lucide-react";
 import SmartImage from "@/components/SmartImage";
-import { darkButton, focus, serif } from "@/lib/booking-styles";
+import { focus, serif } from "@/lib/booking-styles";
 import { braidCountLabel, guideImageUrl, type ComparedSize } from "@/lib/guides";
 
-const bookButton = `${darkButton} min-h-12 whitespace-nowrap px-4 text-base disabled:bg-[#F0EDEA] disabled:text-[#5F5854]`;
+const selectButton = `${focus} inline-flex min-h-12 items-center justify-center whitespace-nowrap bg-[#E8DACB] px-4 text-base font-semibold text-[#2C1810] transition-colors enabled:hover:bg-[#DCC9B5]`;
 
 /**
  * The charts end with the size, its number of braids and what MB means, too small to read side by side.
@@ -56,7 +56,7 @@ export default function CompareSizes<T extends ComparedSize>({ sizes, note, onBo
         else if (lastBig.current) list.current?.querySelector<HTMLElement>(`[data-size="${lastBig.current}"]`)?.focus({ preventScroll: true });
     }, [bigKey]);
 
-    const book = (size: T, className: string) => <button type="button" disabled={!onBook} onClick={() => onBook?.(size)} className={`${bookButton} ${className}`}>Select {size.name}</button>;
+    const book = (size: T, className: string) => <button type="button" disabled={!onBook} onClick={() => onBook?.(size)} className={`${selectButton} ${className}`}>Select {size.name}</button>;
     const closeButton = <button type="button" onClick={onClose} className={`${focus} absolute right-1.5 top-1.5 flex h-11 w-11 items-center justify-center sm:right-3 sm:top-3`} aria-label="Close"><X className="h-5 w-5" aria-hidden="true" /></button>;
     const noteLine = note && <p className="shrink-0 bg-[#EFF5FB] px-4 py-2.5 text-[15px] text-[#1F5A92] sm:px-7">{note}</p>;
 
