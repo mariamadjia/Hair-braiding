@@ -436,6 +436,28 @@ export function createBook(stage: HTMLElement, firstPrint: BookPrint, onChange: 
     // ---- Finger and mouse
 
     let pressed: { x: number; y: number; id: number; time: number } | null = null;
+    let lift = { x: 0, y: 0, time: -Infinity };
+
+    const covers = (element: Element, x: number, y: number) => {
+        const box = element.getBoundingClientRect();
+        return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+    };
+
+    /**
+     * The button drawn at a point. Safari looks for taps on the tilted pages in the wrong place, often far below
+     * the button, so event.target can't be trusted here. Where it says a button is drawn is right.
+     */
+    function controlAt(x: number, y: number): HTMLElement | null {
+        if (page === 0) return null;
+        const sides = page === 1 ? [el.pagesR, el.paste] : [el.pagesR, el.pagesL];
+        for (const side of sides) {
+            for (const control of side.querySelectorAll<HTMLElement>(".cta,.pick")) {
+                // Each strip shows only its own slice of the button.
+                if (covers(control, x, y) && covers(control.closest(".fc")!, x, y)) return control;
+            }
+        }
+        return null;
+    }
 
     function onDown(event: PointerEvent) {
         if (busy || event.button) return;
@@ -474,6 +496,7 @@ export function createBook(stage: HTMLElement, firstPrint: BookPrint, onChange: 
     }
 
     async function onUp(event: PointerEvent) {
+        lift = { x: event.clientX, y: event.clientY, time: performance.now() };
         if (pressed?.id === event.pointerId) pressed = null;
         if (!drag || event.pointerId !== drag.id) return;
         const { forward, amount, time, turn } = drag;
@@ -496,26 +519,38 @@ export function createBook(stage: HTMLElement, firstPrint: BookPrint, onChange: 
             event.stopPropagation();
             return;
         }
-        const target = event.target as HTMLElement, card = target.closest<HTMLElement>("[data-go]");
-        if (card) return void go(Number(card.dataset.go));
-        if (target.closest("a")) return;
-        if (page === 0) return void (target.closest(".book") && go(1));
+        const target = event.target as HTMLElement;
+        let control = target.closest<HTMLElement>(".cta,.pick");
+        // Keyboards and screen readers click without a pointer, and always reach the right button.
+        const point = event.detail === 0 ? null : performance.now() - lift.time < 1000 ? lift : { x: event.clientX, y: event.clientY };
+        if (point) {
+            const drawn = controlAt(point.x, point.y), link = drawn?.getAttribute("href");
+            if (control && control.getAttribute("href") !== link) event.preventDefault();
+            if (link && control?.getAttribute("href") !== link) {
+                event.preventDefault();
+                event.stopPropagation();
+                return drawn!.click();
+            }
+            control = drawn;
+        }
+        if (control?.dataset.go) return void go(Number(control.dataset.go));
+        if (control) return;
+        if (page === 0) return void ((point ? covers(el.coverFront, point.x, point.y) : target.closest(".book")) && go(1));
         const area = stage.getBoundingClientRect(), x = (event.clientX - area.left) / area.width;
         if (x > (single ? 0.7 : 0.5)) void go(page + 1);
         else if (x < (single ? 0.3 : 0.5)) void go(page - 1);
     }
 
     /** A button is cut in strips too, so its color must change on all of them together. */
-    function mark(className: string, event: Event | null) {
+    function mark(className: string, control: HTMLElement | null | undefined) {
         stage.querySelectorAll(`.${className}`).forEach(element => element.classList.remove(className));
-        const control = (event?.target as HTMLElement | undefined)?.closest?.<HTMLElement>(".cta,.pick");
         if (!control) return;
         const sheet = control.closest(".sl")?.parentElement ?? control.parentElement!;
         sheet.querySelectorAll(control.dataset.go ? `[data-go="${control.dataset.go}"]` : ".cta").forEach(copy => copy.classList.add(className));
     }
-    const onOver = (event: Event) => mark("hv", event);
+    const onOver = (event: PointerEvent) => mark("hv", event.pointerType === "mouse" ? controlAt(event.clientX, event.clientY) : null);
     const onLeave = () => { mark("hv", null); aimX = aimY = 0; };
-    const onFocus = (event: Event) => mark("fv", (event.target as HTMLElement).matches(":focus-visible") ? event : null);
+    const onFocus = (event: Event) => mark("fv", (event.target as HTMLElement).matches(":focus-visible") ? (event.target as HTMLElement).closest<HTMLElement>(".cta,.pick") : null);
     const onBlur = () => mark("fv", null);
 
     /** The closed book sways a little, and the open one follows the mouse. */
