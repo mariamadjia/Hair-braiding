@@ -11,8 +11,8 @@ const setup = async (check: () => unknown) => {
     return reply([]);
   }));
   render(<BlockTimeModal />);
-  fireEvent.click(await screen.findByRole("button", { name: "Block Full Day" }));
-  fireEvent.click(screen.getByRole("button", { name: "Save Block" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Full day" }));
+  fireEvent.click(screen.getByRole("button", { name: "Block this time" }));
   return calls;
 };
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });

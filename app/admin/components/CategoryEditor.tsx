@@ -2,9 +2,9 @@
 
 import { useState, useEffect } from "react";
 import type { BookingCategory, CategoriesData, SubcategorySummary } from "@/lib/booking-types";
-import { inp, lbl, btnP, btnS, btnD } from "../constants";
 import { slugify } from "../utils";
-import { ChevronRight, AlertCircle, CheckCircle, AlertTriangle, EllipsisVertical, EyeOff, Pencil, Tag } from "lucide-react";
+import { EyeOff, Plus } from "lucide-react";
+import { AdminAlert, AdminButton, AdminCard, AdminCardHeader, AdminDialog, AdminEmptyState, AdminField, AdminLoading, AdminMenu, AdminMenuItem, AdminPage, AdminPageHeader, confirmAction, confirmDiscard } from "@/components/admin/AdminUI";
 import { MultiImageUploader } from "./MultiImageUploader";
 import { galleryApi } from "@/lib/api/gallery";
 import { fromProxyUrl, toProxyUrl } from "@/lib/utils/image";
@@ -42,7 +42,6 @@ export function CategoryEditor({ cat, token, headers, mutate, setSelection, onLo
     const [saving, setSaving] = useState(false);
     const [loadingCategory, setLoadingCategory] = useState(false);
     const [reorderingSubcategories, setReorderingSubcategories] = useState(false);
-    const [openSubcategoryMenuSlug, setOpenSubcategoryMenuSlug] = useState<string | null>(null);
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [subSummaries, setSubSummaries] = useState<SubcategorySummary[]>([]);
@@ -118,11 +117,11 @@ export function CategoryEditor({ cat, token, headers, mutate, setSelection, onLo
 
     const validateName = (value: string) => {
         if (!value.trim()) {
-            setNameError("Category name is required");
+            setNameError("Enter a name.");
             return false;
         }
         if (value.trim().length < 2) {
-            setNameError("Name must be at least 2 characters");
+            setNameError("Use at least 2 characters.");
             return false;
         }
         setNameError("");
@@ -136,33 +135,31 @@ export function CategoryEditor({ cat, token, headers, mutate, setSelection, onLo
         validateName(value);
     };
 
-    // Keyboard navigation
+    // Lets the menu warn before leaving with unsaved changes.
     useEffect(() => {
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') {
-                e.preventDefault();
-                if (dirty) {
-                    if (!confirm('You have unsaved changes. Leave without saving?')) return;
-                }
-                setSelection({ type: "root" });
-            }
-            if (e.key === 'Enter' && !e.shiftKey && !dirty) {
-                e.preventDefault();
-                save();
-            }
+        document.documentElement.dataset.servicesDirty = String(dirty);
+        return () => { delete document.documentElement.dataset.servicesDirty; };
+    }, [dirty]);
+
+    // Escape goes back to all services
+    useEffect(() => {
+        const handleKeyDown = async (e: KeyboardEvent) => {
+            // An open dialog or menu handles its own keys.
+            if (e.defaultPrevented || e.key !== 'Escape' || document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return;
+            e.preventDefault();
+            if (dirty && !(await confirmDiscard("your changes to this category"))) return;
+            setSelection({ type: "root" });
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, [dirty, name, images, cat, setSelection]);
 
-    const guardedSetSelection = (next: Selection) => {
+    const guardedSetSelection = async (next: Selection) => {
         if (saving) {
-            setErrorMessage("Please wait for the current operation to complete.");
+            setErrorMessage("Wait for the current change to finish.");
             return;
         }
-        if (dirty) {
-            if (!confirm('You have unsaved changes. Leave without saving?')) return;
-        }
+        if (dirty && !(await confirmDiscard("your changes to this category"))) return;
         setSelection(next);
     };
 
@@ -171,20 +168,20 @@ export function CategoryEditor({ cat, token, headers, mutate, setSelection, onLo
         
         // Validate name
         if (!validateName(name)) {
-            setErrorMessage("Please fix validation errors before saving.");
+            setErrorMessage("Check the category name.");
             return;
         }
         
         if (images.length < 3) {
-            setErrorMessage("Please upload at least 3 photos for the gallery.");
+            setErrorMessage("Add at least 3 photos.");
             return;
         }
         if (images.length > 5) {
-            setErrorMessage("Maximum 5 photos allowed.");
+            setErrorMessage("Use 5 photos or fewer.");
             return;
         }
         if (!cat.id) {
-            setErrorMessage("Category ID is missing. Cannot save flipping images.");
+            setErrorMessage("The photos could not be saved. Refresh the page and try again.");
             return;
         }
 
@@ -203,31 +200,29 @@ export function CategoryEditor({ cat, token, headers, mutate, setSelection, onLo
                 .map(fromProxyUrl)
                 .filter((url): url is string => Boolean(url));
 
-            console.log('[CategoryEditor] Saving flipping images for category', cat.id, backendUrls);
             await galleryApi.updateCategoryFlippingImages(cat.id, backendUrls);
-            console.log('[CategoryEditor] Flipping images saved successfully');
 
             // Only update local state after server confirms
             setImages(backendUrls.map(toProxyUrl));
             setSavedCategory({ name, serviceTagline, serviceDescription, images: backendUrls.map(toProxyUrl) });
             setDirty(false);
-            setSuccessMessage("Category saved successfully!");
+            setSuccessMessage("Category saved.");
             setTimeout(() => setSuccessMessage(null), 3000);
         } catch (error) {
             console.error("Failed to save category:", error);
-            let errorMessage = "Failed to save category. Please try again.";
+            let errorMessage = "The category could not be saved. Try again.";
             
             if (error instanceof Error) {
                 if (error.message.includes('network') || error.message.includes('fetch')) {
-                    errorMessage = "Network error. Please check your connection and try again.";
+                    errorMessage = "Check your connection and try again.";
                 } else if (error.message.includes('401') || error.message.includes('403')) {
-                    errorMessage = "Authentication error. Please log in again.";
+                    errorMessage = "You have been signed out. Sign in again.";
                 } else if (error.message.includes('404')) {
-                    errorMessage = "Category not found. It may have been deleted.";
+                    errorMessage = "This category no longer exists.";
                 } else if (error.message.includes('409')) {
                     errorMessage = "A category with this name already exists.";
                 } else if (error.message.includes('413')) {
-                    errorMessage = "Files are too large. Please use smaller images.";
+                    errorMessage = "The photos are too large. Use smaller ones.";
                 }
             }
             
@@ -266,7 +261,7 @@ export function CategoryEditor({ cat, token, headers, mutate, setSelection, onLo
                 const summary: SubcategorySummary = { id: created.id, name: created.name, slug: created.slug ?? slugify(newSubName), displayOrder: created.displayOrder };
                 onSubcategoryCreated?.(cat.slug, summary);
                 setSubSummaries(prev => [...prev, summary]);
-                setSuccessMessage(`Subcategory "${created.name}" added successfully!`);
+                setSuccessMessage(`“${created.name}” added.`);
                 setTimeout(() => setSuccessMessage(null), 3000);
             } else {
                 const fresh = await onSubcategorySummariesRefresh?.(cat.slug);
@@ -274,15 +269,15 @@ export function CategoryEditor({ cat, token, headers, mutate, setSelection, onLo
             }
         } catch (error) {
             console.error("Failed to add subcategory:", error);
-            let errorMessage = "Failed to add subcategory. Please try again.";
+            let errorMessage = "The style could not be added. Try again.";
             
             if (error instanceof Error) {
                 if (error.message.includes('network') || error.message.includes('fetch')) {
-                    errorMessage = "Network error. Please check your connection and try again.";
+                    errorMessage = "Check your connection and try again.";
                 } else if (error.message.includes('401') || error.message.includes('403')) {
-                    errorMessage = "Authentication error. Please log in again.";
+                    errorMessage = "You have been signed out. Sign in again.";
                 } else if (error.message.includes('409')) {
-                    errorMessage = "A subcategory with this name already exists.";
+                    errorMessage = "A style with this name already exists.";
                 }
             }
             
@@ -293,7 +288,7 @@ export function CategoryEditor({ cat, token, headers, mutate, setSelection, onLo
     };
 
     const hideSub = async (sub: SubcategorySummary) => {
-        if (!confirm(`Hide "${sub.name}"? Clients won't see or book it. Its prices, photos and existing bookings are kept, and you can show it again from All Categories.`)) return;
+        if (!(await confirmAction({ title: `Hide “${sub.name}”?`, description: "Customers won’t see or book it. Its prices, photos and existing bookings are kept, and you can show it again from the Services page.", confirmLabel: "Hide" }))) return;
         if (saving) return; // Prevent concurrent mutations
         setSaving(true);
         setErrorMessage(null);
@@ -302,10 +297,10 @@ export function CategoryEditor({ cat, token, headers, mutate, setSelection, onLo
             // Only update local state after the server confirms
             onSubcategoryDeleted?.(cat.slug, sub.slug);
             setSubSummaries(prev => prev.filter(s => s.slug !== sub.slug));
-            setSuccessMessage(`"${sub.name}" is hidden. You can show it again from All Categories.`);
+            setSuccessMessage(`“${sub.name}” is hidden. You can show it again from the Services page.`);
             setTimeout(() => setSuccessMessage(null), 6000);
         } catch {
-            setErrorMessage(`"${sub.name}" could not be hidden. Please try again.`);
+            setErrorMessage(`“${sub.name}” could not be hidden. Try again.`);
             // Refresh to ensure state is consistent
             const fresh = await onSubcategorySummariesRefresh?.(cat.slug);
             if (fresh) setSubSummaries(fresh);
@@ -334,7 +329,7 @@ export function CategoryEditor({ cat, token, headers, mutate, setSelection, onLo
             .filter((id): id is number => id !== undefined);
 
         if (subcategoryIds.length !== reordered.length) {
-            setErrorMessage("Subcategory order could not be saved because an item is missing its ID.");
+            setErrorMessage("The new order could not be saved. Refresh the page and try again.");
             return;
         }
 
@@ -365,253 +360,71 @@ export function CategoryEditor({ cat, token, headers, mutate, setSelection, onLo
             if (fresh) {
                 setSubSummaries(fresh);
             }
-            setSuccessMessage("Subcategory order updated across Services and Gallery.");
+            setSuccessMessage("Order saved.");
             setTimeout(() => setSuccessMessage(null), 3000);
         } catch (error) {
             console.error("Failed to reorder subcategories:", error);
             setSubSummaries(previous);
-            setErrorMessage("Subcategory order could not be saved. The previous order was restored.");
+            setErrorMessage("The new order could not be saved, so the old order is back.");
         } finally {
             setReorderingSubcategories(false);
         }
     };
 
+    const openStyle = async (slug: string) => {
+        await onLoadSubcategoryDetail(slug, token);
+        setSelection({ type: "subcategory", catSlug: cat.slug, subSlug: slug });
+    };
+    const photosReady = images.length >= 3 && images.length <= 5;
+
     return (
-        <div className="mx-auto w-full min-w-0 max-w-6xl space-y-5 px-3 py-4 pb-28 sm:space-y-7 sm:px-6 sm:py-5 lg:py-8">
-            {loadingCategory && (
-                <div className="flex items-center justify-center py-8">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-neutral-900"></div>
-                </div>
-            )}
+        <AdminPage>
+            <AdminPageHeader back={{ label: "All services", onClick: () => void guardedSetSelection({ type: "root" }) }} title={cat.name} description="Edit this category and the styles in it." />
+            {successMessage && <AdminAlert tone="success">{successMessage}</AdminAlert>}
+            {errorMessage && !addingSub && <AdminAlert tone="error" onDismiss={() => setErrorMessage(null)}>{errorMessage}</AdminAlert>}
 
-            {/* Success Banner */}
-            {successMessage && (
-                <div className="flex items-center gap-2 px-4 py-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-sm text-green-800 dark:text-green-200 text-sm">
-                    <CheckCircle className="w-4 h-4 flex-shrink-0 text-green-600 dark:text-green-400" />
-                    <span className="flex-1 font-medium">{successMessage}</span>
-                </div>
-            )}
-            {/* Error Banner */}
-            {errorMessage && (
-                <div className="flex items-center gap-2 px-4 py-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-sm text-red-700 dark:text-red-300 text-sm">
-                    <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                    <span className="flex-1">{errorMessage}</span>
-                    <button type="button" onClick={() => setErrorMessage(null)} className="text-red-400 hover:text-red-600">×</button>
-                </div>
-            )}
-
-            {/* Breadcrumb Navigation */}
-            <nav className="flex min-w-0 items-center gap-2 text-sm text-neutral-500 sm:gap-3 sm:text-base dark:text-neutral-400" aria-label="Breadcrumb">
-                <button 
-                    type="button" 
-                    onClick={() => guardedSetSelection({ type: "root" })} 
-                    className="font-medium transition-colors hover:text-neutral-950 dark:hover:text-white"
-                >
-                    All Categories
-                </button>
-                <ChevronRight className="h-5 w-5" />
-                <span className="truncate font-semibold text-neutral-950 dark:text-white">{cat.name}</span>
-            </nav>
-
-            <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                <div>
-                    <h2 className="text-xl font-semibold tracking-tight text-neutral-950 sm:text-2xl dark:text-white">Edit category</h2>
-                </div>
-            </header>
-
-            <section className="space-y-5">
-                {loadingCategory ? (
-                    <div className="space-y-5">
-                        <div className="h-52 animate-pulse rounded-xl bg-neutral-200 dark:bg-neutral-700" />
-                        <div className="h-96 animate-pulse rounded-xl bg-neutral-200 dark:bg-neutral-700" />
-                    </div>
-                ) : (
-                    <>
-                        <div className="rounded-xl border border-neutral-200 bg-white p-5 shadow-sm sm:p-6 dark:border-neutral-700 dark:bg-neutral-800">
-                            <div className="mb-6 flex items-start gap-4">
-                                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#f6f0e8] text-[#6b4426] dark:bg-neutral-700 dark:text-amber-200">
-                                    <Tag className="h-5 w-5" aria-hidden />
-                                </span>
-                                <div>
-                                    <h3 className="text-base font-semibold text-neutral-950 dark:text-white">Category information</h3>
-                                </div>
-                            </div>
-                            <div>
-                                <label htmlFor="category-name" className="mb-2 block text-sm font-semibold text-neutral-800 dark:text-neutral-200">Category name</label>
-                                <input
-                                    id="category-name"
-                                    className={`${inp} min-h-11 rounded-lg ${nameError ? "border-red-500" : ""}`}
-                                    value={name}
-                                    maxLength={100}
-                                    onChange={(e) => handleNameChange(e.target.value)}
-                                    aria-invalid={Boolean(nameError)}
-                                    aria-describedby={nameError ? "category-name-error" : "category-name-help"}
-                                />
-                                {nameError ? (
-                                    <p id="category-name-error" className="mt-2 flex items-center gap-1 text-xs text-red-600 dark:text-red-400">
-                                        <AlertCircle className="h-3 w-3" /> {nameError}
-                                    </p>
-                                ) : (
-                                    <div id="category-name-help" className="mt-2 flex items-start justify-between gap-4 text-xs text-neutral-500 dark:text-neutral-400">
-                                        <span>Choose a clear, descriptive name for your category (e.g., “Box Braids”).</span>
-                                        <span className="shrink-0 tabular-nums">{name.length}/100</span>
-                                    </div>
-                                )}
-                            </div>
+            {loadingCategory ? <AdminCard><AdminLoading label="Loading category…" /></AdminCard> : (
+                <AdminCard>
+                    <AdminCardHeader title="Category details" />
+                    <div className="admin-card-body space-y-5">
+                        <AdminField label="Name" required error={nameError} hint={`${name.length}/100`} className="max-w-lg">
+                            <input className="admin-input" value={name} maxLength={100} aria-invalid={Boolean(nameError)} onChange={(e) => handleNameChange(e.target.value)} />
+                        </AdminField>
+                        <div>
+                            <p className="admin-label">Photos<span className="admin-required" aria-hidden="true"> *</span></p>
+                            <MultiImageUploader images={images} token={token} categoryId={cat.id} large onChange={(urls: string[]) => { setImages(urls); setDirty(true); setErrorMessage(null); }} />
+                            <p className={photosReady ? "admin-helper" : "admin-field-error"}>{photosReady ? `${images.length} of 5 photos. Customers see these in the gallery.` : images.length < 3 ? `Add ${3 - images.length} more. A category needs 3 to 5 photos.` : `Remove ${images.length - 5}. A category can have 5 photos at most.`}</p>
                         </div>
-
-                {/* Gallery Photos Section */}
-                <div className="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm sm:p-6 dark:border-neutral-700 dark:bg-neutral-800">
-                    <div className="mb-5 flex items-center gap-3">
-                        <h3 className="text-lg font-semibold text-neutral-950 dark:text-white">Gallery Photos</h3>
-                        <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-neutral-600 dark:bg-neutral-700 dark:text-neutral-300">Required 3–5</span>
                     </div>
-                    
-                    <MultiImageUploader
-                        images={images}
-                        token={token}
-                        categoryId={cat.id}
-                        large
-                        horizontal
-                        onChange={(urls: string[]) => { setImages(urls); setDirty(true); setErrorMessage(null); }}
-                    />
-                    
-                    {/* Status Indicator */}
-                    <div className="mt-3 flex items-center gap-2 text-sm">
-                        {images.length >= 3 && images.length <= 5 ? (
-                            <>
-                                <CheckCircle className="h-4 w-4 text-neutral-700 dark:text-neutral-300" aria-hidden />
-                                <span className="text-neutral-700 dark:text-neutral-300">{images.length} photo{images.length > 1 ? 's' : ''} uploaded</span>
-                            </>
-                        ) : (
-                            <>
-                                <AlertTriangle className="h-4 w-4 text-neutral-700 dark:text-neutral-300" aria-hidden />
-                                <span className="text-neutral-700 dark:text-neutral-300">
-                                    {images.length === 0
-                                        ? 'No photos yet — upload 3 to 5'
-                                        : images.length < 3
-                                        ? `${images.length} uploaded — add ${3 - images.length} more`
-                                        : `${images.length} uploaded — remove ${images.length - 5} (max 5)`}
-                                </span>
-                            </>
-                        )}
-                    </div>
-                </div>
+                </AdminCard>
+            )}
 
-                </>
+            <AdminCard>
+                <AdminCardHeader title="Styles" description={subSummaries.length > 1 ? "Drag a style to change the order on your website." : undefined} actions={<AdminButton onClick={() => { setErrorMessage(null); setAddingSub(true); }}><Plus />New style</AdminButton>} />
+                {isLoadingSubcategorySummaries ? <AdminLoading label="Loading styles…" /> : subSummaries.length === 0 ? <AdminEmptyState title="No styles yet" description="Add the first style in this category." /> : (
+                    <SortableList items={subSummaries} getId={sub => sub.id ?? sub.slug} getLabel={sub => sub.name} onReorder={(_, meta) => void moveSubcategory(meta.fromIndex, meta.toIndex)} disabled={reorderingSubcategories} ariaLabel={`${cat.name} style order`} className="divide-y divide-line" itemClassName="relative flex items-center gap-2 bg-surface py-2 pl-2 pr-3 last:rounded-b-lg hover:bg-subtle sm:gap-3 sm:pl-3 sm:pr-4">
+                        {sub => <>
+                            <SortableHandle className="flex size-9 shrink-0 items-center justify-center" />
+                            <button type="button" onClick={() => void openStyle(sub.slug)} className="min-h-10 min-w-0 flex-1 truncate text-left font-medium">{sub.name}</button>
+                            <AdminButton size="sm" onClick={() => void openStyle(sub.slug)} aria-label={`Edit ${sub.name}`}>Edit</AdminButton>
+                            <AdminMenu label={`More actions for ${sub.name}`}><AdminMenuItem onClick={() => void hideSub(sub)}><EyeOff />Hide from website</AdminMenuItem></AdminMenu>
+                        </>}
+                    </SortableList>
                 )}
-            </section>
+            </AdminCard>
 
-            <section className="space-y-4 rounded-xl border border-neutral-200 bg-white p-4 shadow-sm sm:p-7 dark:border-neutral-700 dark:bg-neutral-800">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <h3 className="text-xl font-semibold text-neutral-950 dark:text-white">Subcategories</h3>
-                    <button type="button" onClick={() => setAddingSub(true)} className={`${btnP} min-h-11 w-full rounded-lg px-4 py-2 text-xs normal-case tracking-normal sm:w-auto`}>+ Add subcategory</button>
-                </div>
-
-                {addingSub && (
-                    <div className="border border-neutral-200 dark:border-neutral-700 rounded-sm p-3 space-y-2 bg-neutral-50 dark:bg-neutral-800">
-                        <div><label className={lbl}>Name *</label><input className={inp} value={newSubName} onChange={(e) => setNewSubName(e.target.value)} /></div>
-                        <div className="flex gap-2">
-                            <button type="button" onClick={addSub} className={btnP} disabled={!newSubName.trim()}>Add</button>
-                            <button type="button" onClick={() => setAddingSub(false)} className={btnS}>Cancel</button>
-                        </div>
-                    </div>
-                )}
-
-                <div className="space-y-2.5">
-                    {isLoadingSubcategorySummaries ? (
-                        <div className="space-y-2">
-                            {[1,2,3].map(i => (
-                                <div key={i} className="h-11 bg-neutral-100 dark:bg-neutral-800 rounded-sm animate-pulse" />
-                            ))}
-                        </div>
-                    ) : subSummaries.length === 0 ? (
-                        <div className="rounded-lg border border-dashed border-neutral-300 px-4 py-10 text-center dark:border-neutral-700">
-                            <p className="text-sm font-semibold text-neutral-900 dark:text-white">No subcategories yet</p>
-                            <p className="mt-1 text-xs text-neutral-500">Add the first style offered in this category.</p>
-                            <button type="button" onClick={() => setAddingSub(true)} className={`${btnP} mt-4 min-h-10 rounded-lg px-4 py-2 text-xs normal-case tracking-normal`}>+ Add subcategory</button>
-                        </div>
-                    ) : (
-                        <SortableList items={subSummaries} getId={sub => sub.id ?? sub.slug} getLabel={sub => sub.name} onReorder={(_, meta) => void moveSubcategory(meta.fromIndex, meta.toIndex)} disabled={reorderingSubcategories} ariaLabel={`${cat.name} style order`} className="space-y-2.5" itemClassName="grid min-h-16 min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-neutral-200 px-2.5 py-2.5 transition-all hover:border-neutral-300 hover:bg-neutral-50 sm:grid-cols-[auto_auto_minmax(0,1fr)_auto] sm:gap-4 sm:px-5 dark:border-neutral-700 dark:hover:border-neutral-600 dark:hover:bg-neutral-900/40">
-                            {(sub, index) => (<>
-                            <div 
-                                className="contents"
-                            >
-                                <SortableHandle className="flex h-10 w-8 items-center justify-center" />
-                                <span className="hidden w-7 text-sm tabular-nums text-neutral-500 sm:block" aria-hidden="true">
-                                    {String(index + 1).padStart(2, "0")}
-                                </span>
-                                <button 
-                                    type="button" 
-                                    onClick={async () => {
-                                        await onLoadSubcategoryDetail(sub.slug, token);
-                                        setSelection({ type: "subcategory", catSlug: cat.slug, subSlug: sub.slug });
-                                    }} 
-                                    className="min-w-0 text-left"
-                                >
-                                    <div className="truncate text-[15px] font-semibold leading-5 text-neutral-950 dark:text-white">
-                                        {sub.name}
-                                    </div>
-                                    <div className="mt-0.5 text-xs leading-4 text-neutral-500 dark:text-neutral-400">
-                                        Click to edit
-                                    </div>
-                                </button>
-                                <div className="flex flex-shrink-0 items-center gap-2">
-                                    <button 
-                                        type="button"
-                                        draggable={false}
-                                        data-no-drag="true"
-                                        onClick={async () => {
-                                            await onLoadSubcategoryDetail(sub.slug, token);
-                                            setSelection({ type: "subcategory", catSlug: cat.slug, subSlug: sub.slug });
-                                        }}
-                                        className="hidden h-11 w-11 items-center justify-center rounded-lg border border-neutral-300 text-neutral-700 transition hover:border-neutral-950 hover:bg-neutral-100 sm:flex dark:border-neutral-600 dark:text-neutral-200 dark:hover:border-white dark:hover:bg-neutral-700"
-                                        aria-label={`Edit ${sub.name}`}
-                                    >
-                                        <Pencil className="h-4 w-4" />
-                                    </button>
-                                    <div className="relative">
-                                        <button
-                                            type="button"
-                                            draggable={false}
-                                            data-no-drag="true"
-                                            onClick={() => setOpenSubcategoryMenuSlug((current) => current === sub.slug ? null : sub.slug)}
-                                            className="flex h-11 w-11 items-center justify-center rounded-lg border border-neutral-300 text-neutral-700 transition hover:border-neutral-950 hover:bg-neutral-100 dark:border-neutral-600 dark:text-neutral-200 dark:hover:border-white dark:hover:bg-neutral-700"
-                                            aria-label={`More actions for ${sub.name}`}
-                                            aria-expanded={openSubcategoryMenuSlug === sub.slug}
-                                        >
-                                            <EllipsisVertical className="h-4 w-4" />
-                                        </button>
-                                        {openSubcategoryMenuSlug === sub.slug && (
-                                            <div className="absolute right-0 top-11 z-20 w-40 rounded-lg border border-neutral-200 bg-white p-1 shadow-xl dark:border-neutral-600 dark:bg-neutral-800">
-                                                <button
-                                                    type="button"
-                                                    draggable={false}
-                                                    data-no-drag="true"
-                                                    onClick={() => {
-                                                        setOpenSubcategoryMenuSlug(null);
-                                                        void hideSub(sub);
-                                                    }}
-                                                    className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-neutral-800 hover:bg-neutral-100 dark:text-neutral-100 dark:hover:bg-neutral-700"
-                                                >
-                                                    <EyeOff className="h-4 w-4" />
-                                                    Hide
-                                                </button>
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
-                            </>)}
-                        </SortableList>
-                    )}
-                </div>
-            </section>
+            {addingSub && <AdminDialog size="sm" title="New style" description={`In ${cat.name}`} busy={saving} onClose={() => setAddingSub(false)} onSubmit={(event) => { event.preventDefault(); void addSub(); }} bodyClassName="space-y-4" footer={<>
+                <AdminButton type="button" disabled={saving} onClick={() => setAddingSub(false)}>Cancel</AdminButton>
+                <AdminButton type="submit" variant="primary" loading={saving} disabled={!newSubName.trim()}>Add style</AdminButton>
+            </>}>
+                {errorMessage && <AdminAlert tone="error">{errorMessage}</AdminAlert>}
+                <AdminField label="Name" required hint="You can add photos, sizes and prices next."><input autoFocus required className="admin-input" value={newSubName} onChange={(e) => setNewSubName(e.target.value)} /></AdminField>
+            </AdminDialog>}
 
             <ServicesSaveBar
                 visible={dirty}
                 saving={saving}
-                disabled={images.length < 3 || images.length > 5 || Boolean(nameError)}
+                disabled={!photosReady || Boolean(nameError)}
                 onSave={() => void save()}
                 onDiscard={() => {
                     setName(savedCategory.name);
@@ -623,6 +436,6 @@ export function CategoryEditor({ cat, token, headers, mutate, setSelection, onLo
                     setDirty(false);
                 }}
             />
-        </div>
+        </AdminPage>
     );
 }

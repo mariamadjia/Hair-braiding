@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { AdminMessages } from "@/components/admin/AdminUI";
+import "@/components/admin/admin.css";
 
 export const metadata: Metadata = {
     title: "Admin",
@@ -10,5 +12,5 @@ export default function AdminLayout({
 }: {
     children: React.ReactNode;
 }) {
-    return <div className="admin-shell contents">{children}</div>;
+    return <div className="admin-shell contents">{children}<AdminMessages /></div>;
 }

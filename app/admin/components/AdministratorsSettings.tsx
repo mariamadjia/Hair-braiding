@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Mail, MoreVertical, Plus, RefreshCcw, ShieldCheck, UserX } from "lucide-react";
+import { Plus } from "lucide-react";
 import { apiClient } from "@/lib/api/client";
 import { formatServerTime } from "@/lib/server-time";
-import { AdminAlert, AdminButton, AdminCard, AdminEmptyState, AdminPage, AdminPageHeader, adminUi } from "@/components/admin/AdminUI";
+import { AdminAlert, AdminBadge, AdminButton, AdminCard, AdminDialog, AdminEmptyState, AdminField, AdminLoadError, AdminLoading, AdminPage, AdminPageHeader, RequiredNote, confirmAction } from "@/components/admin/AdminUI";
 
 type Administrator = { id:number; firstName:string; lastName:string; email:string; role:string; status:string; passwordConfigured:boolean; lastLogin:string; invitedAt:string };
 
@@ -21,16 +21,41 @@ export function AdministratorsSettings() {
   const action = async (id:number, path:string, options:RequestInit={method:"POST"}) => { setBusy(id); setError(""); try { await apiClient(`/api/admin/administrators/${id}/${path}`, options); await load(); } catch(e:any) { setError(e.message); } finally { setBusy(null); } };
   const invite = async () => { setBusy("invite"); setError(""); try { await apiClient("/api/admin/administrators/invite", {method:"POST", body:JSON.stringify(form)}); setOpen(false); setForm({firstName:"",lastName:"",email:""}); await load(); } catch(e:any) { setError(e.message); } finally { setBusy(null); } };
 
+  const setStatus = async (item: Administrator) => {
+    const disable = item.status !== "DISABLED";
+    if (disable && !(await confirmAction({ title: `Disable ${item.firstName} ${item.lastName}?`, description: "They will no longer be able to sign in to the admin. You can reactivate them at any time.", confirmLabel: "Disable", danger: true }))) return;
+    await action(item.id, "status", { method: "PATCH", body: JSON.stringify({ status: disable ? "DISABLED" : "ACTIVE" }) });
+  };
+
   return <AdminPage>
-    <AdminPageHeader title="Administrators" description="Manage who can access bookings, services, and availability." actions={<AdminButton variant="primary" onClick={()=>setOpen(true)}><Plus size={16}/> Add administrator</AdminButton>} />
-    {error && <AdminAlert tone="error" className="mb-4">{error}</AdminAlert>}
-    <AdminCard>
-      {loading ? <div role="status" className="space-y-3 p-5"><span className="sr-only">Loading administrators</span>{[1,2,3].map(item=><div key={item} className="h-16 animate-pulse rounded-lg bg-neutral-100 dark:bg-neutral-700" />)}</div> : items.length === 0 ? <AdminEmptyState title="No administrators yet" description="Invite an administrator to share access to the salon dashboard." action={<AdminButton variant="primary" onClick={()=>setOpen(true)}>Add administrator</AdminButton>} /> : items.map(item=><div key={item.id} className="grid min-h-20 gap-3 border-b border-neutral-100 p-4 last:border-0 sm:grid-cols-[1fr_auto_auto] sm:items-center dark:border-neutral-700">
-        <div className="min-w-0"><p className="font-medium">{item.firstName} {item.lastName}</p><p className="truncate text-sm text-neutral-500">{item.email}</p><p className="mt-1 text-xs text-neutral-400">{item.lastLogin ? `Last sign-in ${formatServerTime(item.lastLogin)}` : "Has not signed in yet"}</p></div>
-        <span className={`w-fit rounded-full px-2.5 py-1 text-xs font-medium ${item.status==="ACTIVE"?"bg-emerald-50 text-emerald-700":item.status==="PENDING"?"bg-amber-50 text-amber-700":"bg-neutral-100 text-neutral-600"}`}>{item.status==="PENDING"?"Invitation pending":item.status.charAt(0)+item.status.slice(1).toLowerCase()}</span>
-        <div className="flex flex-wrap justify-end gap-2">{item.status==="PENDING"?<AdminButton disabled={busy===item.id} onClick={()=>action(item.id,"resend-invitation")}>Resend</AdminButton>:<AdminButton disabled={busy===item.id} onClick={()=>action(item.id,"send-password-reset")}>Reset password</AdminButton>}<AdminButton variant={item.status==="DISABLED"?"secondary":"danger"} disabled={busy===item.id} onClick={()=>action(item.id,"status",{method:"PATCH",body:JSON.stringify({status:item.status==="DISABLED"?"ACTIVE":"DISABLED"})})}>{item.status==="DISABLED"?"Reactivate":"Disable"}</AdminButton></div>
-      </div>)}
-    </AdminCard>
-    {open && <div className={adminUi.modalOverlay}><form onSubmit={e=>{e.preventDefault();void invite();}} className={`${adminUi.modal} max-w-md p-5 sm:p-6`}><h2 className="text-xl font-semibold">Add administrator</h2><p className="mt-1 text-sm text-neutral-500">They’ll receive a secure link to create their password.</p><div className="mt-5 grid gap-4"><label className={adminUi.label}>First name<input required value={form.firstName} onChange={e=>setForm({...form,firstName:e.target.value})} className={`${adminUi.input} mt-1 font-normal`}/></label><label className={adminUi.label}>Last name<input required value={form.lastName} onChange={e=>setForm({...form,lastName:e.target.value})} className={`${adminUi.input} mt-1 font-normal`}/></label><label className={adminUi.label}>Email address<input required type="email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})} className={`${adminUi.input} mt-1 font-normal`}/></label></div><div className="mt-6 grid grid-cols-2 gap-2 sm:flex sm:justify-end sm:gap-3"><AdminButton type="button" onClick={()=>setOpen(false)}>Cancel</AdminButton><AdminButton variant="primary" disabled={busy==="invite"}>{busy==="invite"?"Sending…":"Send invitation"}</AdminButton></div></form></div>}
+    <AdminPageHeader title="Administrators" description="Choose who can manage appointments, services and availability." actions={<AdminButton variant="primary" onClick={() => { setError(""); setOpen(true); }}><Plus />Add administrator</AdminButton>} />
+    {error && !open && (items.length ? <AdminAlert tone="error">{error}</AdminAlert> : <AdminLoadError onRetry={() => { setError(""); void load(); }}>{error}</AdminLoadError>)}
+    {(items.length > 0 || loading || !error || open) && <AdminCard>
+      {loading && items.length === 0 ? <AdminLoading label="Loading administrators…" />
+        : items.length === 0 ? <AdminEmptyState title="No administrators yet" description="Invite someone to share access to the salon admin." />
+        : <ul className="divide-y divide-line">{items.map(item => (
+          <li key={item.id} className="grid gap-3 px-4 py-3.5 sm:grid-cols-[1fr_auto] sm:items-center sm:px-5">
+            <div className="min-w-0">
+              <p className="flex flex-wrap items-center gap-2 font-medium">{item.firstName} {item.lastName}<AdminBadge tone={item.status === "ACTIVE" ? "success" : item.status === "PENDING" ? "warning" : "neutral"}>{item.status === "PENDING" ? "Invitation sent" : item.status === "DISABLED" ? "Disabled" : "Active"}</AdminBadge></p>
+              <p className="truncate text-soft">{item.email}</p>
+              <p className="admin-meta mt-0.5">{item.lastLogin ? `Last signed in ${formatServerTime(item.lastLogin)}` : "Has not signed in yet"}</p>
+            </div>
+            <div className="flex flex-wrap gap-2 sm:justify-end">
+              <AdminButton size="sm" disabled={busy === item.id} onClick={() => action(item.id, item.status === "PENDING" ? "resend-invitation" : "send-password-reset")}>{item.status === "PENDING" ? "Resend invitation" : "Send password reset"}</AdminButton>
+              <AdminButton size="sm" variant={item.status === "DISABLED" ? "secondary" : "danger"} disabled={busy === item.id} onClick={() => void setStatus(item)}>{item.status === "DISABLED" ? "Reactivate" : "Disable"}</AdminButton>
+            </div>
+          </li>
+        ))}</ul>}
+    </AdminCard>}
+    {open && <AdminDialog size="sm" title="Add administrator" description="They will get an email with a link to create their password." busy={busy === "invite"} onClose={() => setOpen(false)} onSubmit={event => { event.preventDefault(); void invite(); }} bodyClassName="space-y-4" footer={<>
+      <AdminButton type="button" disabled={busy === "invite"} onClick={() => setOpen(false)}>Cancel</AdminButton>
+      <AdminButton type="submit" variant="primary" loading={busy === "invite"}>Send invitation</AdminButton>
+    </>}>
+      {error && <AdminAlert tone="error">{error}</AdminAlert>}
+      <AdminField label="First name" required><input required autoComplete="off" value={form.firstName} onChange={e => setForm({ ...form, firstName: e.target.value })} className="admin-input" /></AdminField>
+      <AdminField label="Last name" required><input required autoComplete="off" value={form.lastName} onChange={e => setForm({ ...form, lastName: e.target.value })} className="admin-input" /></AdminField>
+      <AdminField label="Email" required><input required type="email" autoComplete="off" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} className="admin-input" /></AdminField>
+      <RequiredNote />
+    </AdminDialog>}
   </AdminPage>;
 }

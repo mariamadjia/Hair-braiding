@@ -13,7 +13,7 @@ export const parseServerTime = (value?: string | null) => {
 export const formatServerTime = (value?: string | null) => {
     const instant = parseServerTime(value);
     return instant ? `${instant.toLocaleString("en-US", {
-        weekday: "short", year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
+        weekday: "short", year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
         timeZone: "America/Chicago",
     })} CT` : "—";
 };

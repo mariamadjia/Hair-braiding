@@ -131,7 +131,7 @@ export function SortableHandle({ className = "", label, children }: { className?
       onKeyDown={onKeyDown}
       disabled={context.disabled}
       aria-label={label ?? `Reorder ${context.label}. Use arrow keys to move.`}
-      className={`touch-none cursor-grab rounded-md text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500 active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-neutral-800 dark:hover:text-neutral-200 ${className}`}
+      className={`touch-none cursor-grab rounded-md text-faint hover:bg-fill hover:text-ink active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-40 ${className}`}
     >
       {children ?? <GripVertical aria-hidden="true" className="h-4 w-4" />}
     </button>

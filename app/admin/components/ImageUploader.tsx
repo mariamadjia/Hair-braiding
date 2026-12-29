@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { lbl, btnS } from "../constants";
+import { AdminAddPhoto, AdminPhoto } from "@/components/admin/AdminUI";
 import { uploadFile } from "../utils";
 
 export function ImageUploader({
@@ -22,8 +22,8 @@ export function ImageUploader({
     const [uploading, setUploading] = useState(false);
     const [error, setError] = useState("");
 
-    const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
+    const handleFile = async (files: FileList) => {
+        const file = files[0];
         if (!file) return;
         setUploading(true); setError("");
         try {
@@ -35,26 +35,17 @@ export function ImageUploader({
                 })
             );
         }
-        catch (err: unknown) { setError(err instanceof Error ? err.message : "Upload failed"); }
+        catch (err: unknown) { setError(err instanceof Error ? err.message : "The photo could not be uploaded. Try again."); }
         finally { setUploading(false); }
     };
 
     return (
-        <div className="space-y-2">
-            <label className={lbl}>Photo</label>
-            <div className="flex gap-3 items-start">
-                {value && (
-                    <div className="relative shrink-0">
-                        <img src={value} alt="preview" className="h-20 w-20 object-cover border border-neutral-200 rounded-sm" />
-                        <button type="button" onClick={() => onChange("")} className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-neutral-900 text-white text-xs flex items-center justify-center">×</button>
-                    </div>
-                )}
-                <label className={`${btnS} cursor-pointer`}>
-                    {uploading ? "Uploading…" : value ? "Replace" : "Upload photo"}
-                    <input type="file" accept="image/*" className="hidden" onChange={handleFile} disabled={uploading} />
-                </label>
+        <div>
+            <div className="flex gap-3">
+                {value && <AdminPhoto src={value} alt="photo" onRemove={() => onChange("")} />}
+                <AdminAddPhoto label={value ? "Replace" : "Add photo"} busy={uploading} onFiles={files => void handleFile(files)} />
             </div>
-            {error && <p className="text-xs text-red-500">{error}</p>}
+            {error && <p role="alert" className="admin-field-error">{error}</p>}
         </div>
     );
 }

@@ -1,26 +1,16 @@
 "use client";
 
 import { useEffect, useState, lazy, Suspense } from "react";
-import {
-  Calendar,
-  LayoutDashboard,
-  Menu,
-  MoreHorizontal,
-  Scissors,
-} from "lucide-react";
+import { Scissors } from "lucide-react";
+import { AdminButton, AdminCard, AdminEmptyState, AdminLoadError, AdminLoading, AdminPage, AdminPageHeader, confirmDiscard } from "@/components/admin/AdminUI";
 import type {
   CategoriesData,
   CategorySummary,
   SubcategorySummary,
 } from "@/lib/booking-types";
 import { EditorPanel } from "./components/EditorPanel";
-import {
-  PreviewCategoryDetail,
-  PreviewSubcategoryDetail,
-} from "./components/PreviewComponents";
-import { AdminSidebar } from "./components/AdminSidebar";
-import { NotificationBell } from "@/components/NotificationBell";
-import { ThemeProvider } from "./context/ThemeContext";
+import { AdminFrame } from "./components/AdminFrame";
+import { sectionTrail } from "./navigation";
 import { authApi } from "@/lib/api/auth";
 import type { CustomerListState } from "@/components/CustomerTable";
 import { AdminSignIn } from "./components/AdminSignIn";
@@ -91,7 +81,7 @@ type Selection =
   | { type: "category"; catSlug: string }
   | { type: "subcategory"; catSlug: string; subSlug: string };
 
-export default function AdminPage() {
+export default function AdminHome() {
   const [token, setToken] = useState("");
   const [adminUser, setAdminUser] = useState<{
     firstName: string;
@@ -120,7 +110,7 @@ export default function AdminPage() {
       page: 0,
     },
   );
-  const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
+
   const [unreadInboxCount, setUnreadInboxCount] = useState(0);
 
   // New state for lazy loading
@@ -152,7 +142,7 @@ export default function AdminPage() {
     try {
       if (!jwtToken) {
         setToken("");
-        setError("Session expired. Please log in again.");
+        setError("You have been signed out. Sign in again.");
         return;
       }
 
@@ -171,7 +161,7 @@ export default function AdminPage() {
           localStorage.removeItem("auth_token");
           sessionStorage.removeItem("auth_token");
           setToken("");
-          setError("Session expired. Please log in again.");
+          setError("You have been signed out. Sign in again.");
           throw new Error("Unauthorized");
         }
         throw new Error(`Failed to load categories: ${res.status}`);
@@ -183,7 +173,7 @@ export default function AdminPage() {
     } catch (err: any) {
       if (err.message !== "Unauthorized") {
         console.error("Failed to load categories:", err);
-        setError("Failed to load categories from backend. Please try again.");
+        setError("The services could not be loaded. Try again.");
       }
     }
   };
@@ -238,7 +228,7 @@ export default function AdminPage() {
     try {
       if (!jwtToken) {
         setToken("");
-        setError("Session expired. Please log in again.");
+        setError("You have been signed out. Sign in again.");
         return;
       }
 
@@ -266,7 +256,7 @@ export default function AdminPage() {
           localStorage.removeItem("auth_token");
           sessionStorage.removeItem("auth_token");
           setToken("");
-          setError("Session expired. Please log in again.");
+          setError("You have been signed out. Sign in again.");
           throw new Error("Unauthorized");
         }
         throw new Error(`Failed to load category summaries: ${res.status}`);
@@ -280,7 +270,7 @@ export default function AdminPage() {
       if (err.message !== "Unauthorized") {
         console.error("Failed to load category summaries:", err);
         setError(
-          "Failed to load category summaries from backend. Please try again.",
+          "The services could not be loaded. Try again.",
         );
       }
     } finally {
@@ -297,7 +287,7 @@ export default function AdminPage() {
     try {
       if (!jwtToken) {
         setToken("");
-        setError("Session expired. Please log in again.");
+        setError("You have been signed out. Sign in again.");
         return [];
       }
 
@@ -335,7 +325,7 @@ export default function AdminPage() {
           localStorage.removeItem("auth_token");
           sessionStorage.removeItem("auth_token");
           setToken("");
-          setError("Session expired. Please log in again.");
+          setError("You have been signed out. Sign in again.");
           throw new Error("Unauthorized");
         }
         throw new Error(`Failed to load subcategory summaries: ${res.status}`);
@@ -358,7 +348,7 @@ export default function AdminPage() {
       if (err.message !== "Unauthorized") {
         console.error("Failed to load subcategory summaries:", err);
         setError(
-          "Failed to load subcategory summaries from backend. Please try again.",
+          "The styles could not be loaded. Try again.",
         );
       }
       return [];
@@ -371,7 +361,7 @@ export default function AdminPage() {
     try {
       if (!jwtToken) {
         setToken("");
-        setError("Session expired. Please log in again.");
+        setError("You have been signed out. Sign in again.");
         return null;
       }
 
@@ -404,7 +394,7 @@ export default function AdminPage() {
           localStorage.removeItem("auth_token");
           sessionStorage.removeItem("auth_token");
           setToken("");
-          setError("Session expired. Please log in again.");
+          setError("You have been signed out. Sign in again.");
           throw new Error("Unauthorized");
         }
         throw new Error(`Failed to load subcategory detail: ${res.status}`);
@@ -424,7 +414,7 @@ export default function AdminPage() {
       if (err.message !== "Unauthorized") {
         console.error("Failed to load subcategory detail:", err);
         setError(
-          "Failed to load subcategory detail from backend. Please try again.",
+          "The style could not be loaded. Try again.",
         );
       }
       return null;
@@ -436,7 +426,7 @@ export default function AdminPage() {
 
   const handleSignIn = async () => {
     if (!email.trim() || !password.trim()) {
-      setError("Please enter both email and password.");
+      setError("Enter your email and password.");
       return;
     }
 
@@ -455,7 +445,7 @@ export default function AdminPage() {
       // Only load category summaries initially, full data loaded on-demand
       void loadCategorySummaries("cookie-session");
     } catch (err: any) {
-      setError(err.message || "Invalid email or password.");
+      setError(err.message || "That email or password is not right.");
     } finally {
       setIsLoading(false);
     }
@@ -731,21 +721,12 @@ export default function AdminPage() {
     setAdminUser(null);
   };
 
-  const handleSectionChange = (section: string) => {
-    if (
-      section !== currentSection &&
-      document.documentElement.dataset.pricingDirty === "true" &&
-      !window.confirm("Discard your unsaved pricing changes and leave Pricing?")
-    ) {
-      return;
-    }
-    if (
-      section !== currentSection &&
-      document.documentElement.dataset.servicesContentDirty === "true" &&
-      !window.confirm("Discard your unsaved Services page changes?")
-    ) {
-      return;
-    }
+  const handleSectionChange = async (section: string) => {
+    const unsaved = document.documentElement.dataset;
+    if (section !== currentSection && unsaved.pricingDirty === "true" && !(await confirmDiscard("your price changes"))) return;
+    if (section !== currentSection && unsaved.servicesContentDirty === "true" && !(await confirmDiscard("your Services page changes"))) return;
+    if (section !== currentSection && unsaved.homepageDirty === "true" && !(await confirmDiscard("the braid book"))) return;
+    if (unsaved.servicesDirty === "true" && !(await confirmDiscard("your changes to this service"))) return;
     setCurrentSection(section);
     const url = new URL(window.location.href);
     url.searchParams.set("section", section);
@@ -801,431 +782,107 @@ export default function AdminPage() {
     );
   }
 
-  if (isAuthChecking)
-    return <div className="p-12 text-neutral-500">Loading…</div>;
+  if (isAuthChecking) return <AdminLoading className="min-h-dvh" />;
 
-  const categories = categorySummaries;
+  const adminName = adminUser ? `${adminUser.firstName} ${adminUser.lastName}` : "Admin";
+  const openCategory = selection.type === "root" ? null : categorySummaries.find((category) => category.slug === selection.catSlug);
+  const openStyle = selection.type === "subcategory" ? subcategoryDetailsCache.get(selection.subSlug)?.name : undefined;
+  const crumb = currentSection === "categories" && openCategory ? [openCategory.name, openStyle].filter(Boolean).join(" › ") : undefined;
 
-  // Compute what to show in the preview
-  const previewCat =
-    selection.type !== "root"
-      ? (data?.categories ?? []).find((c) => c.slug === selection.catSlug)
-      : null;
-  const previewSub =
-    selection.type === "subcategory" && previewCat
-      ? (previewCat.subcategories ?? []).find(
-          (s) => s.slug === selection.subSlug,
-        )
-      : null;
+  const servicesPage = isLoadingSummaries ? (
+    <AdminLoading label="Loading services…" />
+  ) : categorySummaries.length === 0 ? (
+    <AdminPage>
+      <AdminPageHeader title="Services" />
+      {error ? <AdminLoadError onRetry={() => void loadCategorySummaries(token)}>{error}</AdminLoadError> : <AdminCard>
+        <AdminEmptyState
+          icon={<Scissors />}
+          title="No services found"
+          description="Nothing came back from the server. Try again in a moment."
+          action={<AdminButton onClick={() => loadCategorySummaries(token)}>Try again</AdminButton>}
+        />
+      </AdminCard>}
+    </AdminPage>
+  ) : (
+    <EditorPanel
+      data={data ?? { defaultBookingUrl: "", categories: [] }}
+      selection={selection}
+      setSelection={handleSelectionChange}
+      token={token}
+      onUpdate={handleUpdate}
+      categorySummaries={categorySummaries}
+      subcategoryDetailsCache={subcategoryDetailsCache}
+      onLoadSubcategorySummaries={loadSubcategorySummaries}
+      onLoadSubcategoryDetail={loadSubcategoryDetail}
+      isLoadingSubcategorySummaries={isLoadingSubcategorySummaries}
+      isLoadingSubcategoryDetail={isLoadingSubcategoryDetail}
+      loadingSubcategorySlug={loadingSubcategorySlug}
+      onCategoryCreated={upsertCategorySummary}
+      onCategoryDeleted={removeCategorySummary}
+      onCategoryUpdated={upsertCategorySummary}
+      onCategorySummariesRefresh={refreshCategorySummaries}
+      onSubcategoryCreated={upsertSubcategorySummary}
+      onSubcategoryDeleted={removeSubcategorySummary}
+      onSubcategoryUpdated={upsertSubcategorySummary}
+      onSubcategorySummariesRefresh={refreshSubcategorySummaries}
+      onSubcategoryUpdate={refreshSubcategoryDetail}
+    />
+  );
 
-  const adminName = adminUser
-    ? `${adminUser.firstName} ${adminUser.lastName}`
-    : "Admin";
+  const pages: Record<string, () => React.ReactNode> = {
+    dashboard: () => <Dashboard token={token} categorySummaries={categorySummaries} onNavigate={handleSectionChange} />,
+    categories: () => servicesPage,
+    "services-content": () => (
+      <ServicesPageContentEditor
+        categorySummaries={categorySummaries}
+        token={token}
+        onCategoriesRefresh={refreshCategorySummaries}
+        loading={isLoadingSummaries}
+        loadError={error}
+        onEditCategory={async (slug) => {
+          await handleSectionChange("categories");
+          setSelection({ type: "category", catSlug: slug });
+        }}
+      />
+    ),
+    gallery: () => <GalleryAdminNew />,
+    homepage: () => <HomePageEditor />,
+    profile: () => (
+      <ProfileSection
+        adminName={adminName}
+        adminEmail={adminUser?.email}
+        memberSince={adminUser?.createdAt}
+        lastLogin={adminUser?.lastLogin}
+      />
+    ),
+    bookings: () => <AppointmentManagement />,
+    inbox: () => <AdminInbox onUnreadCountChange={setUnreadInboxCount} />,
+    availability: () => <AvailabilitySettings />,
+    customers: () =>
+      selectedCustomerId ? (
+        <CustomerDetails customerId={selectedCustomerId} onBack={() => setSelectedCustomerId(null)} />
+      ) : (
+        <CustomerTable onViewDetails={setSelectedCustomerId} state={customerListState} onStateChange={setCustomerListState} />
+      ),
+    staff: () => <StaffManagement />,
+    pricing: () => <PricingManagement token={token} />,
+    reports: () => <BookingReports />,
+    administrators: () => <AdministratorsSettings />,
+    notifications: () => <NotificationsWorkspace />,
+  };
+
+  const comingSoon = () => (
+    <AdminPage>
+      <AdminPageHeader title={sectionTrail(currentSection).at(-1)} />
+      <section className="admin-card">
+        <AdminEmptyState title="Coming soon" description="This page is not ready yet. There is nothing you need to do here." />
+      </section>
+    </AdminPage>
+  );
 
   return (
-    <ThemeProvider>
-      <div
-        className={`admin-shell ${currentSection === "categories" ? "min-h-dvh" : "h-dvh"} flex bg-neutral-50 transition-colors dark:bg-neutral-900`}
-      >
-        {/* Sidebar */}
-        <AdminSidebar
-          currentSection={currentSection}
-          onSectionChange={handleSectionChange}
-          onLogout={handleLogout}
-          adminName={adminName}
-          isMobileOpen={mobileNavigationOpen}
-          onMobileClose={() => setMobileNavigationOpen(false)}
-          unreadInboxCount={unreadInboxCount}
-        />
-
-        {/* Main content area */}
-        <div
-          className={`flex min-h-0 min-w-0 flex-1 flex-col ${currentSection === "categories" ? "min-h-dvh" : "overflow-hidden"}`}
-        >
-          {/* Top bar */}
-          <div className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-neutral-200 bg-white px-3 dark:border-neutral-700 dark:bg-neutral-800 sm:px-5 md:px-6">
-            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-              <button
-                type="button"
-                onClick={() => setMobileNavigationOpen(true)}
-                className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-700 md:hidden"
-                aria-label="Open admin navigation"
-              >
-                <Menu className="h-5 w-5" />
-              </button>
-              <h1 className="truncate text-base font-medium text-neutral-900 dark:text-white sm:text-lg">
-                {(
-                  {
-                    dashboard: "Dashboard",
-                    categories: "Services",
-                    "services-content": "Services Page Content",
-                    homepage: "Homepage",
-                    bookings: "Appointments",
-                    inbox: "Inbox",
-                    availability: "Availability Settings",
-                    customers: "Customers",
-                    staff: "Employees",
-                    pricing: "Pricing",
-                    reports: "Analytics & Reports",
-                    gallery: "Gallery",
-                    settings: "Settings",
-                    general: "General Settings",
-                    "booking-config": "Booking Configuration",
-                    integrations: "Integrations",
-                    administrators: "Administrators",
-                    notifications: "Notifications",
-                    security: "Security",
-                    profile: "Profile",
-                  } as Record<string, string>
-                )[currentSection] ?? currentSection}
-              </h1>
-              {currentSection === "categories" && (
-                <span className="hidden text-sm text-neutral-400 sm:inline">
-                  {categories.length} categories
-                </span>
-              )}
-            </div>
-            <NotificationBell
-              token={token}
-              onNavigate={handleSectionChange}
-              onInboxUnreadCountChange={setUnreadInboxCount}
-            />
-          </div>
-
-          {/* Content based on section */}
-          {currentSection === "dashboard" && (
-            <div className="flex-1 overflow-y-auto bg-neutral-50 dark:bg-neutral-900">
-              <Suspense
-                fallback={
-                  <div className="p-12 text-neutral-500">
-                    Loading dashboard…
-                  </div>
-                }
-              >
-                <Dashboard
-                  token={token}
-                  categorySummaries={categorySummaries}
-                  onNavigate={handleSectionChange}
-                />
-              </Suspense>
-            </div>
-          )}
-
-          {currentSection === "categories" && (
-            <div className="flex flex-1 bg-[#f7f5f2] dark:bg-neutral-900">
-              {isLoadingSummaries ? (
-                <div className="flex-1 px-8 py-6 space-y-2">
-                  {[1, 2, 3, 4].map((i) => (
-                    <div
-                      key={i}
-                      className="h-12 bg-neutral-200 dark:bg-neutral-700 rounded-sm animate-pulse"
-                    />
-                  ))}
-                </div>
-              ) : categorySummaries.length === 0 ? (
-                <div className="flex-1 flex items-center justify-center">
-                  <div className="bg-white border border-neutral-200 rounded-lg p-8 text-center">
-                    <p className="text-neutral-500 mb-4">No services found</p>
-                    {error && (
-                      <p className="text-sm text-red-600 mb-4">{error}</p>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => loadCategorySummaries(token)}
-                      className="px-4 py-2 text-sm font-medium bg-neutral-900 text-white rounded-sm hover:bg-neutral-800 transition-colors"
-                    >
-                      Retry
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <EditorPanel
-                  data={data ?? { defaultBookingUrl: "", categories: [] }}
-                  selection={selection}
-                  setSelection={handleSelectionChange}
-                  token={token}
-                  onUpdate={handleUpdate}
-                  categorySummaries={categorySummaries}
-                  subcategoryDetailsCache={subcategoryDetailsCache}
-                  onLoadSubcategorySummaries={loadSubcategorySummaries}
-                  onLoadSubcategoryDetail={loadSubcategoryDetail}
-                  isLoadingSubcategorySummaries={isLoadingSubcategorySummaries}
-                  isLoadingSubcategoryDetail={isLoadingSubcategoryDetail}
-                  loadingSubcategorySlug={loadingSubcategorySlug}
-                  onCategoryCreated={upsertCategorySummary}
-                  onCategoryDeleted={removeCategorySummary}
-                  onCategoryUpdated={upsertCategorySummary}
-                  onCategorySummariesRefresh={refreshCategorySummaries}
-                  onSubcategoryCreated={upsertSubcategorySummary}
-                  onSubcategoryDeleted={removeSubcategorySummary}
-                  onSubcategoryUpdated={upsertSubcategorySummary}
-                  onSubcategorySummariesRefresh={refreshSubcategorySummaries}
-                  onSubcategoryUpdate={refreshSubcategoryDetail}
-                />
-              )}
-            </div>
-          )}
-
-          {currentSection === "categories" && selection.type === "root" && (
-            <nav
-              aria-label="Mobile admin navigation"
-              className="fixed inset-x-0 bottom-0 z-30 grid h-[calc(4.5rem+env(safe-area-inset-bottom))] grid-cols-4 border-t border-[#e4d8cc] bg-[#fffdf9]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden dark:border-neutral-700 dark:bg-neutral-900/95"
-            >
-              <button
-                type="button"
-                onClick={() => handleSectionChange("dashboard")}
-                className="flex flex-col items-center justify-center gap-1 text-[10px] text-neutral-500"
-              >
-                <LayoutDashboard className="h-5 w-5" />
-                Dashboard
-              </button>
-              <button
-                type="button"
-                className="flex flex-col items-center justify-center gap-1 text-[10px] font-semibold text-[#5b3219] dark:text-amber-200"
-              >
-                <Scissors className="h-5 w-5" />
-                Services
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSectionChange("bookings")}
-                className="flex flex-col items-center justify-center gap-1 text-[10px] text-neutral-500"
-              >
-                <Calendar className="h-5 w-5" />
-                Bookings
-              </button>
-              <button
-                type="button"
-                onClick={() => setMobileNavigationOpen(true)}
-                className="flex flex-col items-center justify-center gap-1 text-[10px] text-neutral-500"
-              >
-                <MoreHorizontal className="h-5 w-5" />
-                More
-              </button>
-            </nav>
-          )}
-
-          {currentSection === "services-content" && (
-            <div className="flex-1 overflow-y-auto bg-[#f7f5f2] dark:bg-neutral-900">
-              <Suspense
-                fallback={
-                  <div className="p-12 text-neutral-500">
-                    Loading Services page content…
-                  </div>
-                }
-              >
-                <ServicesPageContentEditor
-                  categorySummaries={categorySummaries}
-                  token={token}
-                  onCategoriesRefresh={refreshCategorySummaries}
-                  onEditCategory={(slug) => {
-                    handleSectionChange("categories");
-                    setSelection({ type: "category", catSlug: slug });
-                  }}
-                />
-              </Suspense>
-            </div>
-          )}
-
-          {currentSection === "gallery" && (
-            <div className="min-h-0 flex-1 overflow-hidden">
-              <Suspense
-                fallback={
-                  <div className="p-12 text-neutral-500">Loading gallery…</div>
-                }
-              >
-                <GalleryAdminNew />
-              </Suspense>
-            </div>
-          )}
-
-          {currentSection === "homepage" && (
-            <div className="min-h-0 flex-1 overflow-hidden">
-              <Suspense
-                fallback={
-                  <div className="p-12 text-neutral-500">
-                    Loading homepage editor…
-                  </div>
-                }
-              >
-                <HomePageEditor />
-              </Suspense>
-            </div>
-          )}
-
-          {currentSection === "profile" && (
-            <Suspense
-              fallback={
-                <div className="p-12 text-neutral-500">Loading profile…</div>
-              }
-            >
-              <ProfileSection
-                adminName={adminName}
-                adminEmail={adminUser?.email}
-                memberSince={adminUser?.createdAt}
-                lastLogin={adminUser?.lastLogin}
-              />
-            </Suspense>
-          )}
-
-          {currentSection === "bookings" && (
-            <div className="flex-1 overflow-y-auto bg-neutral-50 dark:bg-neutral-900">
-              <Suspense
-                fallback={
-                  <div className="p-12 text-neutral-500">
-                    Loading appointments…
-                  </div>
-                }
-              >
-                <AppointmentManagement />
-              </Suspense>
-            </div>
-          )}
-
-          {currentSection === "inbox" && (
-            <div className="flex-1 overflow-y-auto bg-neutral-50 dark:bg-neutral-900">
-              <Suspense
-                fallback={
-                  <div className="p-12 text-neutral-500">Loading inbox…</div>
-                }
-              >
-                <AdminInbox onUnreadCountChange={setUnreadInboxCount} />
-              </Suspense>
-            </div>
-          )}
-
-          {currentSection === "availability" && (
-            <div className="flex-1 overflow-y-auto bg-neutral-50 dark:bg-neutral-900">
-              <Suspense
-                fallback={
-                  <div className="p-12 text-neutral-500">
-                    Loading availability settings…
-                  </div>
-                }
-              >
-                <AvailabilitySettings />
-              </Suspense>
-            </div>
-          )}
-
-          {currentSection === "customers" && (
-            <div className="flex-1 overflow-y-auto bg-neutral-50 dark:bg-neutral-900">
-              <Suspense
-                fallback={
-                  <div className="p-12 text-neutral-500">
-                    Loading customers…
-                  </div>
-                }
-              >
-                {selectedCustomerId ? (
-                  <div className="p-4 sm:p-8">
-                    <CustomerDetails
-                      customerId={selectedCustomerId}
-                      onBack={() => setSelectedCustomerId(null)}
-                    />
-                  </div>
-                ) : (
-                  <div className="p-4 sm:p-8">
-                    <CustomerTable
-                      onViewDetails={setSelectedCustomerId}
-                      state={customerListState}
-                      onStateChange={setCustomerListState}
-                    />
-                  </div>
-                )}
-              </Suspense>
-            </div>
-          )}
-
-          {currentSection === "staff" && (
-            <div className="flex-1 overflow-y-auto bg-neutral-50 dark:bg-neutral-900">
-              <Suspense fallback={<div className="p-12 text-neutral-500">Loading employees…</div>}>
-                <StaffManagement />
-              </Suspense>
-            </div>
-          )}
-
-          {currentSection === "pricing" && (
-            <div className="flex-1 overflow-y-auto bg-neutral-50 dark:bg-neutral-900">
-              <Suspense
-                fallback={
-                  <div className="p-12 text-neutral-500">Loading pricing…</div>
-                }
-              >
-                <PricingManagement token={token} />
-              </Suspense>
-            </div>
-          )}
-
-          {currentSection === "reports" && (
-            <div className="flex-1 overflow-y-auto bg-neutral-50 dark:bg-neutral-900">
-              <Suspense fallback={<div className="p-12 text-neutral-500">Loading reports…</div>}>
-                <BookingReports />
-              </Suspense>
-            </div>
-          )}
-
-          {currentSection === "administrators" && (
-            <div className="flex-1 overflow-y-auto bg-neutral-50 dark:bg-neutral-900">
-              <Suspense
-                fallback={
-                  <div className="p-12 text-neutral-500">
-                    Loading administrators…
-                  </div>
-                }
-              >
-                <AdministratorsSettings />
-              </Suspense>
-            </div>
-          )}
-
-          {currentSection === "notifications" && (
-            <div className="flex-1 overflow-y-auto bg-neutral-50 dark:bg-neutral-900">
-              <Suspense
-                fallback={
-                  <div className="p-12 text-neutral-500">
-                    Loading email drafts…
-                  </div>
-                }
-              >
-                <NotificationsWorkspace />
-              </Suspense>
-            </div>
-          )}
-
-          {/* Placeholder for other sections */}
-          {currentSection !== "categories" &&
-            currentSection !== "services-content" &&
-            currentSection !== "dashboard" &&
-            currentSection !== "gallery" &&
-            currentSection !== "profile" &&
-            currentSection !== "homepage" &&
-            currentSection !== "bookings" &&
-            currentSection !== "inbox" &&
-            currentSection !== "availability" &&
-            currentSection !== "customers" &&
-            currentSection !== "staff" &&
-            currentSection !== "pricing" &&
-            currentSection !== "reports" &&
-            currentSection !== "administrators" &&
-            currentSection !== "notifications" && (
-              <div className="flex-1 overflow-y-auto bg-neutral-50 p-4 dark:bg-neutral-900 sm:p-6 lg:p-8">
-                <div className="max-w-4xl mx-auto">
-                  <div className="rounded-lg border border-neutral-200 bg-white p-6 text-center dark:border-neutral-700 dark:bg-neutral-800 sm:p-12">
-                    <h2 className="text-xl font-medium text-neutral-900 dark:text-white mb-2">
-                      {currentSection.charAt(0).toUpperCase() +
-                        currentSection.slice(1)}{" "}
-                      Section
-                    </h2>
-                    <p className="text-neutral-500 dark:text-neutral-400">
-                      This section is coming soon.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
-        </div>
-      </div>
-    </ThemeProvider>
+    <AdminFrame section={currentSection} crumb={crumb} token={token} adminName={adminName} unreadInboxCount={unreadInboxCount} onUnreadInboxCount={setUnreadInboxCount} onNavigate={handleSectionChange} onLogout={handleLogout}>
+      <Suspense fallback={<AdminLoading />}>{(pages[currentSection] ?? comingSoon)()}</Suspense>
+    </AdminFrame>
   );
 }

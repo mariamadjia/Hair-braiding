@@ -3,7 +3,9 @@
 import { FormEvent, useEffect, useState } from "react";
 import { API_BASE_URL } from "@/lib/config/api";
 import { getAuthToken } from "@/lib/utils/auth";
-import { CalendarDays, Clock, Loader2, Plus, UserRound, X } from "lucide-react";
+import { CalendarDays, Plus, UserRound } from "lucide-react";
+import { AdminAlert, AdminBadge, AdminButton, AdminCard, AdminDialog, AdminEmptyState, AdminField, AdminLoadError, AdminLoading, AdminPage, AdminPageHeader, RequiredNote, confirmAction } from "@/components/admin/AdminUI";
+import { formatSalonDateTime } from "@/lib/admin-format";
 
 type Staff = { id:number; firstName:string; lastName:string; email:string; phone?:string; status:string; active:boolean; serviceIds:number[]; serviceNames:string[]; availability:{dayOfWeek:number;startTime:string;endTime:string}[]; timeOff:{id:number;startsAt:string;endsAt:string;note?:string}[]; dateOverrides:{id:number;date:string;available:boolean;startTime?:string;endTime?:string;note?:string}[] };
 const DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
@@ -12,21 +14,69 @@ const displayDate=(value:string)=>new Date(`${value}T12:00:00`).toLocaleDateStri
 
 const request = async <T,>(path:string, options:RequestInit={}) => {
   const token=getAuthToken(); const response=await fetch(`${API_BASE_URL}${path}`, {...options, headers:{"Content-Type":"application/json",...(token?{Authorization:`Bearer ${token}`}:{ }),...options.headers}});
-  const body=await response.json().catch(()=>null); if(!response.ok) throw new Error(body?.error||body?.message||"Request failed"); return body as T;
+  const body=await response.json().catch(()=>null); if(!response.ok) throw new Error(body?.error||body?.message||"Something went wrong. Try again."); return body as T;
 };
 
 export default function StaffManagement(){
   const [staff,setStaff]=useState<Staff[]>([]); const [loading,setLoading]=useState(true); const [open,setOpen]=useState(false); const [viewing,setViewing]=useState<Staff|null>(null); const [saving,setSaving]=useState(false); const [error,setError]=useState("");
   const [form,setForm]=useState({firstName:"",lastName:"",email:"",phone:""});
-  const load=async()=>{ setLoading(true); setError(""); try { setStaff(await request<Staff[]>("/api/admin/staff")); } catch(e){setError(e instanceof Error?e.message:"Staff could not be loaded");} finally{setLoading(false);} };
+  const load=async()=>{ setLoading(true); setError(""); try { setStaff(await request<Staff[]>("/api/admin/staff")); } catch(e){setError(e instanceof Error?e.message:"Employees could not be loaded.");} finally{setLoading(false);} };
   useEffect(()=>{void load();},[]);
-  const submit=async(e:FormEvent)=>{e.preventDefault();setSaving(true);setError("");try{await request("/api/admin/staff",{method:"POST",body:JSON.stringify(form)});setOpen(false);setForm({firstName:"",lastName:"",email:"",phone:""});await load();}catch(e){setError(e instanceof Error?e.message:"Employee could not be invited");}finally{setSaving(false);}};
-  const toggle=async(person:Staff)=>{try{await request(`/api/admin/staff/${person.id}`,{method:"PUT",body:JSON.stringify({active:!person.active})});await load();}catch(e){setError(e instanceof Error?e.message:"Employee could not be updated");}};
-  return <div className="mx-auto max-w-6xl p-4 sm:p-8">
-    <div className="flex items-start justify-between gap-4"><div><h2 className="text-2xl font-semibold text-neutral-900">Employees</h2><p className="mt-1 text-sm text-neutral-600">Invite employees and see their availability.</p></div><button onClick={()=>setOpen(true)} className="flex h-11 items-center gap-2 rounded-lg bg-neutral-900 px-4 text-sm font-semibold text-white"><Plus className="h-4 w-4"/>Invite employee</button></div>
-    {error&&<p className="mt-5 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-    {loading?<div className="flex justify-center py-20"><Loader2 className="h-7 w-7 animate-spin"/></div>:<div className="mt-6 grid gap-4 lg:grid-cols-2">{staff.map(person=><article key={person.id} className="rounded-xl border border-neutral-200 bg-white p-5 shadow-sm"><div className="flex items-start justify-between gap-3"><div className="flex gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f2e8df] text-[#5b3219]"><UserRound className="h-5 w-5"/></span><div><h3 className="font-semibold">{person.firstName} {person.lastName}</h3><p className="text-sm text-neutral-500">{person.email}</p></div></div><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${person.active?"bg-emerald-100 text-emerald-800":"bg-neutral-100 text-neutral-600"}`}>{person.status==="PENDING"?"Invitation pending":person.active?"Active":"Inactive"}</span></div><div className="mt-4 flex items-center justify-between border-t pt-4"><button onClick={()=>setViewing(person)} className="flex h-10 items-center gap-2 rounded-lg border border-[#dccbbb] px-3 text-sm font-semibold text-[#7b4529]"><CalendarDays className="h-4 w-4"/>View availability</button><button onClick={()=>void toggle(person)} className="text-sm font-semibold text-[#7b4529]">{person.active?"Deactivate":"Activate"}</button></div></article>)}</div>}
-    {viewing&&<div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4"><section className="max-h-[92dvh] w-full max-w-3xl overflow-y-auto rounded-t-2xl bg-[#f8f4ef] p-5 sm:rounded-2xl sm:p-7"><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[.18em] text-[#9a5734]">Employee availability</p><h2 className="mt-2 font-serif text-3xl text-[#351d12]">{viewing.firstName} {viewing.lastName}</h2><p className="mt-1 text-sm text-neutral-500">Read-only schedule set by the employee.</p></div><button onClick={()=>setViewing(null)} aria-label="Close availability" className="rounded-lg border bg-white p-2"><X/></button></div><div className="mt-6 grid gap-5 md:grid-cols-[1.2fr_.8fr]"><div className="rounded-xl border bg-white p-4"><div className="flex items-center gap-2"><Clock className="h-5 w-5 text-[#9a5734]"/><h3 className="font-semibold">Regular weekly hours</h3></div><div className="mt-3 divide-y">{DAYS.map((day,index)=>{const windows=viewing.availability.filter(item=>item.dayOfWeek===index+1);return <div key={day} className="flex items-start justify-between gap-4 py-3 text-sm"><b>{day}</b><span className={windows.length?"text-right text-emerald-800":"text-red-700"}>{windows.length?windows.map(item=>`${displayTime(item.startTime)} – ${displayTime(item.endTime)}`).join(", "):"Unavailable"}</span></div>})}</div></div><div className="space-y-5"><div className="rounded-xl border bg-white p-4"><h3 className="font-semibold">Date changes</h3><div className="mt-3 space-y-2">{viewing.dateOverrides.length?viewing.dateOverrides.slice(0,12).map(item=><div key={item.id} className="rounded-lg bg-[#faf7f3] p-3 text-sm"><div className="flex justify-between gap-3"><b>{displayDate(item.date)}</b><span className={item.available?"text-emerald-700":"text-red-700"}>{item.available?`${displayTime(item.startTime)} – ${displayTime(item.endTime)}`:"Unavailable"}</span></div>{item.note&&<p className="mt-1 text-xs text-neutral-500">{item.note}</p>}</div>):<p className="text-sm text-neutral-500">No individual date changes.</p>}</div></div><div className="rounded-xl border bg-white p-4"><h3 className="font-semibold">Time off</h3><div className="mt-3 space-y-2">{viewing.timeOff.length?viewing.timeOff.map(item=><div key={item.id} className="rounded-lg bg-red-50 p-3 text-sm"><b>{item.note||"Unavailable"}</b><p className="mt-1 text-xs text-neutral-600">{new Date(item.startsAt).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})} – {new Date(item.endsAt).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}</p></div>):<p className="text-sm text-neutral-500">No time off scheduled.</p>}</div></div></div></div></section></div>}
-    {open&&<div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4"><form onSubmit={submit} className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-2xl bg-white p-5 sm:rounded-2xl sm:p-6"><div className="flex justify-between"><div><h2 className="text-xl font-semibold">Invite an employee</h2><p className="mt-1 text-sm text-neutral-500">They will receive an email to create a password.</p></div><button type="button" onClick={()=>setOpen(false)}><X/></button></div><div className="mt-5 grid gap-4 sm:grid-cols-2"><label className="text-sm font-medium">First name<input required value={form.firstName} onChange={e=>setForm({...form,firstName:e.target.value})} className="mt-1 h-11 w-full rounded-lg border px-3"/></label><label className="text-sm font-medium">Last name<input required value={form.lastName} onChange={e=>setForm({...form,lastName:e.target.value})} className="mt-1 h-11 w-full rounded-lg border px-3"/></label><label className="text-sm font-medium sm:col-span-2">Email<input required type="email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})} className="mt-1 h-11 w-full rounded-lg border px-3"/></label><label className="text-sm font-medium sm:col-span-2">Phone (optional)<input value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})} className="mt-1 h-11 w-full rounded-lg border px-3"/></label></div><div className="mt-6 flex justify-end gap-2"><button type="button" onClick={()=>setOpen(false)} className="h-11 rounded-lg border px-4">Cancel</button><button disabled={saving} className="h-11 rounded-lg bg-neutral-900 px-5 font-semibold text-white disabled:opacity-50">{saving?"Sending invitation…":"Send invitation"}</button></div></form></div>}
-  </div>;
+  const submit=async(e:FormEvent)=>{e.preventDefault();setSaving(true);setError("");try{await request("/api/admin/staff",{method:"POST",body:JSON.stringify(form)});setOpen(false);setForm({firstName:"",lastName:"",email:"",phone:""});await load();}catch(e){setError(e instanceof Error?e.message:"The invitation could not be sent.");}finally{setSaving(false);}};
+  const toggle=async(person:Staff)=>{if(person.active&&!(await confirmAction({title:`Deactivate ${person.firstName} ${person.lastName}?`,description:"They will no longer be able to sign in to the employee page. You can activate them again at any time.",confirmLabel:"Deactivate",danger:true})))return;try{await request(`/api/admin/staff/${person.id}`,{method:"PUT",body:JSON.stringify({active:!person.active})});await load();}catch(e){setError(e instanceof Error?e.message:"The employee could not be updated.");}};
+  const invite=()=>{setError("");setOpen(true);};
+  const text=(field:keyof typeof form)=>({value:form[field],onChange:(e:React.ChangeEvent<HTMLInputElement>)=>setForm({...form,[field]:e.target.value}),autoComplete:"off",className:"admin-input"});
+
+  return <AdminPage>
+    <AdminPageHeader title="Employees" description="Invite employees and see when they are available." actions={<AdminButton variant="primary" onClick={invite}><Plus />Invite employee</AdminButton>} />
+    {error && !open && (staff.length ? <AdminAlert tone="error">{error}</AdminAlert> : <AdminLoadError onRetry={() => { setError(""); void load(); }}>{error}</AdminLoadError>)}
+    {(staff.length > 0 || loading || !error || open) && <AdminCard>
+      {loading && staff.length === 0 ? <AdminLoading label="Loading employees…" />
+        : staff.length === 0 ? <AdminEmptyState icon={<UserRound />} title="No employees yet" description="Invite an employee so they can set their own hours." />
+        : <ul className="divide-y divide-line">{staff.map(person => (
+          <li key={person.id} className="grid gap-3 px-4 py-3.5 sm:grid-cols-[1fr_auto] sm:items-center sm:px-5">
+            <div className="min-w-0">
+              <p className="flex flex-wrap items-center gap-2 font-medium">{person.firstName} {person.lastName}<AdminBadge tone={person.status === "PENDING" ? "warning" : person.active ? "success" : "neutral"}>{person.status === "PENDING" ? "Invitation sent" : person.active ? "Active" : "Inactive"}</AdminBadge></p>
+              <p className="truncate text-soft">{person.email}</p>
+            </div>
+            <div className="flex flex-wrap gap-2 sm:justify-end">
+              <AdminButton size="sm" onClick={() => setViewing(person)}><CalendarDays />View availability</AdminButton>
+              <AdminButton size="sm" variant={person.active ? "danger" : "secondary"} onClick={() => void toggle(person)}>{person.active ? "Deactivate" : "Activate"}</AdminButton>
+            </div>
+          </li>
+        ))}</ul>}
+    </AdminCard>}
+
+    {viewing && <AdminDialog size="lg" title={`${viewing.firstName} ${viewing.lastName}’s availability`} description="Set by the employee. You can view it here but not change it." onClose={() => setViewing(null)} bodyClassName="grid gap-6 md:grid-cols-2">
+      <section>
+        <h3 className="admin-subtitle">Weekly hours</h3>
+        <dl className="mt-1 divide-y divide-line">{DAYS.map((day, index) => {
+          const windows = viewing.availability.filter(item => item.dayOfWeek === index + 1);
+          return <div key={day} className="flex justify-between gap-4 py-2.5"><dt>{day}</dt><dd className={windows.length ? "text-right" : "text-faint"}>{windows.length ? windows.map(item => `${displayTime(item.startTime)}–${displayTime(item.endTime)}`).join(", ") : "Not available"}</dd></div>;
+        })}</dl>
+      </section>
+      <div className="space-y-6">
+        <section>
+          <h3 className="admin-subtitle">Changes on single days</h3>
+          {viewing.dateOverrides.length ? <ul className="mt-1 divide-y divide-line">{viewing.dateOverrides.slice(0, 12).map(item => <li key={item.id} className="py-2.5"><div className="flex justify-between gap-3"><span>{displayDate(item.date)}</span><span className={item.available ? "" : "text-faint"}>{item.available ? `${displayTime(item.startTime)}–${displayTime(item.endTime)}` : "Not available"}</span></div>{item.note && <p className="admin-meta mt-0.5">{item.note}</p>}</li>)}</ul> : <p className="mt-1 text-soft">None.</p>}
+        </section>
+        <section>
+          <h3 className="admin-subtitle">Time off</h3>
+          {viewing.timeOff.length ? <ul className="mt-1 divide-y divide-line">{viewing.timeOff.map(item => <li key={item.id} className="py-2.5"><p>{item.note || "Not available"}</p><p className="admin-meta mt-0.5">{formatSalonDateTime(item.startsAt)} to {formatSalonDateTime(item.endsAt)}</p></li>)}</ul> : <p className="mt-1 text-soft">None planned.</p>}
+        </section>
+      </div>
+    </AdminDialog>}
+
+    {open && <AdminDialog title="Invite employee" description="They will get an email with a link to create their password." busy={saving} onClose={() => setOpen(false)} onSubmit={submit} bodyClassName="grid gap-4 sm:grid-cols-2" footer={<>
+      <AdminButton type="button" disabled={saving} onClick={() => setOpen(false)}>Cancel</AdminButton>
+      <AdminButton type="submit" variant="primary" loading={saving}>Send invitation</AdminButton>
+    </>}>
+      {error && <AdminAlert tone="error" className="sm:col-span-2">{error}</AdminAlert>}
+      <AdminField label="First name" required><input required {...text("firstName")} /></AdminField>
+      <AdminField label="Last name" required><input required {...text("lastName")} /></AdminField>
+      <AdminField label="Email" required className="sm:col-span-2"><input required type="email" {...text("email")} /></AdminField>
+      <AdminField label="Phone" optional className="sm:col-span-2"><input type="tel" {...text("phone")} /></AdminField>
+      <RequiredNote />
+    </AdminDialog>}
+  </AdminPage>;
 }

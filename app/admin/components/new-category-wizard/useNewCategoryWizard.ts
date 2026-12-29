@@ -26,7 +26,6 @@ export function useNewCategoryWizard({ token, mutate, onDone }: Pick<WizardProps
   const [subEntries, setSubEntries] = useState<SubEntry[]>([emptySubEntry()]);
   const [subInputError, setSubInputError] = useState("");
   const [createdCat, setCreatedCat] = useState<{ id: number; name: string; slug: string } | null>(null);
-  const [openSizeMenu, setOpenSizeMenu] = useState<string | null>(null);
   const [customSizeSubUid, setCustomSizeSubUid] = useState<string | null>(null);
   const [customSizeName, setCustomSizeName] = useState("");
   const persistedSubs = useRef<Map<string, { slug: string; id: number; itemIds: Record<string, number> }>>(new Map());
@@ -60,7 +59,7 @@ export function useNewCategoryWizard({ token, mutate, onDone }: Pick<WizardProps
     
     // Check if we've reached the maximum
     if (imageFiles.length >= 5) {
-      setError("Maximum 5 photos allowed. Remove some photos first.");
+      setError("You can have 5 photos at most. Remove one first.");
       return;
     }
     
@@ -82,8 +81,8 @@ export function useNewCategoryWizard({ token, mutate, onDone }: Pick<WizardProps
 
   const handleStep0Next = async () => {
     const trimmed = catName.trim();
-    if (!trimmed) { setCatNameError("Category name is required."); return; }
-    if (trimmed.length < 2) { setCatNameError("Name must be at least 2 characters."); return; }
+    if (!trimmed) { setCatNameError("Enter a name."); return; }
+    if (trimmed.length < 2) { setCatNameError("Use at least 2 characters."); return; }
     
     // Check for slug uniqueness on backend
     try {
@@ -101,7 +100,7 @@ export function useNewCategoryWizard({ token, mutate, onDone }: Pick<WizardProps
         const data = await response.json();
 
         if (data.exists) {
-          setCatNameError("A category with this name already exists. Please choose a different name.");
+          setCatNameError("A category with this name already exists. Choose a different name.");
           return;
         }
       }
@@ -117,7 +116,7 @@ export function useNewCategoryWizard({ token, mutate, onDone }: Pick<WizardProps
 
   const handleStep1Next = () => {
     if (imageFiles.length < 3) { setError("Add at least 3 photos to continue."); return; }
-    if (imageFiles.length > 7) { setError("Maximum 7 photos allowed."); return; }
+    if (imageFiles.length > 7) { setError("You can have 5 photos at most."); return; }
     clearError();
     setStep(2);
   };
@@ -347,11 +346,11 @@ export function useNewCategoryWizard({ token, mutate, onDone }: Pick<WizardProps
   };
 
   const validateSubcategories = () => {
-    if (filledSubs.length === 0) { setSubInputError("Add at least one subcategory name (min 2 chars)."); return false; }
+    if (filledSubs.length === 0) { setSubInputError("Add a style name with at least 2 characters."); return false; }
     const missingPhoto = filledSubs.find((entry) => entry.photos.length === 0);
     if (missingPhoto) { setError(`Add at least one photo for "${missingPhoto.name.trim()}".`); revealInvalidSize(missingPhoto.uid); return false; }
     const missingSizes = filledSubs.find((entry) => entry.sizes.length === 0);
-    if (missingSizes) { setError(`Select at least one available size for "${missingSizes.name.trim()}".`); revealInvalidSize(missingSizes.uid); return false; }
+    if (missingSizes) { setError(`Choose at least one size for "${missingSizes.name.trim()}".`); revealInvalidSize(missingSizes.uid); return false; }
     const invalidSizeEntry = filledSubs.find((entry) => entry.sizes.some((size) => !size.name.trim()));
     if (invalidSizeEntry) {
       const invalidSize = invalidSizeEntry.sizes.find((size) => !size.name.trim());
@@ -365,14 +364,14 @@ export function useNewCategoryWizard({ token, mutate, onDone }: Pick<WizardProps
     });
     if (duplicateSizeEntry) {
       const duplicate = duplicateSizeEntry.sizes.find((size, index, sizes) => sizes.findIndex((candidate) => candidate.name.trim().toLowerCase() === size.name.trim().toLowerCase()) !== index);
-      setError(`Each size under "${duplicateSizeEntry.name.trim()}" must have a unique name.`);
+      setError(`Each size under "${duplicateSizeEntry.name.trim()}" needs a different name.`);
       revealInvalidSize(duplicateSizeEntry.uid, duplicate?.uid);
       return false;
     }
     const invalidLengthEntry = filledSubs.find((entry) => entry.sizes.some((size) => !isSizeComplete(size)));
     if (invalidLengthEntry) {
       const invalidSize = invalidLengthEntry.sizes.find((size) => !isSizeComplete(size));
-      setError(`Complete the missing length and price fields under "${invalidSize?.name || invalidLengthEntry.name.trim()}".`);
+      setError(`Add the missing lengths and prices under "${invalidSize?.name || invalidLengthEntry.name.trim()}".`);
       revealInvalidSize(invalidLengthEntry.uid, invalidSize?.uid);
       return false;
     }
@@ -498,7 +497,7 @@ export function useNewCategoryWizard({ token, mutate, onDone }: Pick<WizardProps
 
         if (!created.ok) {
           const errorText = await created.text();
-          throw new Error(errorText || 'Failed to create category');
+          throw new Error(errorText || 'The category could not be created. Try again.');
         }
 
         const result = await created.json();
@@ -509,12 +508,12 @@ export function useNewCategoryWizard({ token, mutate, onDone }: Pick<WizardProps
       } catch (error) {
         clearTimeout(timeoutId);
         if (error instanceof Error && error.name === 'AbortError') {
-          throw new Error('Save timed out. Please try again with fewer images or check your connection.');
+          throw new Error('Saving took too long. Check your connection, or use fewer photos, and try again.');
         }
         throw error;
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Failed to save. Please try again.');
+      setError(caught instanceof Error ? caught.message : 'The category could not be saved. Try again.');
     } finally {
       setBusy(false);
       setSavePhase(null);
@@ -528,7 +527,7 @@ export function useNewCategoryWizard({ token, mutate, onDone }: Pick<WizardProps
   return {
     step, setStep, error, clearError, busy, savePhase, catName, setCatName, catNameError, setCatNameError,
     imageFiles, photoOk, getImageObjectUrl, addCategoryPhoto, removeCategoryPhoto, subEntries, subInputError,
-    createdCat, filledSubs, openSizeMenu, setOpenSizeMenu, customSizeSubUid, setCustomSizeSubUid,
+    createdCat, filledSubs, customSizeSubUid, setCustomSizeSubUid,
     customSizeName, setCustomSizeName, getObjectUrl, handleStep0Next, handleStep1Next, handleStep2Next,
     addSubRow, removeSubRow, addPhotosToSub, removePhotoFromSub, updateSubName, commitCustomSize,
     updateSizeName, selectSize, toggleSize, deleteSize, togglePresetSize, addLengthOption, updateLengthOption,

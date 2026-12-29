@@ -1,19 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  BriefcaseBusiness,
-  Check,
-  GraduationCap,
-  Loader2,
-  Mail,
-  MessageCircle,
-  Phone,
-  RefreshCw,
-} from "lucide-react";
+import { Inbox, Mail, MessageCircle, Phone } from "lucide-react";
 import { API_BASE_URL } from "@/lib/config/api";
 import { getAuthToken } from "@/lib/utils/auth";
-import { Button } from "@/components/ui/button";
+import { AdminButton, AdminCard, AdminDetails, AdminEmptyState, AdminField, AdminListDetail, AdminListItem, AdminLoadError, AdminLoading, AdminPage, AdminPageHeader, AdminRefresh, AdminTabs } from "@/components/admin/AdminUI";
+import { formatServerTime } from "@/lib/server-time";
 
 type Chat = {
   id: number;
@@ -72,18 +64,6 @@ const KIND_LABELS = {
   APPLICATION: "Braider application",
   WAITLIST: "Class waitlist",
 } as const;
-const KIND_ICONS = {
-  CHAT: MessageCircle,
-  APPLICATION: BriefcaseBusiness,
-  WAITLIST: GraduationCap,
-} as const;
-
-const date = (value: string) =>
-  new Intl.DateTimeFormat("en-US", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(`${value.replace(/Z$/, "")}Z`));
-
 export default function AdminInbox({ onUnreadCountChange }: { onUnreadCountChange?: (count: number) => void }) {
   const [tab, setTab] = useState<"ALL" | Item["kind"]>("ALL");
   const [chats, setChats] = useState<Chat[]>([]),
@@ -119,7 +99,7 @@ export default function AdminInbox({ onUnreadCountChange }: { onUnreadCountChang
         }),
       ]);
       if (!chatResponse.ok || !applicationResponse.ok)
-        throw new Error("Inbox could not be loaded.");
+        throw new Error("The inbox could not be loaded.");
       setChats(await chatResponse.json());
       setApplications(await applicationResponse.json());
       // Messages and applications stay usable if only the waitlist fails.
@@ -128,7 +108,7 @@ export default function AdminInbox({ onUnreadCountChange }: { onUnreadCountChang
       setWaitlist(await waitlistResponse.json());
     } catch (reason) {
       setError(
-        reason instanceof Error ? reason.message : "Inbox could not be loaded.",
+        reason instanceof Error ? reason.message : "The inbox could not be loaded.",
       );
     } finally {
       setLoading(false);
@@ -200,7 +180,7 @@ export default function AdminInbox({ onUnreadCountChange }: { onUnreadCountChang
         `${API_BASE_URL}/api/admin/braider-applications/${id}`,
         { method: "PATCH", headers: headers(), body: JSON.stringify(body) },
       );
-      if (!response.ok) throw new Error("Application could not be updated.");
+      if (!response.ok) throw new Error("The application could not be updated. Try again.");
       const updated = await response.json();
       setApplications((values) =>
         values.map((value) => (value.id === id ? updated : value)),
@@ -209,7 +189,7 @@ export default function AdminInbox({ onUnreadCountChange }: { onUnreadCountChang
       setError(
         reason instanceof Error
           ? reason.message
-          : "Application could not be updated.",
+          : "The application could not be updated. Try again.",
       );
     } finally {
       setSaving(false);
@@ -228,7 +208,7 @@ export default function AdminInbox({ onUnreadCountChange }: { onUnreadCountChang
         values.map((value) => (value.id === id ? updated : value)),
       );
     } catch {
-      setError("The waitlist could not be updated.");
+      setError("The waitlist could not be updated. Try again.");
     } finally {
       setSaving(false);
     }
@@ -250,315 +230,105 @@ export default function AdminInbox({ onUnreadCountChange }: { onUnreadCountChang
       await patchWaitlist(item.id, { read: true });
     else await patchApplication(item.id, { read: true });
   };
-  if (loading)
-    return (
-      <div className="flex justify-center py-24">
-        <Loader2 className="h-6 w-6 animate-spin" />
-      </div>
-    );
-  return (
-    <div className="mx-auto max-w-7xl p-4 sm:p-8">
-      <div className="mb-6 flex items-end justify-between">
-        <div>
-          <h2 className="font-serif text-3xl">Inbox</h2>
-          <p className="mt-1 text-sm text-neutral-500">
-            Website messages, braider applications and the class waitlist in one place.
-          </p>
-        </div>
-        <Button variant="outline" onClick={() => void load()}>
-          <RefreshCw className="mr-2 h-4 w-4" />
-          Refresh
-        </Button>
-      </div>
-      {error && (
-        <div className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-          {error}
-        </div>
-      )}
-      <div className="mb-4 flex gap-5 overflow-x-auto border-b">
-        {(["ALL", "CHAT", "APPLICATION", "WAITLIST"] as const).map((value) => (
-          <button
-            key={value}
-            onClick={() => {
-              setTab(value);
-              setSelected(null);
-            }}
-            className={`shrink-0 border-b-2 px-1 pb-3 text-sm font-semibold ${tab === value ? "border-[#8B4D30] text-[#7A4028]" : "border-transparent text-neutral-500"}`}
-          >
-            {value === "ALL"
-              ? "All"
-              : value === "CHAT"
-                ? "Website messages"
-                : value === "APPLICATION"
-                  ? "Braider applications"
-                  : `Class waitlist (${waitlist.length})`}
-          </button>
-        ))}
-      </div>
-      <div className="grid min-h-[620px] overflow-hidden rounded-2xl border bg-white lg:grid-cols-[350px_minmax(0,1fr)]">
-        <aside className="max-h-[720px] overflow-y-auto border-b bg-neutral-50 p-2 lg:border-b-0 lg:border-r">
-          {items.length === 0 ? (
-            <p className="p-8 text-center text-sm text-neutral-500">
-              No messages yet.
-            </p>
-          ) : (
-            items.map((item) => {
-              const KindIcon = KIND_ICONS[item.kind];
-              return (
-              <button
-                key={item.key}
-                onClick={() => void open(item)}
-                className={`mb-1 w-full rounded-xl p-4 text-left ${current?.key === item.key ? "bg-[#2C1810] text-white" : "hover:bg-white"}`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-2 text-sm font-semibold">
-                    <KindIcon className="h-4 w-4 shrink-0" />
-                    {item.name}
-                  </span>
-                  {!item.read && (
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#d7784b]" />
-                  )}
-                </div>
-                <p
-                  className={`mt-2 line-clamp-2 text-xs ${current?.key === item.key ? "text-neutral-300" : "text-neutral-500"}`}
-                >
-                  {item.preview}
-                </p>
-                <p
-                  className={`mt-2 text-[11px] ${current?.key === item.key ? "text-neutral-400" : "text-neutral-400"}`}
-                >
-                  {date(item.createdAt)}
-                </p>
-              </button>
-              );
-            })
-          )}
-        </aside>
-        <section className="min-w-0 overflow-y-auto p-5 sm:p-7">
-          {current ? (
-            <>
-              <div className="border-b pb-5">
-                <p className="text-xs font-semibold uppercase tracking-[.16em] text-[#9A5A3A]">
-                  {KIND_LABELS[current.kind]}
-                </p>
-                <h3 className="mt-1 font-serif text-3xl">{current.name}</h3>
-                <p className="mt-2 text-sm text-neutral-500">
-                  Received {date(current.createdAt)}
-                </p>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <a
-                    href={`tel:${current.phone}`}
-                    className="inline-flex h-10 items-center rounded-lg border px-3 text-sm font-medium"
-                  >
-                    <Phone className="mr-2 h-4 w-4" />
-                    Call
-                  </a>
-                  <a
-                    href={`sms:${current.phone}`}
-                    className="inline-flex h-10 items-center rounded-lg border px-3 text-sm font-medium"
-                  >
-                    <MessageCircle className="mr-2 h-4 w-4" />
-                    Text
-                  </a>
-                  <a
-                    href={`mailto:${current.email}`}
-                    className="inline-flex h-10 items-center rounded-lg border px-3 text-sm font-medium"
-                  >
-                    <Mail className="mr-2 h-4 w-4" />
-                    Email
-                  </a>
-                </div>
-                <div className="mt-3 text-sm">
-                  <p>{current.email}</p>
-                  <p>{current.phone}</p>
-                </div>
-              </div>
-              {current.chat && (
-                <div className="mt-6">
-                  <h4 className="text-sm font-semibold">Message</h4>
-                  <p className="mt-3 whitespace-pre-wrap rounded-xl bg-neutral-50 p-5 leading-7">
-                    {current.chat.message}
-                  </p>
-                  {current.chat.imageUrl && (
-                    <img
-                      src={`${API_BASE_URL}${current.chat.imageUrl}`}
-                      alt="Customer upload"
-                      className="mt-5 max-h-[520px] rounded-xl border object-contain"
-                    />
-                  )}
-                </div>
-              )}
-              {current.application && (
-                <ApplicationView
-                  application={current.application}
-                  saving={saving}
-                  onPatch={(body) => void patchApplication(current.id, body)}
-                />
-              )}
-              {current.waitlist && (
-                <WaitlistView
-                  entry={current.waitlist}
-                  saving={saving}
-                  onPatch={(body) => void patchWaitlist(current.id, body)}
-                />
-              )}
-            </>
-          ) : (
-            <div className="flex h-full items-center justify-center text-sm text-neutral-500">
-              Select a message.
-            </div>
-          )}
-        </section>
-      </div>
-    </div>
-  );
-}
+  const header = <AdminPageHeader title="Inbox" description="Website messages, braider applications and the class waitlist." actions={<AdminRefresh loading={loading} onClick={() => void load()} />} />;
+  const nothingLoaded = !chats.length && !applications.length && !waitlist.length;
+  if (nothingLoaded && (loading || error))
+    return <AdminPage>{header}{loading ? <AdminLoading label="Loading inbox…" /> : <AdminLoadError onRetry={() => void load()}>{error}</AdminLoadError>}</AdminPage>;
 
-function ApplicationView({
-  application,
-  saving,
-  onPatch,
-}: {
-  application: Application;
-  saving: boolean;
-  onPatch: (body: Record<string, unknown>) => void;
-}) {
   return (
-    <div className="mt-6 space-y-6">
-      <dl className="grid gap-4 rounded-xl bg-neutral-50 p-5 sm:grid-cols-2">
-        <div>
-          <dt className="text-xs text-neutral-500">Experience</dt>
-          <dd className="font-medium">{application.yearsOfExperience}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-neutral-500">Availability</dt>
-          <dd className="font-medium">{application.availability}</dd>
-        </div>
-        <div className="sm:col-span-2">
-          <dt className="text-xs text-neutral-500">Specialties</dt>
-          <dd className="font-medium">{application.specialties}</dd>
-        </div>
-        {application.portfolio && (
-          <div className="sm:col-span-2">
-            <dt className="text-xs text-neutral-500">Portfolio</dt>
-            <dd>
-              <a
-                className="underline"
-                href={application.portfolio}
-                target="_blank"
-              >
-                {application.portfolio}
-              </a>
-            </dd>
-          </div>
-        )}
-      </dl>
-      <label className="block">
-        <span className="text-sm font-semibold">Application status</span>
-        <select
-          value={application.status}
-          onChange={(event) => onPatch({ status: event.target.value })}
-          className="mt-2 h-11 w-full max-w-xs rounded-lg border px-3"
-        >
-          <option value="NEW">New</option>
-          <option value="REVIEWING">Reviewing</option>
-          <option value="CONTACTED">Contacted</option>
-          <option value="ACCEPTED">Accepted</option>
-          <option value="DECLINED">Declined</option>
-        </select>
-      </label>
-      {application.photos.length > 0 && (
-        <div>
-          <h4 className="text-sm font-semibold">Work photos</h4>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            {application.photos.map((src, index) => (
-              <img
-                key={index}
-                src={src}
-                alt={`Portfolio ${index + 1}`}
-                className="h-64 w-full rounded-xl border object-cover"
-              />
+    <AdminPage>
+      {header}
+      {error && <AdminLoadError onRetry={() => void load()}>{error}</AdminLoadError>}
+      <AdminTabs
+        label="Inbox groups"
+        value={tab}
+        onChange={(value) => { setTab(value); setSelected(null); }}
+        tabs={[
+          { value: "ALL", label: "All", count: chats.length + applications.length + waitlist.length },
+          { value: "CHAT", label: "Website messages", count: chats.length },
+          { value: "APPLICATION", label: "Braider applications", count: applications.length },
+          { value: "WAITLIST", label: "Class waitlist", count: waitlist.length },
+        ]}
+      />
+      <AdminCard className="overflow-hidden">
+        {!current ? <AdminEmptyState icon={<Inbox />} title="Nothing here yet" description="New messages will appear here." /> : (
+          <AdminListDetail
+            key={tab}
+            backLabel="All messages"
+            className="lg:h-[calc(100dvh-19rem)] lg:min-h-[28rem] lg:*:overflow-y-auto"
+            list={items.map((item) => (
+              <AdminListItem key={item.key} current={current.key === item.key} onClick={() => void open(item)}>
+                <span className="flex items-center justify-between gap-2">
+                  <span className={`truncate ${item.read ? "font-medium" : "font-semibold"}`}>{item.name}</span>
+                  {!item.read && <span className="size-2 shrink-0 rounded-full bg-info" role="img" aria-label="Unread" />}
+                </span>
+                <span className="mt-0.5 line-clamp-2 text-soft">{item.preview}</span>
+                <span className="admin-meta mt-1 block">{KIND_LABELS[item.kind]} · {formatServerTime(item.createdAt)}</span>
+              </AdminListItem>
             ))}
-          </div>
-        </div>
-      )}
-      <PrivateNotes
-        key={application.id}
-        saved={application.adminNotes}
-        saving={saving}
-        onSave={(adminNotes) => onPatch({ adminNotes })}
-      />
-    </div>
-  );
-}
-
-function WaitlistView({
-  entry,
-  saving,
-  onPatch,
-}: {
-  entry: WaitlistEntry;
-  saving: boolean;
-  onPatch: (body: Record<string, unknown>) => void;
-}) {
-  return (
-    <div className="mt-6 space-y-6">
-      <dl className="rounded-xl bg-neutral-50 p-5">
-        <dt className="text-xs text-neutral-500">Class</dt>
-        <dd className="font-medium">{entry.className}</dd>
-      </dl>
-      <label className="block">
-        <span className="text-sm font-semibold">Waitlist status</span>
-        <select
-          value={entry.status}
-          onChange={(event) => onPatch({ status: event.target.value })}
-          className="mt-2 block h-11 w-full max-w-xs rounded-lg border px-3"
-        >
-          <option value="NEW">New</option>
-          <option value="CONTACTED">Contacted</option>
-          <option value="ENROLLED">Enrolled</option>
-          <option value="CLOSED">Not interested</option>
-        </select>
-      </label>
-      <PrivateNotes
-        key={entry.id}
-        saved={entry.adminNotes}
-        saving={saving}
-        onSave={(adminNotes) => onPatch({ adminNotes })}
-      />
-    </div>
-  );
-}
-
-function PrivateNotes({
-  saved,
-  saving,
-  onSave,
-}: {
-  saved?: string;
-  saving: boolean;
-  onSave: (notes: string) => void;
-}) {
-  const [notes, setNotes] = useState(saved ?? "");
-  return (
-    <div>
-      <label className="block">
-        <span className="text-sm font-semibold">Private notes</span>
-        <textarea
-          value={notes}
-          onChange={(event) => setNotes(event.target.value)}
-          rows={5}
-          className="mt-2 w-full rounded-xl border p-4"
-        />
-      </label>
-      <Button className="mt-2" disabled={saving} onClick={() => onSave(notes)}>
-        {saving ? (
-          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-        ) : (
-          <Check className="mr-2 h-4 w-4" />
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="admin-section-title">{current.name}</h2>
+                <p className="admin-meta">{KIND_LABELS[current.kind]} · {formatServerTime(current.createdAt)}</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <a href={`mailto:${current.email}`} className="admin-button admin-button-secondary"><Mail />Email</a>
+                <a href={`sms:${current.phone}`} className="admin-button admin-button-secondary"><MessageCircle />Text</a>
+                <a href={`tel:${current.phone}`} className="admin-button admin-button-secondary"><Phone />Call</a>
+              </div>
+            </div>
+            <AdminDetails className="mt-4 border-t border-line pt-4" items={[["Email", current.email], ["Phone", current.phone]]} />
+            <div className="mt-5 space-y-5">
+              {current.chat && <>
+                <div><h3 className="admin-meta">Message</h3><p className="mt-1 max-w-prose whitespace-pre-wrap leading-6">{current.chat.message}</p></div>
+                {current.chat.imageUrl && <img src={`${API_BASE_URL}${current.chat.imageUrl}`} alt="Sent by the customer" className="max-h-[32rem] max-w-full rounded-md border border-line object-contain" />}
+              </>}
+              {current.application && <ApplicationView application={current.application} saving={saving} onPatch={(body) => void patchApplication(current.id, body)} />}
+              {current.waitlist && <WaitlistView entry={current.waitlist} saving={saving} onPatch={(body) => void patchWaitlist(current.id, body)} />}
+            </div>
+          </AdminListDetail>
         )}
-        Save notes
-      </Button>
-    </div>
+      </AdminCard>
+    </AdminPage>
   );
+}
+
+type Patch = { saving: boolean; onPatch: (body: Record<string, unknown>) => void };
+
+function StatusField({ value, options, saving, onPatch }: Patch & { value: string; options: [string, string][] }) {
+  return <AdminField label="Status" className="max-w-xs"><select value={value} disabled={saving} onChange={(event) => onPatch({ status: event.target.value })} className="admin-input">{options.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></AdminField>;
+}
+
+function ApplicationView({ application, saving, onPatch }: Patch & { application: Application }) {
+  return <>
+    <AdminDetails items={[
+      ["Experience", application.yearsOfExperience],
+      ["Availability", application.availability],
+      ["Specialties", application.specialties],
+      ...(application.portfolio ? [["Portfolio", <a key="portfolio" className="admin-link" href={application.portfolio} target="_blank" rel="noreferrer">{application.portfolio}</a>] as [string, React.ReactNode]] : []),
+    ]} />
+    {application.photos.length > 0 && <div>
+      <h3 className="admin-meta">Work photos</h3>
+      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">{application.photos.map((src, index) => <img key={index} src={src} alt={`Work photo ${index + 1}`} className="aspect-square w-full rounded-md border border-line object-cover" />)}</div>
+    </div>}
+    <StatusField value={application.status} saving={saving} onPatch={onPatch} options={[["NEW", "New"], ["REVIEWING", "Reviewing"], ["CONTACTED", "Contacted"], ["ACCEPTED", "Accepted"], ["DECLINED", "Declined"]]} />
+    <PrivateNotes key={application.id} saved={application.adminNotes} saving={saving} onPatch={onPatch} />
+  </>;
+}
+
+function WaitlistView({ entry, saving, onPatch }: Patch & { entry: WaitlistEntry }) {
+  return <>
+    <AdminDetails items={[["Class", entry.className]]} />
+    <StatusField value={entry.status} saving={saving} onPatch={onPatch} options={[["NEW", "New"], ["CONTACTED", "Contacted"], ["ENROLLED", "Enrolled"], ["CLOSED", "Not interested"]]} />
+    <PrivateNotes key={entry.id} saved={entry.adminNotes} saving={saving} onPatch={onPatch} />
+  </>;
+}
+
+function PrivateNotes({ saved, saving, onPatch }: Patch & { saved?: string }) {
+  const [notes, setNotes] = useState(saved ?? "");
+  return <div className="max-w-xl">
+    <AdminField label="Private notes" optional hint="Only administrators see these."><textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={4} className="admin-input" /></AdminField>
+    <AdminButton className="mt-3" loading={saving} disabled={notes === (saved ?? "")} onClick={() => onPatch({ adminNotes: notes })}>Save notes</AdminButton>
+  </div>;
 }

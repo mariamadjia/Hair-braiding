@@ -140,17 +140,17 @@ export async function uploadFile(
     if (error instanceof Error) {
       // Provide more specific error messages
       if (error.message.includes('401') || error.message.includes('403')) {
-        throw new Error('Authentication failed. Please log in again.');
+        throw new Error('You have been signed out. Sign in again.');
       }
       if (error.message.includes('413')) {
-        throw new Error('File too large. Please upload a smaller file (max 10MB).');
+        throw new Error('This file is too large. Use one under 10 MB.');
       }
       if (error.message.includes('415')) {
-        throw new Error('Unsupported file type. Please use JPEG, PNG, WebP, or GIF.');
+        throw new Error('Use a JPG, PNG, WebP or GIF photo.');
       }
       throw error;
     }
 
-    throw new Error('Upload failed. Please check your connection and try again.');
+    throw new Error('The photo could not be uploaded. Check your connection and try again.');
   }
 }

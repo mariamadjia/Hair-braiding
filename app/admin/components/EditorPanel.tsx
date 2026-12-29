@@ -1,7 +1,7 @@
 "use client";
 
-import React from "react";
 import type { CategoriesData, CategorySummary, SubcategorySummary } from "@/lib/booking-types";
+import { AdminAlert, AdminLoading, AdminPage, AdminPageHeader } from "@/components/admin/AdminUI";
 import { RootEditor } from "./RootEditor";
 import { CategoryEditor } from "./CategoryEditor";
 import { SubcategoryEditor } from "./SubcategoryEditor";
@@ -74,7 +74,7 @@ export function EditorPanel({
             const nested = typeof payload?.error === "string" && payload.error.trim().startsWith("{")
                 ? (() => { try { return JSON.parse(payload.error)?.error; } catch { return null; } })()
                 : null;
-            throw new Error(nested || payload?.error || payload?.message || `Unable to save changes (${res.status}).`);
+            throw new Error(nested || payload?.error || payload?.message || `The changes could not be saved (${res.status}). Try again.`);
         }
         
         const text = await res.text();
@@ -88,17 +88,8 @@ export function EditorPanel({
         return result;
     };
 
-    const wrapEditor = (node: React.ReactNode, fullWidth = false) => (
-        <div className="min-w-0 flex-1">
-            <div className={fullWidth
-                ? "w-full"
-                : "mx-auto max-w-4xl px-4 py-4 sm:px-8 sm:py-6"
-            }>{node}</div>
-        </div>
-    );
-
     if (selection.type === "root") {
-        return wrapEditor(<RootEditor 
+        return <RootEditor 
             data={data}
             categorySummaries={categorySummaries}
             token={token}
@@ -109,7 +100,7 @@ export function EditorPanel({
             onCategoryCreated={onCategoryCreated}
             onCategoryDeleted={onCategoryDeleted}
             onCategorySummariesRefresh={onCategorySummariesRefresh}
-        />, true);
+        />;
     }
 
     // Prefer full category data (includes flippingImages) over the lightweight summary.
@@ -122,11 +113,11 @@ export function EditorPanel({
             : null;
 
     if (!cat) {
-        return wrapEditor(<div className="p-4 text-red-600">Category not found. Please go back and try again.</div>);
+        return <AdminPage><AdminPageHeader title="Category not found" back={{ label: "All services", onClick: () => setSelection({ type: "root" }) }} /><AdminAlert tone="error">This category may have been removed. Go back and choose another one.</AdminAlert></AdminPage>;
     }
 
     if (selection.type === "category") {
-        return wrapEditor(<CategoryEditor 
+        return <CategoryEditor 
             cat={cat} 
             token={token} 
             headers={headers} 
@@ -138,23 +129,15 @@ export function EditorPanel({
             onSubcategoryCreated={onSubcategoryCreated}
             onSubcategoryDeleted={onSubcategoryDeleted}
             onSubcategorySummariesRefresh={onSubcategorySummariesRefresh}
-        />, true);
+        />;
     }
 
     const sub = subcategoryDetailsCache.get(selection.subSlug);
 
     if (!sub) {
-        if (isLoadingSubcategoryDetail && loadingSubcategorySlug === selection.subSlug) {
-            return wrapEditor(
-                <div className="space-y-2">
-                    {[1,2,3].map(i => <div key={i} className="h-12 bg-neutral-200 dark:bg-neutral-700 rounded-sm animate-pulse" />)}
-                </div>
-            );
-        }
-        // Don't show "Subcategory not found" error if we're in the middle of a save operation
-        // This prevents a brief flash of the error during the save->refresh cycle
-        return wrapEditor(<div className="p-4 text-neutral-500">Loading subcategory...</div>);
+        // While a save refreshes the page the style is briefly missing, so this never says "not found".
+        return <AdminLoading label="Loading style…" />;
     }
 
-    return wrapEditor(<SubcategoryEditor cat={cat} sub={sub} token={token} headers={headers} mutate={mutate} setSelection={setSelection} onUpdate={onUpdate} data={data} onSubcategoryUpdate={onSubcategoryUpdate} />, true);
+    return <SubcategoryEditor cat={cat} sub={sub} token={token} headers={headers} mutate={mutate} setSelection={setSelection} onUpdate={onUpdate} data={data} onSubcategoryUpdate={onSubcategoryUpdate} />;
 }

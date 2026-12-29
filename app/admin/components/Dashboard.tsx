@@ -1,23 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-    AlertCircle,
-    Calendar,
-    CheckCircle,
-    Clock,
-    DollarSign,
-    RefreshCw,
-    Scissors,
-    TrendingDown,
-    TrendingUp,
-    Users,
-    XCircle,
-} from "lucide-react";
 import type { CategorySummary } from "@/lib/booking-types";
 import { capturedDeposit, depositsCapturedBetween } from "@/lib/dashboard-numbers";
 import { parseServerTime } from "@/lib/server-time";
-import { AdminButton, AdminCard, AdminPage, AdminPageHeader } from "@/components/admin/AdminUI";
+import { formatWholeCents, plural, statusLabel, updatedAt } from "@/lib/admin-format";
+import { AdminButton, AdminCard, AdminCardHeader, AdminEmptyState, AdminLoadError, AdminLoading, AdminMeter, AdminPage, AdminPageHeader, AdminRefresh, AdminStat, StatusBadge } from "@/components/admin/AdminUI";
 
 type Appointment = {
     id: number;
@@ -76,21 +64,6 @@ const serviceName = (appointment: Appointment) =>
 const percentChange = (current: number, previous: number) =>
     previous === 0 ? (current > 0 ? 100 : 0) : Math.round(((current - previous) / previous) * 100);
 
-const statusName = (status: string) => {
-    if (status === "APPROVED") return "Confirmed";
-    if (status === "PENDING") return "Pending";
-    if (status === "COMPLETED") return "Completed";
-    if (status === "CANCELLED" || status === "DENIED") return "Cancelled";
-    return status.charAt(0) + status.slice(1).toLowerCase();
-};
-
-const statusStyle = (status: string) => {
-    if (status === "APPROVED") return "text-green-700 bg-green-50 dark:bg-green-950 dark:text-green-200";
-    if (status === "PENDING") return "text-yellow-700 bg-yellow-50 dark:bg-yellow-950 dark:text-yellow-200";
-    if (status === "COMPLETED") return "text-blue-700 bg-blue-50 dark:bg-blue-950 dark:text-blue-200";
-    return "text-red-700 bg-red-50 dark:bg-red-950 dark:text-red-200";
-};
-
 export function Dashboard({ token, categorySummaries, onNavigate }: DashboardProps) {
     const [appointments, setAppointments] = useState<Appointment[]>([]);
     const [recentRequests, setRecentRequests] = useState<Appointment[]>([]);
@@ -126,13 +99,13 @@ export function Dashboard({ token, categorySummaries, onNavigate }: DashboardPro
                 scheduleResponse.json().catch(() => null),
                 recentResponse.json().catch(() => null),
             ]);
-            if (!scheduleResponse.ok) throw new Error(scheduleBody?.error || "Dashboard schedule could not be loaded.");
-            if (!recentResponse.ok) throw new Error(recentBody?.error || "Recent bookings could not be loaded.");
+            if (!scheduleResponse.ok) throw new Error(scheduleBody?.error || "Today’s schedule could not be loaded.");
+            if (!recentResponse.ok) throw new Error(recentBody?.error || "Recent appointments could not be loaded.");
             setAppointments(Array.isArray(scheduleBody) ? scheduleBody : scheduleBody?.content ?? []);
             setRecentRequests(Array.isArray(recentBody) ? recentBody : recentBody?.content ?? []);
             setLastUpdated(new Date());
         } catch (err) {
-            if (!quiet) setError(err instanceof Error ? err.message : "Dashboard data could not be loaded.");
+            if (!quiet) setError(err instanceof Error ? err.message : "The dashboard could not be loaded.");
         } finally {
             if (!quiet) setLoading(false);
         }
@@ -241,141 +214,81 @@ export function Dashboard({ token, categorySummaries, onNavigate }: DashboardPro
         };
     }, [appointments, categorySummaries, recentRequests]);
 
-    const Trend = ({ value, comparison }: { value: number; comparison: string }) => (
-        <span className={`flex items-center gap-1 text-xs ${value >= 0 ? "text-green-600" : "text-red-600"}`} aria-label={`${value >= 0 ? "Up" : "Down"} ${Math.abs(value)} percent ${comparison}`}>
-            {value >= 0 ? <TrendingUp className="h-3 w-3" aria-hidden="true" /> : <TrendingDown className="h-3 w-3" aria-hidden="true" />}
-            {Math.abs(value)}%
-            <span className="sr-only">{comparison}</span>
-        </span>
-    );
-
     const statusRows = [
-        ["Confirmed", dashboard.bookingStatus.confirmed, "bg-green-500"],
-        ["Pending", dashboard.bookingStatus.pending, "bg-yellow-500"],
-        ["Completed", dashboard.bookingStatus.completed, "bg-blue-500"],
-        ["Cancelled", dashboard.bookingStatus.cancelled, "bg-red-500"],
+        ["APPROVED", dashboard.bookingStatus.confirmed, "bg-success"],
+        ["PENDING", dashboard.bookingStatus.pending, "bg-warning"],
+        ["COMPLETED", dashboard.bookingStatus.completed, "bg-info"],
+        ["CANCELLED", dashboard.bookingStatus.cancelled, "bg-line-strong"],
     ] as const;
+    const { stats } = dashboard;
+    const deposits = (amount: number) => formatWholeCents(Math.round(amount * 100));
 
     return (
-        <AdminPage className="space-y-6" aria-label="Dashboard overview" aria-busy={loading}>
-            <AdminPageHeader title="Dashboard" description="Welcome back! Here’s what’s happening today." actions={
-                <AdminButton type="button" onClick={() => void loadDashboard()} disabled={loading}>
-                    <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
-                    {loading ? "Refreshing…" : "Refresh"}
-                </AdminButton>
-            } />
-            {lastUpdated && <p role="status" aria-live="polite" className="-mt-5 text-xs text-neutral-400">Last updated {lastUpdated.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</p>}
+        <AdminPage aria-label="Dashboard" aria-busy={loading}>
+            <AdminPageHeader title="Dashboard" description="What is happening at the salon today." meta={updatedAt(lastUpdated)} actions={<AdminRefresh loading={loading} onClick={() => void loadDashboard()} />} />
+            {error && <AdminLoadError onRetry={() => void loadDashboard()}>{error}</AdminLoadError>}
 
-            {error && (
-                <div role="alert" className="flex flex-col gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200 sm:flex-row sm:items-center sm:justify-between">
-                    <span className="flex items-center gap-2"><AlertCircle className="h-4 w-4 shrink-0" />{error}</span>
-                    <button type="button" onClick={() => void loadDashboard()} className="font-semibold underline underline-offset-4">Retry</button>
-                </div>
-            )}
-
-            <section className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4" aria-label="Dashboard statistics">
-                <button type="button" onClick={() => onNavigate("bookings")} className="rounded-lg border border-neutral-200 bg-white p-6 text-left transition hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:border-neutral-700 dark:bg-neutral-800">
-                    <div className="mb-4 flex items-center justify-between">
-                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-50 dark:bg-blue-950"><Calendar className="h-5 w-5 text-blue-600 dark:text-blue-300" /></span>
-                        <Trend value={dashboard.stats.trends.bookings} comparison="compared with yesterday" />
-                    </div>
-                    <p className="text-2xl font-semibold text-neutral-900 dark:text-white">{loading ? "—" : dashboard.stats.todayBookings}</p>
-                    <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">Today&apos;s Bookings</p>
-                    <p className="mt-1 text-xs text-neutral-400">Requests submitted today</p>
-                </button>
-                <button type="button" onClick={() => onNavigate("pricing")} className="rounded-lg border border-neutral-200 bg-white p-6 text-left transition hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:border-neutral-700 dark:bg-neutral-800">
-                    <div className="mb-4 flex items-center justify-between">
-                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-green-50 dark:bg-green-950"><DollarSign className="h-5 w-5 text-green-600 dark:text-green-300" /></span>
-                        <Trend value={dashboard.stats.trends.revenue} comparison="compared with the previous week" />
-                    </div>
-                    <p className="text-2xl font-semibold text-neutral-900 dark:text-white">${loading ? "—" : dashboard.stats.weekRevenue.toLocaleString()}</p>
-                    <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">Captured Deposits This Week</p>
-                </button>
-                <button type="button" onClick={() => onNavigate("customers")} className="rounded-lg border border-neutral-200 bg-white p-6 text-left transition hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:border-neutral-700 dark:bg-neutral-800">
-                    <div className="mb-4 flex items-center justify-between">
-                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-purple-50 dark:bg-purple-950"><Users className="h-5 w-5 text-purple-600 dark:text-purple-300" /></span>
-                        <Trend value={dashboard.stats.trends.customers} comparison="compared with last month" />
-                    </div>
-                    <p className="text-2xl font-semibold text-neutral-900 dark:text-white">{loading ? "—" : dashboard.stats.monthCustomers}</p>
-                    <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">Customers This Month</p>
-                </button>
-                <button type="button" onClick={() => onNavigate("categories")} className="rounded-lg border border-neutral-200 bg-white p-6 text-left transition hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:border-neutral-700 dark:bg-neutral-800">
-                    <div className="mb-4 flex items-center justify-between">
-                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-50 dark:bg-orange-950"><Scissors className="h-5 w-5 text-orange-600 dark:text-orange-300" /></span>
-                    </div>
-                    <p className="text-2xl font-semibold text-neutral-900 dark:text-white">{dashboard.stats.totalServices}</p>
-                    <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">Total Services</p>
-                </button>
+            {/* Until the first load works there is nothing true to show, so no zeros. */}
+            {(!error || lastUpdated) && <>
+            <section className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4" aria-label="Key figures">
+                <AdminStat label="New requests today" value={loading ? "—" : stats.todayBookings} trend={loading ? undefined : stats.trends.bookings} trendLabel="from yesterday" onClick={() => onNavigate("bookings")} />
+                <AdminStat label="Deposits paid, last 7 days" value={loading ? "—" : deposits(stats.weekRevenue)} trend={loading ? undefined : stats.trends.revenue} trendLabel="from the week before" onClick={() => onNavigate("pricing")} />
+                <AdminStat label="Customers this month" value={loading ? "—" : stats.monthCustomers} trend={loading ? undefined : stats.trends.customers} trendLabel="from last month" onClick={() => onNavigate("customers")} />
+                <AdminStat label="Services offered" value={stats.totalServices} onClick={() => onNavigate("categories")} />
             </section>
 
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <div className="grid gap-5 lg:grid-cols-3">
                 <AdminCard className="lg:col-span-2" aria-labelledby="schedule-heading">
-                    <div className="border-b border-neutral-200 p-6 dark:border-neutral-700">
-                        <h2 id="schedule-heading" className="text-lg font-semibold text-neutral-900 dark:text-white">Today&apos;s Schedule</h2>
-                        <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">{dashboard.todaySchedule.length} appointments scheduled</p>
-                    </div>
-                    {loading ? <div role="status" className="space-y-3 p-6"><span className="sr-only">Loading schedule</span>{[1, 2, 3].map((item) => <div key={item} className="h-14 animate-pulse rounded bg-neutral-100 dark:bg-neutral-700" />)}</div>
-                        : dashboard.todaySchedule.length === 0 ? <div className="p-12 text-center text-sm text-neutral-500">No appointments scheduled today.</div>
-                        : <div className="divide-y divide-neutral-100 dark:divide-neutral-700">
-                            {dashboard.todaySchedule.map((appointment) => {
-                                const date = parseSalonDateTime(appointment.appointmentDateTime);
-                                return <button type="button" key={appointment.id} onClick={() => onNavigate("bookings")} className="flex w-full flex-col gap-3 p-4 text-left transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-900 dark:hover:bg-neutral-700 sm:flex-row sm:items-center sm:justify-between">
-                                    <div className="flex items-center gap-4">
-                                        <div className="w-16 text-center"><p className="text-sm font-medium text-neutral-900 dark:text-white">{date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: "UTC" })}</p></div>
-                                        <div><p className="text-sm font-medium text-neutral-900 dark:text-white">{customerName(appointment)}</p><p className="text-xs text-neutral-500 dark:text-neutral-400">{serviceName(appointment)}</p></div>
-                                    </div>
-                                    <span className={`flex w-fit items-center gap-1 rounded-full px-2 py-1 text-xs font-medium ${statusStyle(appointment.status)}`}>
-                                        {appointment.status === "PENDING" ? <Clock className="h-3 w-3" /> : appointment.status === "CANCELLED" || appointment.status === "DENIED" ? <XCircle className="h-3 w-3" /> : <CheckCircle className="h-3 w-3" />}
-                                        {statusName(appointment.status)}
-                                    </span>
-                                </button>;
-                            })}
-                        </div>}
+                    <AdminCardHeader id="schedule-heading" title="Today’s schedule" description={loading ? undefined : plural(dashboard.todaySchedule.length, "appointment")} actions={<><AdminButton size="sm" onClick={() => onNavigate("availability")}>Availability</AdminButton><AdminButton size="sm" onClick={() => onNavigate("bookings")}>All appointments</AdminButton></>} />
+                    {loading ? <AdminLoading label="Loading schedule…" />
+                        : dashboard.todaySchedule.length === 0 ? <AdminEmptyState title="Nothing scheduled today" description="Appointments for today will appear here." />
+                        : <ul className="divide-y divide-line">{dashboard.todaySchedule.map((appointment) => (
+                            <li key={appointment.id}>
+                                <button type="button" onClick={() => onNavigate("bookings")} className="flex w-full items-center gap-4 px-4 py-3 text-left hover:bg-subtle sm:px-5">
+                                    <span className="w-16 shrink-0 font-medium tabular-nums">{parseSalonDateTime(appointment.appointmentDateTime).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "UTC" })}</span>
+                                    <span className="min-w-0 flex-1"><span className="block truncate font-medium">{customerName(appointment)}</span><span className="block truncate text-soft">{serviceName(appointment)}</span></span>
+                                    <StatusBadge status={appointment.status} />
+                                </button>
+                            </li>
+                        ))}</ul>}
                 </AdminCard>
 
-                <section className="rounded-lg border border-neutral-200 bg-white dark:border-neutral-700 dark:bg-neutral-800" aria-labelledby="status-heading">
-                    <div className="border-b border-neutral-200 p-6 dark:border-neutral-700"><h2 id="status-heading" className="text-lg font-semibold text-neutral-900 dark:text-white">Booking Status</h2><p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">Current breakdown</p></div>
-                    <div className="space-y-4 p-6">
-                        {statusRows.map(([label, value, color]) => <div key={label}>
-                            <div className="mb-2 flex items-center justify-between"><span className="text-sm text-neutral-600 dark:text-neutral-300">{label}</span><span className="text-sm font-medium text-neutral-900 dark:text-white">{value}%</span></div>
-                            <div className="h-2 overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-700" role="progressbar" aria-label={`${label} appointments`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}><div className={`h-full ${color}`} style={{ width: `${value}%` }} /></div>
-                        </div>)}
-                        {!loading && appointments.length === 0 && <p className="pt-2 text-center text-sm text-neutral-500">No appointment data yet.</p>}
+                <AdminCard aria-labelledby="status-heading">
+                    <AdminCardHeader id="status-heading" title="Appointments by status" description="Last month to next month" />
+                    <div className="admin-card-body space-y-4">
+                        {!loading && appointments.length === 0 ? <p className="text-soft">There are no appointments in this period.</p>
+                            : statusRows.map(([status, percent, color]) => <AdminMeter key={status} label={status === "CANCELLED" ? "Cancelled or denied" : statusLabel(status)} percent={percent} color={color} />)}
                     </div>
-                </section>
+                </AdminCard>
             </div>
 
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                <section className="rounded-lg border border-neutral-200 bg-white dark:border-neutral-700 dark:bg-neutral-800">
-                    <div className="border-b border-neutral-200 p-6 dark:border-neutral-700"><h2 className="text-lg font-semibold text-neutral-900 dark:text-white">Popular Services</h2><p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">Top requested services this month</p></div>
-                    <div className="p-6">
-                        {dashboard.popularServices.length === 0 ? <p className="py-8 text-center text-sm text-neutral-500">No service requests this month.</p> : <div className="space-y-4">{dashboard.popularServices.map((service, index) => <div key={service.name} className="flex items-center justify-between gap-4">
-                            <div className="flex min-w-0 items-center gap-3"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-sm font-medium text-neutral-600 dark:bg-neutral-700 dark:text-neutral-200">{index + 1}</span><div className="min-w-0"><p className="truncate text-sm font-medium text-neutral-900 dark:text-white">{service.name}</p><p className="text-xs text-neutral-500 dark:text-neutral-400">{service.bookings} bookings</p></div></div>
-                            <div className="text-right"><p className="text-sm font-medium text-neutral-900 dark:text-white">${service.capturedDeposits.toLocaleString()}</p><p className="text-xs text-neutral-500">captured</p></div>
-                        </div>)}</div>}
-                    </div>
-                </section>
+            <div className="grid gap-5 lg:grid-cols-2">
+                <AdminCard>
+                    <AdminCardHeader title="Popular services" description="Most requested this month" />
+                    {dashboard.popularServices.length === 0 ? <AdminEmptyState title="No requests this month" description="The most requested services will appear here." />
+                        : <ol className="divide-y divide-line">{dashboard.popularServices.map((service, index) => (
+                            <li key={service.name} className="flex items-center gap-3 px-4 py-3 sm:px-5">
+                                <span className="w-4 shrink-0 text-faint tabular-nums">{index + 1}</span>
+                                <span className="min-w-0 flex-1"><span className="block truncate font-medium">{service.name}</span><span className="block text-soft">{plural(service.bookings, "appointment")}</span></span>
+                                <span className="text-right"><span className="block font-medium tabular-nums">{deposits(service.capturedDeposits)}</span><span className="admin-meta block">deposits</span></span>
+                            </li>
+                        ))}</ol>}
+                </AdminCard>
 
-                <section className="rounded-lg border border-neutral-200 bg-white dark:border-neutral-700 dark:bg-neutral-800">
-                    <div className="border-b border-neutral-200 p-6 dark:border-neutral-700"><h2 className="text-lg font-semibold text-neutral-900 dark:text-white">Recent Activity</h2><p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">Latest appointment requests</p></div>
-                    <div className="p-6">
-                        {dashboard.recentActivity.length === 0 ? <p className="py-8 text-center text-sm text-neutral-500">No recent activity.</p> : <div className="space-y-4">{dashboard.recentActivity.map((appointment) => <button type="button" key={appointment.id} onClick={() => onNavigate("bookings")} className="flex w-full items-start gap-3 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">
-                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-50 dark:bg-blue-950"><Calendar className="h-4 w-4 text-blue-600 dark:text-blue-300" /></span>
-                            <span className="min-w-0 flex-1"><span className="block truncate text-sm text-neutral-900 dark:text-neutral-100">{customerName(appointment)} requested {serviceName(appointment)}</span><span className="mt-1 block text-xs text-neutral-500 dark:text-neutral-400">{(parseServerTime(appointment.createdAt) ?? new Date()).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: SALON_TIME_ZONE })}</span></span>
-                        </button>)}</div>}
-                    </div>
-                </section>
+                <AdminCard>
+                    <AdminCardHeader title="Recent requests" description="Latest appointment requests" />
+                    {dashboard.recentActivity.length === 0 ? <AdminEmptyState title="No recent requests" description="New appointment requests will appear here." />
+                        : <ul className="divide-y divide-line">{dashboard.recentActivity.map((appointment) => (
+                            <li key={appointment.id}>
+                                <button type="button" onClick={() => onNavigate("bookings")} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-subtle sm:px-5">
+                                    <span className="min-w-0 flex-1"><span className="block truncate font-medium">{customerName(appointment)}</span><span className="block truncate text-soft">{serviceName(appointment)}</span></span>
+                                    <span className="admin-meta shrink-0">{(parseServerTime(appointment.createdAt) ?? new Date()).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: SALON_TIME_ZONE })}</span>
+                                </button>
+                            </li>
+                        ))}</ul>}
+                </AdminCard>
             </div>
-
-            <section className="rounded-lg border border-neutral-200 bg-white p-6 dark:border-neutral-700 dark:bg-neutral-800">
-                <h2 className="mb-4 text-lg font-semibold text-neutral-900 dark:text-white">Quick Actions</h2>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4">
-                    <button type="button" onClick={() => onNavigate("bookings")} className="flex min-h-11 items-center justify-center gap-2 rounded-sm bg-neutral-900 px-4 py-3 text-white transition-colors hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2"><Calendar className="h-4 w-4" /><span className="text-sm font-medium">Appointments</span></button>
-                    <button type="button" onClick={() => onNavigate("customers")} className="flex min-h-11 items-center justify-center gap-2 rounded-sm border border-neutral-300 px-4 py-3 text-neutral-700 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:border-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-700"><Users className="h-4 w-4" /><span className="text-sm font-medium">Customers</span></button>
-                    <button type="button" onClick={() => onNavigate("availability")} className="flex min-h-11 items-center justify-center gap-2 rounded-sm border border-neutral-300 px-4 py-3 text-neutral-700 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:border-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-700"><Calendar className="h-4 w-4" /><span className="text-sm font-medium">View Calendar</span></button>
-                    <button type="button" onClick={() => onNavigate("pricing")} className="flex min-h-11 items-center justify-center gap-2 rounded-sm border border-neutral-300 px-4 py-3 text-neutral-700 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:border-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-700"><DollarSign className="h-4 w-4" /><span className="text-sm font-medium">Pricing</span></button>
-                </div>
-            </section>
+            </>}
         </AdminPage>
     );
 }

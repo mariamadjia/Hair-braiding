@@ -3,8 +3,8 @@ import { formatServerTime, parseSalonTime } from "./server-time";
 
 describe("server times", () => {
     it("shows a time saved in UTC as salon time", () => {
-        expect(formatServerTime("2026-12-29T02:37:00")).toBe("Mon, Dec 28, 2026, 08:37 PM CT");
-        expect(formatServerTime("2026-07-02T01:00:00.123456")).toBe("Wed, Jul 1, 2026, 08:00 PM CT");
+        expect(formatServerTime("2026-12-29T02:37:00")).toBe("Mon, Dec 28, 2026, 8:37 PM CT");
+        expect(formatServerTime("2026-07-02T01:00:00.123456")).toBe("Wed, Jul 1, 2026, 8:00 PM CT");
         expect(formatServerTime(undefined)).toBe("—");
     });
 

@@ -1,46 +1,41 @@
 "use client";
 
 import type { LengthOption } from "@/lib/booking-types";
-import { inp, lbl, btnS, btnD } from "../constants";
+import { Plus, Trash2 } from "lucide-react";
+import { AdminButton, AdminIconButton } from "@/components/admin/AdminUI";
 import { emptyLengthOption } from "../utils";
 
 export function LengthOptionsEditor({
     options,
     onChange,
     priceField = "price",
-    title = "Length Options",
-    contextLabel,
+    title = "Length prices",
     editStructure = true,
 }: {
     options: LengthOption[];
     onChange: (opts: LengthOption[]) => void;
     priceField?: "price" | "knotlessPrice";
     title?: string;
-    contextLabel?: string;
     editStructure?: boolean;
 }) {
     const update = (i: number, field: keyof LengthOption, val: string) =>
         onChange(options.map((o, idx) => (idx === i ? { ...o, [field]: val } : o)));
 
+    const missing = (value?: string) => !(value ?? "").replace(/^\$+/, "").trim();
     return (
-        <div className="space-y-2">
-            <div className="flex items-center justify-between gap-4">
-                <p className={lbl}>{title}</p>
-                {contextLabel?.trim() && <p className="max-w-[45%] truncate font-serif text-base font-semibold text-[#5d2f1d] sm:text-lg dark:text-amber-200">{contextLabel}</p>}
-            </div>
-            <div className="hidden grid-cols-[1fr_1fr_auto] gap-1.5 px-3 text-xs font-semibold text-neutral-500 sm:grid">
-                <span>Length</span><span>Price</span><span className="w-9" />
-            </div>
-            {options.map((opt, i) => (
-                <div key={opt.id ?? `new-${i}`} className="border border-neutral-200 dark:border-neutral-700 rounded-lg p-3 space-y-2 bg-white dark:bg-neutral-900">
-                    <div className="grid grid-cols-[1fr_1fr_auto] gap-1.5 items-center">
-                        <input aria-label={`Length option ${i + 1} name`} className={inp} placeholder="Name" value={opt.name ?? ""} readOnly={!editStructure} onChange={(e) => update(i, "name", e.target.value)} />
-                        <input aria-label={`Length option ${i + 1} ${priceField === "price" ? "Regular" : "Knotless"} price`} inputMode="decimal" className={inp} placeholder="$Price" value={`$${(opt[priceField] ?? "").replace(/^\$+/, "")}`} onChange={(e) => update(i, priceField, e.target.value.replace(/^\$+/, ""))} />
-                        {editStructure ? <button aria-label={`Delete length option ${i + 1}`} type="button" onClick={() => onChange(options.filter((_, idx) => idx !== i))} className={btnD}>×</button> : <span className="w-9" />}
+        <div>
+            <h4 className="admin-label">{title}</h4>
+            {options.length > 0 && <div className="space-y-2">
+                <div aria-hidden="true" className="admin-meta flex gap-2"><span className="flex-1">Length</span><span className="w-28 sm:w-36">Price in dollars</span>{editStructure && <span className="w-10" />}</div>
+                {options.map((opt, i) => (
+                    <div key={opt.id ?? `new-${i}`} className="flex items-center gap-2">
+                        {editStructure ? <input aria-label={`Length ${i + 1} name`} className="admin-input min-w-0 flex-1" value={opt.name ?? ""} onChange={(e) => update(i, "name", e.target.value)} /> : <span className="min-w-0 flex-1 truncate">{opt.name}</span>}
+                        <input aria-label={`${opt.name || `Length ${i + 1}`}, ${priceField === "price" ? "regular" : "knotless"} price in dollars`} aria-invalid={missing(opt[priceField])} inputMode="decimal" className="admin-input !w-28 sm:!w-36" value={(opt[priceField] ?? "").replace(/^\$+/, "")} onChange={(e) => update(i, priceField, e.target.value.replace(/^\$+/, ""))} />
+                        {editStructure && <AdminIconButton label={`Remove ${opt.name || `length ${i + 1}`}`} ghost danger onClick={() => onChange(options.filter((_, idx) => idx !== i))}><Trash2 /></AdminIconButton>}
                     </div>
-                </div>
-            ))}
-            {editStructure && <button type="button" onClick={() => onChange([...options, emptyLengthOption()])} className={btnS}>+ Length option</button>}
+                ))}
+            </div>}
+            {editStructure && <AdminButton type="button" className="mt-3" onClick={() => onChange([...options, emptyLengthOption()])}><Plus />Add length</AdminButton>}
         </div>
     );
 }

@@ -2,17 +2,9 @@
 
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-    AlertCircle,
-    Bell,
-    Calendar,
-    Check,
-    Loader2,
-    Inbox,
-    MailWarning,
-    X,
-    XCircle,
-} from "lucide-react";
+import { AlertCircle, Bell, Calendar, Inbox, MailWarning, X, XCircle } from "lucide-react";
+import { AdminButton, AdminEmptyState, AdminIconButton, AdminLoadError, AdminLoading, AdminSegmented } from "@/components/admin/AdminUI";
+import { formatCents, formatSalonDateTime } from "@/lib/admin-format";
 import { API_BASE_URL } from "@/lib/config/api";
 import { parseSalonTime, parseServerTime } from "@/lib/server-time";
 
@@ -71,8 +63,7 @@ const person = (appointment: Appointment) =>
 const style = (appointment: Appointment) =>
     appointment.styleName || appointment.selectedService || appointment.service?.name || "a service";
 
-const money = (cents?: number) =>
-    new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format((cents ?? 0) / 100);
+const money = (cents?: number) => formatCents(cents ?? 0);
 
 const relativeTime = (value: string) => {
     const milliseconds = Date.now() - new Date(value).getTime();
@@ -87,10 +78,10 @@ const relativeTime = (value: string) => {
 };
 
 const noticeTone = {
-    neutral: "bg-neutral-100 text-neutral-600 dark:bg-neutral-700 dark:text-neutral-200",
-    success: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-200",
-    warning: "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-200",
-    danger: "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-200",
+    neutral: "text-soft",
+    success: "text-success",
+    warning: "text-warning",
+    danger: "text-error",
 } as const;
 
 export function noticesFromAppointments(appointments: Appointment[]): Notice[] {
@@ -102,12 +93,7 @@ export function noticesFromAppointments(appointments: Appointment[]): Notice[] {
         const created = recordedAt(appointment.createdAt) || recordedAt(appointment.updatedAt) || new Date().toISOString();
         const updated = recordedAt(appointment.updatedAt) || created;
         const changed = parseSalonTime(appointment.lastSelfServiceChangeAt)?.toISOString();
-        const appointmentLabel = new Date(appointment.appointmentDateTime).toLocaleString("en-US", {
-            month: "short",
-            day: "numeric",
-            hour: "numeric",
-            minute: "2-digit",
-        });
+        const appointmentLabel = formatSalonDateTime(appointment.appointmentDateTime);
 
         const authorizedRequest = appointment.status === "PENDING" && appointment.paymentStatus === "AUTHORIZED";
         const zeroDepositReservation = appointment.paymentStatus === "NOT_REQUIRED"
@@ -116,10 +102,10 @@ export function noticesFromAppointments(appointments: Appointment[]): Notice[] {
             const zeroDeposit = appointment.paymentStatus === "NOT_REQUIRED";
             notices.push({
                 id: `request-${appointment.id}`,
-                title: appointment.status === "APPROVED" ? "New confirmed appointment" : "New appointment request",
+                title: appointment.status === "APPROVED" ? "New approved appointment" : "New appointment request",
                 description: zeroDeposit
                     ? `${person(appointment)} requested ${style(appointment)} on ${appointmentLabel}. No deposit is required.`
-                    : `${person(appointment)} authorized ${money(appointment.depositAmount)} for ${style(appointment)} on ${appointmentLabel}.`,
+                    : `${person(appointment)} requested ${style(appointment)} on ${appointmentLabel}. A ${money(appointment.depositAmount)} deposit is on hold.`,
                 timestamp: created,
                 actionLabel: appointment.status === "APPROVED" ? "View appointment" : "Review request",
                 icon: Calendar,
@@ -133,7 +119,7 @@ export function noticesFromAppointments(appointments: Appointment[]): Notice[] {
         if (["FAILED", "PAYMENT_FAILED", "EXPIRED"].includes(appointment.paymentStatus || "") || authorizationExpired) {
             notices.push({
                 id: `payment-issue-${appointment.id}`,
-                title: authorizationExpired ? "Payment authorization expired" : "Payment problem",
+                title: authorizationExpired ? "Deposit hold expired" : "Payment problem",
                 description: `${person(appointment)}’s payment for ${style(appointment)} needs attention.`,
                 timestamp: updated,
                 actionLabel: "Review payment",
@@ -145,7 +131,7 @@ export function noticesFromAppointments(appointments: Appointment[]): Notice[] {
         if (appointment.status === "CANCELLED" || appointment.status === "DENIED") {
             notices.push({
                 id: `cancelled-${appointment.id}-${appointment.lastSelfServiceChangeAt || appointment.updatedAt || appointment.createdAt || appointment.appointmentDateTime}`,
-                title: appointment.status === "DENIED" ? "Appointment request denied" : appointment.cancelledByCustomer ? "Customer cancelled appointment" : "Appointment cancelled",
+                title: appointment.status === "DENIED" ? "Appointment request denied" : appointment.cancelledByCustomer ? "Cancelled by customer" : "Appointment cancelled",
                 description: appointment.cancelledByCustomer
                     ? `${person(appointment)} cancelled ${style(appointment)}${appointment.customerCancellationReason ? `: ${appointment.customerCancellationReason}` : "."}`
                     : `${person(appointment)} · ${style(appointment)} · ${appointmentLabel}.`,
@@ -157,12 +143,10 @@ export function noticesFromAppointments(appointments: Appointment[]): Notice[] {
         }
 
         if (appointment.rescheduledFromDateTime && !appointment.cancelledByCustomer && appointment.lastSelfServiceChangeAt) {
-            const previousLabel = new Date(appointment.rescheduledFromDateTime).toLocaleString("en-US", {
-                month: "short", day: "numeric", hour: "numeric", minute: "2-digit"
-            });
+            const previousLabel = formatSalonDateTime(appointment.rescheduledFromDateTime);
             notices.push({
                 id: `rescheduled-${appointment.id}-${appointment.lastSelfServiceChangeAt}`,
-                title: "Customer rescheduled appointment",
+                title: "Rescheduled by customer",
                 description: `${person(appointment)} moved ${style(appointment)} from ${previousLabel} to ${appointmentLabel}.`,
                 timestamp: changed || updated,
                 actionLabel: "View appointment",
@@ -174,7 +158,7 @@ export function noticesFromAppointments(appointments: Appointment[]): Notice[] {
         if (appointment.notificationStatus === "FAILED") {
             notices.push({
                 id: `delivery-failed-${appointment.id}`,
-                title: "Customer notification failed",
+                title: "Message not delivered",
                 description: `The latest update could not be delivered to ${person(appointment)}.`,
                 timestamp: updated,
                 actionLabel: "Review appointment",
@@ -337,74 +321,50 @@ export function NotificationBell({
 
     return (
         <div ref={containerRef} className="relative">
-            <button
-                type="button"
-                onClick={() => setOpen((value) => !value)}
-                aria-haspopup="dialog"
-                aria-expanded={open}
-                aria-label={`Notifications, ${unreadCount} unread`}
-                className="relative flex h-10 w-10 items-center justify-center rounded-md text-neutral-600 transition hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-700"
-            >
-                <Bell className="h-5 w-5" aria-hidden="true" />
-                {unreadCount > 0 && (
-                    <span className="absolute -right-0.5 -top-0.5 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-semibold leading-none text-white">
-                        {unreadCount > 99 ? "99+" : unreadCount}
-                    </span>
-                )}
-            </button>
+            <AdminIconButton label={`Notifications, ${unreadCount} unread`} ghost aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((value) => !value)} className="relative">
+                <Bell className="!size-5" />
+                {unreadCount > 0 && <span className="absolute right-0 top-0 min-w-4 rounded-full bg-error-solid px-1 text-center text-xs font-medium leading-4 text-white">{unreadCount > 99 ? "99+" : unreadCount}</span>}
+            </AdminIconButton>
 
             {open && (
-                <section role="dialog" aria-label="Notifications" className="fixed inset-x-3 top-[4.5rem] z-50 max-h-[calc(100dvh-5.5rem)] overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-xl dark:border-neutral-700 dark:bg-neutral-800 sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-[390px]">
-                    <header className="flex items-center justify-between gap-3 border-b border-neutral-200 px-4 py-3 dark:border-neutral-700">
-                        <div>
-                            <h2 className="font-semibold text-neutral-900 dark:text-white">Notifications</h2>
-                            <p className="text-xs text-neutral-500">{unreadCount} unread</p>
+                <section role="dialog" aria-label="Notifications" className="admin-menu fixed inset-x-3 top-16 z-50 flex max-h-[calc(100dvh-5rem)] flex-col !p-0 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-1 sm:max-h-[36rem] sm:w-96">
+                    <header className="border-b border-line p-3 pl-4">
+                        <div className="flex items-center justify-between gap-3">
+                            <h2 className="admin-section-title">Notifications</h2>
+                            <AdminIconButton label="Close" ghost size="sm" onClick={() => setOpen(false)}><X /></AdminIconButton>
                         </div>
-                        <div className="flex items-center gap-1">
-                            {appointmentUnreadCount > 0 && <button type="button" onClick={markAllRead} className="rounded px-2 py-1 text-xs font-medium text-neutral-600 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-700">Mark alerts read</button>}
-                            <button type="button" onClick={() => setOpen(false)} aria-label="Close notifications" className="rounded p-1.5 text-neutral-500 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:hover:bg-neutral-700"><X className="h-4 w-4" /></button>
+                        <div className="mt-2 flex items-center justify-between gap-2">
+                            <AdminSegmented label="Show notifications" value={filter} onChange={setFilter} options={[{ value: "all", label: "All" }, { value: "unread", label: "Unread" }]} />
+                            {appointmentUnreadCount > 0 && <AdminButton size="sm" variant="ghost" onClick={markAllRead}>Mark all as read</AdminButton>}
                         </div>
                     </header>
 
-                    <div className="flex gap-1 border-b border-neutral-200 px-4 py-2 dark:border-neutral-700" role="tablist" aria-label="Notification filters">
-                        {(["all", "unread"] as const).map((value) => (
-                            <button key={value} type="button" role="tab" aria-selected={filter === value} onClick={() => setFilter(value)} className={`rounded-full px-3 py-1 text-xs font-medium capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 ${filter === value ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900" : "text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-700"}`}>{value}</button>
-                        ))}
-                    </div>
-
-                    <div className="max-h-[min(520px,calc(100dvh-13rem))] overflow-y-auto">
-                        {loading ? (
-                            <div role="status" className="flex items-center justify-center gap-2 py-12 text-sm text-neutral-500"><Loader2 className="h-4 w-4 animate-spin" />Loading notifications…</div>
-                        ) : error ? (
-                            <div role="alert" className="px-5 py-10 text-center"><AlertCircle className="mx-auto h-6 w-6 text-red-500" /><p className="mt-2 text-sm text-neutral-700 dark:text-neutral-200">{error}</p><button type="button" onClick={() => void loadNotifications()} className="mt-3 text-sm font-semibold underline underline-offset-4">Retry</button></div>
-                        ) : visible.length === 0 ? (
-                            <div className="px-5 py-12 text-center"><Check className="mx-auto h-7 w-7 text-neutral-300" /><p className="mt-3 text-sm font-medium text-neutral-800 dark:text-neutral-100">{filter === "unread" ? "You’re all caught up" : "No notifications"}</p><p className="mt-1 text-xs text-neutral-500">{filter === "unread" ? "There are no unread notifications." : "Important appointment updates will appear here."}</p></div>
-                        ) : (
-                            <ul className="divide-y divide-neutral-100 dark:divide-neutral-700">
+                    <div className="min-h-0 flex-1 overflow-y-auto">
+                        {loading ? <AdminLoading label="Loading notifications…" />
+                            : error ? <div className="p-4"><AdminLoadError onRetry={() => void loadNotifications()}>{error}</AdminLoadError></div>
+                            : visible.length === 0 ? <AdminEmptyState title={filter === "unread" ? "You’re all caught up" : "No notifications"} description="New requests, changes and payment problems will appear here." />
+                            : <ul className="divide-y divide-line">
                                 {visible.map((notice) => {
                                     const Icon = notice.icon;
                                     const unread = notice.destination === "inbox" || !readIds.has(notice.id);
                                     return (
-                                        <li key={notice.id} className={`group relative flex gap-3 p-4 ${unread ? "bg-neutral-50 dark:bg-neutral-900/40" : ""}`}>
-                                            <button type="button" onClick={() => openNotice(notice)} className="flex min-w-0 flex-1 gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">
-                                                <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${noticeTone[notice.tone]}`}><Icon className="h-4 w-4" /></span>
+                                        <li key={notice.id} className="flex items-start gap-1 pr-2 hover:bg-subtle">
+                                            <button type="button" onClick={() => openNotice(notice)} className="flex min-w-0 flex-1 gap-3 py-3 pl-4 text-left">
+                                                <Icon className={`mt-0.5 size-4 ${noticeTone[notice.tone]}`} aria-hidden="true" />
                                                 <span className="min-w-0 flex-1">
-                                                    <span className="flex items-center gap-2"><span className="truncate text-sm font-semibold text-neutral-900 dark:text-white">{notice.title}</span>{unread && <span className="h-2 w-2 shrink-0 rounded-full bg-blue-600" aria-label="Unread" />}</span>
-                                                    <span className="mt-1 block text-xs leading-5 text-neutral-600 dark:text-neutral-300">{notice.description}</span>
-                                                    <span className="mt-2 flex items-center gap-2 text-xs"><span className="font-medium text-neutral-800 dark:text-neutral-100">{notice.actionLabel}</span><span className="text-neutral-400">·</span><time dateTime={notice.timestamp} className="text-neutral-500">{relativeTime(notice.timestamp)}</time></span>
+                                                    <span className="flex items-center gap-2"><span className="font-medium">{notice.title}</span>{unread && <span className="size-2 shrink-0 rounded-full bg-info" role="img" aria-label="Unread" />}</span>
+                                                    <span className="mt-0.5 block text-soft">{notice.description}</span>
+                                                    <time dateTime={notice.timestamp} className="admin-meta mt-1 block">{relativeTime(notice.timestamp)}</time>
                                                 </span>
                                             </button>
-                                            {notice.destination !== "inbox" && <button type="button" onClick={() => dismiss(notice)} aria-label={`Dismiss ${notice.title}`} className="h-7 w-7 shrink-0 rounded p-1.5 text-neutral-400 opacity-100 hover:bg-neutral-200 hover:text-neutral-700 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 sm:opacity-0 sm:group-hover:opacity-100 dark:hover:bg-neutral-700 dark:hover:text-white"><X className="h-4 w-4" /></button>}
+                                            {notice.destination !== "inbox" && <AdminIconButton label={`Dismiss ${notice.title.toLowerCase()}`} ghost size="sm" onClick={() => dismiss(notice)} className="mt-2"><X /></AdminIconButton>}
                                         </li>
                                     );
                                 })}
-                            </ul>
-                        )}
+                            </ul>}
                     </div>
 
-                    <footer className="border-t border-neutral-200 p-3 dark:border-neutral-700">
-                        <button type="button" onClick={() => { setOpen(false); onNavigate("bookings"); }} className="w-full rounded-md py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-700">View all appointments</button>
-                    </footer>
+                    <footer className="border-t border-line p-2"><AdminButton variant="ghost" className="w-full" onClick={() => { setOpen(false); onNavigate("bookings"); }}>All appointments</AdminButton></footer>
                 </section>
             )}
         </div>

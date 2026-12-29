@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AdminAlert, AdminButton, AdminCard, AdminCardHeader, AdminLoadError } from "@/components/admin/AdminUI";
 
 type HiddenItem = { id: number; name: string; slug: string; categoryName?: string };
 type Hidden = { categories: HiddenItem[]; styles: HiddenItem[] };
@@ -26,12 +27,7 @@ export function HiddenStyles({ reloadKey, mutate, onShown }: {
         return () => { current = false; };
     }, [reloadKey, attempt]);
 
-    if (failed) return (
-        <p className="text-sm text-neutral-500">
-            Hidden categories and styles could not be loaded.{" "}
-            <button type="button" onClick={() => setAttempt(value => value + 1)} className="min-h-11 font-semibold underline">Try again</button>
-        </p>
-    );
+    if (failed) return <AdminLoadError onRetry={() => setAttempt(value => value + 1)}>Hidden categories and styles could not be loaded.</AdminLoadError>;
 
     const rows = [
         ...(hidden?.categories ?? []).map(item => ({ ...item, type: "category" as const, note: "Category and all its styles" })),
@@ -52,32 +48,24 @@ export function HiddenStyles({ reloadKey, mutate, onShown }: {
             setAttempt(value => value + 1);
             await onShown();
         } catch {
-            setError(`"${row.name}" could not be shown again. Please try again.`);
+            setError(`"${row.name}" could not be shown again. Try again.`);
         } finally {
             setBusy(null);
         }
     };
 
     return (
-        <section aria-labelledby="hidden-styles-title" className="border-t border-[#e8e3dc] pt-5 dark:border-neutral-700">
-            <h3 id="hidden-styles-title" className="text-base font-semibold text-neutral-950 dark:text-white">Hidden from your website</h3>
-            <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">Clients can’t see or book these. Prices and photos are kept.</p>
-            {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
-            <ul className="mt-3 divide-y divide-[#e8e3dc] rounded-xl border border-[#e8e3dc] bg-white dark:divide-neutral-700 dark:border-neutral-700 dark:bg-neutral-900">
+        <AdminCard aria-labelledby="hidden-styles-title">
+            <AdminCardHeader id="hidden-styles-title" title="Hidden from your website" description="Customers can’t see or book these. Prices and photos are kept." />
+            {error && <AdminAlert tone="error" className="m-4">{error}</AdminAlert>}
+            <ul className="divide-y divide-line">
                 {rows.map(row => (
-                    <li key={`${row.type}-${row.id}`} className="flex items-center gap-3 px-4 py-3">
-                        <span className="min-w-0 flex-1">
-                            <span className="block break-words text-sm font-semibold text-neutral-950 dark:text-white">{row.name}</span>
-                            <span className="mt-0.5 block text-xs text-neutral-500">{row.note}</span>
-                        </span>
-                        <button type="button" disabled={busy !== null} onClick={() => void showAgain(row)}
-                            aria-label={`Show ${row.name} again`}
-                            className="min-h-11 shrink-0 rounded-lg border border-neutral-300 px-4 text-sm font-semibold text-neutral-800 hover:border-neutral-950 disabled:opacity-50 dark:border-neutral-600 dark:text-neutral-100">
-                            {busy === `${row.type}-${row.id}` ? "Saving…" : "Show again"}
-                        </button>
+                    <li key={`${row.type}-${row.id}`} className="flex items-center gap-3 px-4 py-3 sm:px-5">
+                        <span className="min-w-0 flex-1"><span className="block break-words font-medium">{row.name}</span><span className="block text-soft">{row.note}</span></span>
+                        <AdminButton size="sm" disabled={busy !== null} loading={busy === `${row.type}-${row.id}`} onClick={() => void showAgain(row)} aria-label={`Show ${row.name} again`}>Show again</AdminButton>
                     </li>
                 ))}
             </ul>
-        </section>
+        </AdminCard>
     );
 }

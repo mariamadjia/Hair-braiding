@@ -1,8 +1,11 @@
 "use client";
 
 import { useParams, useRouter } from 'next/navigation';
-import { useEffect, useState, useRef } from 'react';
-import { ChevronLeft, Edit, EllipsisVertical, Plus, ArrowUp, ArrowDown } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Images, Pencil, Plus, Trash2 } from 'lucide-react';
+import { AdminButton, AdminCard, AdminEmptyState, AdminLoadError, AdminLoading, AdminMenu, AdminMenuItem, AdminPage, AdminPageHeader, confirmAction, notify } from "@/components/admin/AdminUI";
+import { SortableHandle, SortableList } from "@/components/sortable/SortableList";
+import { plural } from "@/lib/admin-format";
 import { API_BASE_URL } from "@/lib/config/api";
 import { EditSubcategoryModal } from '../../components/EditSubcategoryModal';
 import { CreateSubcategoryModal } from '../../components/CreateSubcategoryModal';
@@ -15,12 +18,8 @@ export default function AdminCategoryDetailPage() {
     const [images, setImages] = useState([]);
     const [loading, setLoading] = useState(true);
     const [editingSubcategory, setEditingSubcategory] = useState(null);
-    const [openActionMenuId, setOpenActionMenuId] = useState(null);
     const [isCreatingNew, setIsCreatingNew] = useState(false);
-    const [draggedIndex, setDraggedIndex] = useState(null);
     const [loadError, setLoadError] = useState("");
-    const [statusMessage, setStatusMessage] = useState("");
-    const orderBeforeDrag = useRef([]);
 
     useEffect(() => {
         loadCategoryData();
@@ -99,7 +98,7 @@ export default function AdminCategoryDetailPage() {
             void loadCategoryImagesInBackground(categoryData.id);
         } catch (error) {
             console.error("Failed to load category:", error);
-            setLoadError("This gallery category could not be loaded.");
+            setLoadError("This category could not be loaded.");
         } finally {
             setLoading(false);
         }
@@ -113,8 +112,7 @@ export default function AdminCategoryDetailPage() {
     };
 
     const handleDeleteSubcategory = async (subcategory) => {
-        setOpenActionMenuId(null);
-        if (!confirm(`Delete ${subcategory.name}? This will also delete all associated images.`)) return;
+        if (!(await confirmAction({ title: `Delete “${subcategory.name}”?`, description: "Its photos are deleted too. This can’t be undone.", confirmLabel: "Delete style", danger: true }))) return;
         try {
             const token = getAuthToken();
             const response = await fetch(`${API_BASE_URL}/api/subcategories/${subcategory.id}`, {
@@ -123,9 +121,10 @@ export default function AdminCategoryDetailPage() {
             });
             if (!response.ok) throw new Error('Failed to delete subcategory');
             await loadCategoryData();
+            notify(`“${subcategory.name}” deleted.`);
         } catch (error) {
             console.error('Failed to delete subcategory:', error);
-            alert('Failed to delete subcategory. Please try again.');
+            notify(`“${subcategory.name}” could not be deleted. Try again.`, 'error');
         }
     };
 
@@ -162,55 +161,12 @@ export default function AdminCategoryDetailPage() {
             setIsCreatingNew(false);
         } catch (error) {
             console.error('Failed to create subcategory:', error);
-            alert('Failed to create subcategory. Please try again.');
+            throw error;
         }
     };
 
-    const handleDragStart = (index) => {
-        orderBeforeDrag.current = [...subcategories];
-        setDraggedIndex(index);
-    };
-
-    const handleDragOver = (e, index) => {
-        e.preventDefault();
-        if (draggedIndex === null || draggedIndex === index) return;
-
-        const newSubcategories = [...subcategories];
-        const draggedItem = newSubcategories[draggedIndex];
-        newSubcategories.splice(draggedIndex, 1);
-        newSubcategories.splice(index, 0, draggedItem);
-        
-        setSubcategories(newSubcategories);
-        setDraggedIndex(index);
-    };
-
-    const handleDragEnd = async () => {
-        if (draggedIndex === null) return;
-        
-        try {
-            const token = getAuthToken();
-            const response = await fetch(`${API_BASE_URL}/api/subcategories/reorder`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-                body: JSON.stringify(subcategories.map((subcategory) => subcategory.id)),
-            });
-            if (!response.ok) throw new Error("Failed to save subcategory order");
-            setStatusMessage("Subcategory order saved.");
-        } catch (error) {
-            console.error('Failed to update order:', error);
-            setSubcategories(orderBeforeDrag.current);
-            setStatusMessage("Order could not be saved. The previous order was restored.");
-        }
-        
-        setDraggedIndex(null);
-    };
-
-    const moveSubcategory = async (index, direction) => {
-        const target = index + direction;
-        if (target < 0 || target >= subcategories.length) return;
-        orderBeforeDrag.current = [...subcategories];
-        const next = [...subcategories];
-        [next[index], next[target]] = [next[target], next[index]];
+    const reorderSubcategories = async (next) => {
+        const previous = subcategories;
         setSubcategories(next);
         try {
             const token = getAuthToken();
@@ -220,10 +176,11 @@ export default function AdminCategoryDetailPage() {
                 body: JSON.stringify(next.map((subcategory) => subcategory.id)),
             });
             if (!response.ok) throw new Error("Failed to save subcategory order");
-            setStatusMessage(`${next[target].name} moved ${direction < 0 ? "up" : "down"}.`);
-        } catch {
-            setSubcategories(orderBeforeDrag.current);
-            setStatusMessage("Order could not be saved. The previous order was restored.");
+            notify("Order saved.");
+        } catch (error) {
+            console.error('Failed to update order:', error);
+            setSubcategories(previous);
+            notify("The new order could not be saved, so the old order is back.", "error");
         }
     };
 
@@ -259,7 +216,7 @@ export default function AdminCategoryDetailPage() {
                         }
                     ).then((response) => {
                         if (!response.ok) {
-                            throw new Error("Failed to update subcategory name.");
+                            throw new Error("The name could not be saved. Try again.");
                         }
                     })
                 );
@@ -272,7 +229,7 @@ export default function AdminCategoryDetailPage() {
                         headers: authHeaders,
                     }).then((response) => {
                         if (!response.ok) {
-                            throw new Error("Failed to delete an image.");
+                            throw new Error("A photo could not be deleted. Try again.");
                         }
                     })
                 );
@@ -286,7 +243,7 @@ export default function AdminCategoryDetailPage() {
                         body: JSON.stringify(imageIds),
                     }).then((response) => {
                         if (!response.ok) {
-                            throw new Error("Failed to save image order.");
+                            throw new Error("The photo order could not be saved. Try again.");
                         }
                     })
                 );
@@ -339,167 +296,39 @@ export default function AdminCategoryDetailPage() {
         }
     };
 
-    if (loading) {
-        return (
-            <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900 flex items-center justify-center">
-                <div className="text-neutral-600 dark:text-neutral-400">Loading...</div>
-            </div>
-        );
-    }
+    const back = { label: "Gallery", onClick: () => router.push('/admin?section=gallery') };
 
-    if (!category) {
-        return (
-            <div className="min-h-screen bg-neutral-50 dark:bg-neutral-900 flex items-center justify-center">
-                <div className="text-center text-neutral-600 dark:text-neutral-400"><p>{loadError || "Category not found"}</p><button type="button" onClick={loadCategoryData} className="mt-4 underline">Retry</button></div>
-            </div>
-        );
-    }
+    if (loading) return <AdminLoading label="Loading category…" />;
+    if (!category) return <AdminPage><AdminPageHeader back={back} title="Gallery" /><AdminLoadError onRetry={() => void loadCategoryData()}>{loadError || "This category could not be found."}</AdminLoadError></AdminPage>;
 
     return (
-        <div className="h-full flex flex-col bg-neutral-50 dark:bg-neutral-900">
-            {/* Header */}
-            <div className="bg-white dark:bg-neutral-800 border-b border-neutral-200 dark:border-neutral-700 shrink-0">
-                <div className="max-w-7xl mx-auto px-6 py-6">
-                    <button
-                        type="button"
-                        onClick={() => router.push('/admin?section=gallery')}
-                        className="mb-5 inline-flex items-center gap-2 text-sm font-medium text-neutral-600 transition-colors hover:text-neutral-950 dark:text-neutral-300 dark:hover:text-white"
-                    >
-                        <ChevronLeft className="h-4 w-4" />
-                        Back to Gallery
-                    </button>
-                    <div className="flex items-center justify-between">
-                        <div>
-                            <h1 className="text-3xl font-bold uppercase tracking-[0.2em] text-neutral-900 dark:text-white">
-                                {category.name}
-                            </h1>
-                            <p className="text-neutral-600 dark:text-neutral-400 mt-2">
-                                {subcategories.length} subcategories • {images.length} uploaded Gallery images
-                            </p>
-                        </div>
-                        
-                        {/* Add Subcategory Button */}
-                        <button
-                            onClick={() => setIsCreatingNew(true)}
-                            className="inline-flex items-center gap-2 px-4 py-2 bg-neutral-900 text-white rounded-sm hover:bg-neutral-800 transition-colors"
-                        >
-                            <Plus className="h-4 w-4" />
-                            Add Subcategory
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            {/* Subcategories Grid */}
-            <div className="flex-1 overflow-y-auto">
-                <div className="max-w-7xl mx-auto px-6 py-12">
-                <p aria-live="polite" className="mb-4 min-h-5 text-sm text-neutral-600">{statusMessage}</p>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                    {subcategories.map((subcategory, index) => (
-                        <div 
-                            key={subcategory.id} 
-                            className={`group relative cursor-move ${draggedIndex === index ? 'opacity-50' : ''}`}
-                            draggable
-                            onDragStart={() => handleDragStart(index)}
-                            onDragOver={(e) => handleDragOver(e, index)}
-                            onDragEnd={handleDragEnd}
-                        >
-                            {/* Edit Controls */}
-                            <div className="absolute top-4 right-4 z-10 flex gap-2">
-                                <button type="button" onClick={() => moveSubcategory(index, -1)} disabled={index === 0} className="p-2 bg-white rounded-full shadow disabled:opacity-30" aria-label={`Move ${subcategory.name} up`}><ArrowUp className="h-4 w-4" /></button>
-                                <button type="button" onClick={() => moveSubcategory(index, 1)} disabled={index === subcategories.length - 1} className="p-2 bg-white rounded-full shadow disabled:opacity-30" aria-label={`Move ${subcategory.name} down`}><ArrowDown className="h-4 w-4" /></button>
-                                <button
-                                    onClick={() => handleEditSubcategory(subcategory)}
-                                    className="p-2 bg-white dark:bg-neutral-700 rounded-full shadow-lg hover:bg-neutral-100 dark:hover:bg-neutral-600"
-                                >
-                                    <Edit className="h-4 w-4 text-neutral-700 dark:text-neutral-200" />
-                                </button>
-                                <div className="relative">
-                                    <button
-                                        type="button"
-                                        aria-label={`Actions for ${subcategory.name}`}
-                                        aria-haspopup="menu"
-                                        aria-expanded={openActionMenuId === subcategory.id}
-                                        onClick={(event) => { event.stopPropagation(); setOpenActionMenuId(current => current === subcategory.id ? null : subcategory.id); }}
-                                        className="rounded-full bg-white p-2 text-neutral-700 shadow-lg hover:bg-neutral-100 dark:bg-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-600"
-                                    >
-                                        <EllipsisVertical className="h-4 w-4" />
-                                    </button>
-                                    {openActionMenuId === subcategory.id && (
-                                        <div role="menu" className="absolute right-0 top-11 z-20 min-w-32 rounded-lg border border-neutral-200 bg-white p-1.5 shadow-xl dark:border-neutral-700 dark:bg-neutral-800">
-                                            <button type="button" role="menuitem" onClick={(event) => { event.stopPropagation(); void handleDeleteSubcategory(subcategory); }} className="flex min-h-10 w-full items-center rounded-md px-3 text-left text-sm font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40">Delete</button>
-                                        </div>
-                                    )}
-                                </div>
+        <AdminPage>
+            <AdminPageHeader back={back} title={category.name} description={`${plural(subcategories.length, "style")}, ${plural(images.length, "photo")}`} actions={<AdminButton variant="primary" onClick={() => setIsCreatingNew(true)}><Plus />New style</AdminButton>} />
+            {subcategories.length === 0 ? (
+                <AdminCard><AdminEmptyState icon={<Images />} title="No styles yet" description="Add a style, then add its photos." /></AdminCard>
+            ) : (
+                <SortableList items={subcategories} getId={(subcategory) => subcategory.id} getLabel={(subcategory) => subcategory.name} onReorder={reorderSubcategories} strategy="grid" ariaLabel={`${category.name} style order`} className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4" itemClassName="admin-card relative">
+                    {(subcategory) => {
+                        const photo = subcategory.images?.[0]?.imageUrl || subcategory.image;
+                        const count = subcategory.images?.length || (subcategory.image ? 1 : 0);
+                        return <>
+                            <SortableHandle className="absolute left-2 top-2 z-10 flex size-9 items-center justify-center rounded-md bg-surface" />
+                            <button type="button" onClick={() => handleEditSubcategory(subcategory)} aria-label={`Edit photos of ${subcategory.name}`} className="block aspect-[4/5] w-full overflow-hidden rounded-t-lg bg-fill">
+                                {photo ? <img src={photo} alt="" loading="lazy" decoding="async" className="size-full object-cover" /> : <span className="text-soft">No photos yet</span>}
+                            </button>
+                            <div className="flex items-center gap-2 p-3">
+                                <div className="min-w-0 flex-1"><h2 className="truncate font-medium" title={subcategory.name}>{subcategory.name}</h2><p className="text-soft">{plural(count, "photo")}</p></div>
+                                <AdminMenu label={`More actions for ${subcategory.name}`}>
+                                    <AdminMenuItem onClick={() => handleEditSubcategory(subcategory)}><Pencil />Edit name and photos</AdminMenuItem>
+                                    <AdminMenuItem danger onClick={() => void handleDeleteSubcategory(subcategory)}><Trash2 />Delete style</AdminMenuItem>
+                                </AdminMenu>
                             </div>
-
-                            {/* Subcategory Card */}
-                            <div className="border-2 border-black dark:border-neutral-600 p-4 mb-3 hover:border-neutral-600 dark:hover:border-neutral-400 transition-colors">
-                                <div className="aspect-[4/5] bg-neutral-200 overflow-hidden">
-                                    {(() => {
-                                        const cardImageUrl =
-                                            subcategory.images?.[0]?.imageUrl ||
-                                            subcategory.image ||
-                                            "";
-
-                                        return cardImageUrl ? (
-                                            <img
-                                                src={cardImageUrl}
-                                                alt={subcategory.name}
-                                                loading="lazy"
-                                                decoding="async"
-                                                className="w-full h-full object-cover"
-                                            />
-                                        ) : (
-                                            <div className="w-full h-full flex items-center justify-center text-neutral-400">
-                                                No images
-                                            </div>
-                                        );
-                                    })()}
-                                </div>
-                            </div>
-
-                            {/* Subcategory Info */}
-                            <div className="text-center">
-                                <h3 className="text-sm font-bold uppercase tracking-[0.2em] mb-2 text-neutral-900 dark:text-white">
-                                    {subcategory.name}
-                                </h3>
-                                <p className="text-xs text-neutral-600 dark:text-neutral-400 mb-4">
-                                    {subcategory.images?.length || (subcategory.image ? 1 : 0)} images
-                                </p>
-                                
-                                <button
-                                    onClick={() => handleEditSubcategory(subcategory)}
-                                    className="inline-flex items-center gap-2 px-6 py-2.5 bg-neutral-900 text-white text-xs uppercase tracking-[0.15em] font-semibold hover:bg-neutral-800 transition-all"
-                                >
-                                    <Plus className="h-4 w-4" />
-                                    Manage Images
-                                </button>
-                            </div>
-                        </div>
-                    ))}
-                </div>
-                </div>
-            </div>
-
-            {/* Edit Subcategory Modal */}
-            {editingSubcategory && (
-                <EditSubcategoryModal
-                    subcategory={editingSubcategory}
-                    categoryId={category.id}
-                    onClose={() => setEditingSubcategory(null)}
-                    onSave={handleSaveSubcategory}
-                />
+                        </>;
+                    }}
+                </SortableList>
             )}
-
-            {/* Create Subcategory Modal */}
-            {isCreatingNew && (
-                <CreateSubcategoryModal
-                    categoryId={category.id}
-                    onClose={() => setIsCreatingNew(false)}
-                    onCreate={handleCreateSubcategory}
-                />
-            )}
-        </div>
+            {editingSubcategory && <EditSubcategoryModal subcategory={editingSubcategory} categoryId={category.id} onClose={() => setEditingSubcategory(null)} onSave={handleSaveSubcategory} />}
+            {isCreatingNew && <CreateSubcategoryModal onClose={() => setIsCreatingNew(false)} onCreate={handleCreateSubcategory} />}
+        </AdminPage>
     );
 }

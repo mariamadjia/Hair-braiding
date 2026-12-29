@@ -86,8 +86,8 @@ export default function Chatbot() {
     return () => window.removeEventListener('keydown', close);
   }, [isOpen]);
 
-  // Don't render on admin pages (after all hooks)
-  if (pathname?.startsWith('/admin')) {
+  // Don't render on admin or employee pages (after all hooks)
+  if (pathname?.startsWith('/admin') || pathname === '/staff') {
     return null;
   }
 

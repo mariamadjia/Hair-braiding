@@ -103,22 +103,22 @@ export async function apiClient<T>(
       let errorMessage = errorData.message || errorData.error || `HTTP ${response.status}: ${response.statusText}`;
       if (response.status === 401) {
         errorMessage = endpoint === '/api/auth/login'
-          ? (errorData.error || 'Invalid email or password.')
-          : 'Your session has expired. Please log in again.';
+          ? (errorData.error || 'That email or password is not right.')
+          : 'You have been signed out. Sign in again.';
       } else if (response.status === 403) {
-        errorMessage = 'You do not have permission to perform this action.';
+        errorMessage = 'You do not have permission to do this.';
       } else if (response.status === 404) {
-        errorMessage = 'The requested resource was not found.';
+        errorMessage = 'This could not be found. Refresh the page and try again.';
       } else if (response.status === 409) {
-        errorMessage = errorData.message || errorData.error || 'This resource already exists or has a conflict.';
+        errorMessage = errorData.message || errorData.error || 'This already exists or was changed by someone else. Refresh the page.';
       } else if (response.status === 413) {
-        errorMessage = 'The file you are trying to upload is too large.';
+        errorMessage = 'This file is too large.';
       } else if (response.status === 429) {
         errorMessage = endpoint === '/api/auth/login' && errorData.error
           ? errorData.error
-          : 'Too many requests. Please wait a moment and try again.';
+          : 'Too many tries. Wait a moment, then try again.';
       } else if (response.status >= 500) {
-        errorMessage = 'The server encountered an error. Please try again later.';
+        errorMessage = 'The server had a problem. Try again in a moment.';
       }
       
       throw new ApiError(errorMessage, response.status, errorData, requestId);
@@ -135,7 +135,7 @@ export async function apiClient<T>(
     }
     if (error instanceof DOMException && error.name === 'AbortError') {
       throw new ApiError(
-        'Request timed out. Please check your connection and try again.',
+        'This took too long. Check your connection and try again.',
         0,
         { timeout },
         requestId
@@ -145,7 +145,7 @@ export async function apiClient<T>(
       console.error(`[${requestId}] Network error connecting to backend:`, API_BASE_URL, error);
     }
     throw new ApiError(
-      'Network error: Unable to connect to the server. Please check your internet connection and try again.',
+      'The server could not be reached. Check your connection and try again.',
       0,
       error,
       requestId

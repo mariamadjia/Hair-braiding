@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Eye, Loader2, RotateCcw, Save } from "lucide-react";
 import { API_BASE_URL } from "@/lib/config/api";
 import { getAuthToken } from "@/lib/utils/auth";
-import { Button } from "@/components/ui/button";
+import { AdminAlert, AdminBadge, AdminButton, AdminCard, AdminEmptyState, AdminField, AdminListDetail, AdminLoadError, AdminLoading, AdminSegmented, confirmAction, confirmDiscard } from "@/components/admin/AdminUI";
+import { DraftFooter, DraftList, InsertDetail } from "@/components/MessageDraftParts";
 import {
   friendlyTemplate,
   friendlyVariableLabel,
@@ -98,7 +98,7 @@ export default function EmailDraftAdmin() {
         throw new Error(
           payload.message ||
             payload.error ||
-            "Email drafts could not be loaded.",
+            "The emails could not be loaded.",
         );
       const next = payload as EmailDraft[];
       setDrafts(next);
@@ -107,7 +107,7 @@ export default function EmailDraftAdmin() {
       setError(
         reason instanceof Error
           ? reason.message
-          : "Email drafts could not be loaded.",
+          : "The emails could not be loaded.",
       );
     } finally {
       setLoading(false);
@@ -143,13 +143,10 @@ export default function EmailDraftAdmin() {
     [drafts],
   );
 
-  const choose = (key: string) => {
+  const choose = async (key: string) => {
     if (key === selectedKey) return;
     if (
-      dirty &&
-      !window.confirm(
-        "Discard your unsaved changes and open another email draft?",
-      )
+      dirty && !(await confirmDiscard("your changes to this email"))
     )
       return;
     setSelectedKey(key);
@@ -179,7 +176,7 @@ export default function EmailDraftAdmin() {
         throw new Error(
           payload.message ||
             payload.error ||
-            "The email draft could not be saved.",
+            "The email could not be saved. Try again.",
         );
       setDrafts((items) =>
         items.map((item) =>
@@ -191,7 +188,7 @@ export default function EmailDraftAdmin() {
       setError(
         reason instanceof Error
           ? reason.message
-          : "The email draft could not be saved.",
+          : "The email could not be saved. Try again.",
       );
     } finally {
       setSaving(false);
@@ -201,7 +198,7 @@ export default function EmailDraftAdmin() {
   const restore = async () => {
     if (
       !selected ||
-      !window.confirm("Restore the original wording for this email draft?")
+      !(await confirmAction({ title: "Restore the original wording?", description: "Your edited version of this email will be replaced.", confirmLabel: "Restore original", danger: true }))
     )
       return;
     setRestoring(true);
@@ -216,7 +213,7 @@ export default function EmailDraftAdmin() {
         throw new Error(
           payload.message ||
             payload.error ||
-            "The original draft could not be restored.",
+            "The original wording could not be restored. Try again.",
         );
       setDrafts((items) =>
         items.map((item) =>
@@ -227,7 +224,7 @@ export default function EmailDraftAdmin() {
       setError(
         reason instanceof Error
           ? reason.message
-          : "The original draft could not be restored.",
+          : "The original wording could not be restored. Try again.",
       );
     } finally {
       setRestoring(false);
@@ -250,216 +247,49 @@ export default function EmailDraftAdmin() {
     });
   };
 
-  if (loading)
-    return (
-      <div className="flex justify-center py-20">
-        <Loader2 className="h-6 w-6 animate-spin" />
-      </div>
-    );
-  if (error && !selected)
-    return (
-      <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-800">
-        <p className="font-semibold">Email drafts could not be loaded</p>
-        <p className="mt-2">{error}</p>
-        <Button variant="outline" className="mt-4" onClick={() => void load()}>
-          Try again
-        </Button>
-      </div>
-    );
-  if (!selected)
-    return (
-      <div className="p-10 text-center text-sm text-neutral-500">
-        No email drafts are configured.
-      </div>
-    );
+  if (loading) return <AdminLoading label="Loading emails…" />;
+  if (error && !selected) return <AdminLoadError onRetry={() => void load()}>{error}</AdminLoadError>;
+  if (!selected) return <AdminCard><AdminEmptyState title="No emails are set up" /></AdminCard>;
 
   return (
-    <div className="grid min-h-[680px] overflow-hidden rounded-2xl border bg-white dark:border-neutral-700 dark:bg-neutral-800 lg:grid-cols-[310px_minmax(0,1fr)]">
-      <aside className="border-b bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 lg:border-b-0 lg:border-r">
-        <div className="border-b p-5 dark:border-neutral-700">
-          <h3 className="font-semibold">All email drafts</h3>
-          <p className="mt-1 text-xs text-neutral-500">
-            Choose a draft to review or edit.
-          </p>
-        </div>
-        <div className="max-h-[620px] overflow-y-auto p-2">
-          {Object.entries(grouped).map(([category, items]) => (
-            <div key={category} className="mb-4">
-              <p className="px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-500">
-                {category}
-              </p>
-              {items.map((item) => (
-                <button
-                  key={item.templateKey}
-                  type="button"
-                  onClick={() => choose(item.templateKey)}
-                  className={`mb-1 w-full rounded-lg px-3 py-3 text-left transition ${selectedKey === item.templateKey ? "bg-[#2C1810] text-white" : "hover:bg-neutral-100 dark:hover:bg-neutral-800"}`}
-                >
-                  <span className="block text-sm font-medium">
-                    {item.displayName}
-                  </span>
-                  {item.customized && (
-                    <span
-                      className={`mt-1 block text-[11px] ${selectedKey === item.templateKey ? "text-[#E8CDBD]" : "text-[#8B4D30]"}`}
-                    >
-                      Edited
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
-          ))}
-        </div>
-      </aside>
-
-      <section className="min-w-0 p-5 sm:p-7">
-        <div className="flex flex-col gap-4 border-b pb-5 dark:border-neutral-700 sm:flex-row sm:items-start sm:justify-between">
+    <AdminCard className="overflow-hidden">
+      <AdminListDetail backLabel="All emails" list={<DraftList groups={grouped} selectedKey={selectedKey} onChoose={(key) => void choose(key)} />}>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#9A5A3A]">
-              {selected.category}
-            </p>
-            <h3 className="mt-1 font-serif text-3xl">{selected.displayName}</h3>
-            <p className="mt-2 max-w-2xl text-sm text-neutral-500">
-              {selected.description}
-            </p>
+            <h2 className="admin-section-title">{selected.displayName}</h2>
+            <p className="text-soft">{selected.description}</p>
           </div>
-          <div className="flex shrink-0 gap-2">
-            <Button
-              variant="outline"
-              onClick={() => setPreview((value) => !value)}
-            >
-              <Eye className="mr-2 h-4 w-4" />
-              {preview ? "Edit" : "Preview"}
-            </Button>
-            <Button onClick={() => void save()} disabled={!dirty || saving}>
-              {saving ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : saved ? (
-                <Check className="mr-2 h-4 w-4" />
-              ) : (
-                <Save className="mr-2 h-4 w-4" />
-              )}
-              {saved && !dirty ? "Saved" : "Save"}
-            </Button>
+          <div className="flex shrink-0 items-center gap-2">
+            {saved && !dirty ? <AdminBadge tone="success">Saved</AdminBadge> : dirty && <AdminBadge tone="warning">Not saved</AdminBadge>}
+            <AdminSegmented label="Edit or preview" value={preview ? "preview" : "edit"} onChange={(value) => setPreview(value === "preview")} options={[{ value: "edit", label: "Edit" }, { value: "preview", label: "Preview" }]} />
+            <AdminButton variant="primary" onClick={() => void save()} disabled={!dirty} loading={saving}>{saving ? "Saving…" : "Save"}</AdminButton>
           </div>
         </div>
-        {error && (
-          <div
-            role="alert"
-            className="mt-5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800"
-          >
-            {error}
-          </div>
-        )}
+        {error && <AdminAlert tone="error" className="mt-4">{error}</AdminAlert>}
 
         {preview ? (
-          <div className="mx-auto mt-7 max-w-2xl rounded-xl border bg-[#f6f3ef] p-4 sm:p-8">
-            <div className="rounded-xl border bg-white px-6 py-8 shadow-sm sm:px-10">
-              <div className="text-center font-serif text-2xl tracking-[0.2em] text-[#4a2115]">
-                AH BRAIDING
-              </div>
-              <div className="my-6 h-px bg-[#c78b2d]" />
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">
-                Subject
-              </p>
-              <h4 className="mt-2 font-serif text-2xl text-[#4a2115]">
-                {renderSample(subject)}
-              </h4>
-              <div className="mt-7 whitespace-pre-wrap text-[15px] leading-7 text-neutral-800">
-                {renderSample(body)}
-              </div>
-              <div className="mt-7 rounded-lg border border-[#ead9c7] bg-[#fbf7f1] p-4 text-sm">
-                <b>Appointment details</b>
-                <br />
-                Saturday, November 14, 2026 at 9:30 AM CT
-                <br />
-                Bohemian Box Braids
-              </div>
-            </div>
+          <div className="mt-5 rounded-md bg-subtle p-3 sm:p-6">
+            <article className="admin-card mx-auto max-w-xl p-5 sm:p-8">
+              <p className="admin-meta">Subject</p>
+              <h3 className="admin-section-title">{renderSample(subject)}</h3>
+              <div className="mt-5 whitespace-pre-wrap border-t border-line pt-5 leading-6">{renderSample(body)}</div>
+              <div className="mt-5 rounded-md bg-subtle p-4"><p className="font-medium">Appointment details</p><p className="text-soft">Saturday, November 14, 2026, 9:30 AM CT</p><p className="text-soft">Bohemian Box Braids</p></div>
+            </article>
+            <p className="admin-meta mt-3 text-center">Shown with example customer details.</p>
           </div>
         ) : (
-          <div className="mt-6 space-y-5">
-            <label className="block">
-              <span className="mb-2 block text-sm font-semibold">
-                Email subject
-              </span>
-              <input
-                value={subject}
-                maxLength={255}
-                onChange={(event) => {
-                  setSubject(event.target.value);
-                  setSaved(false);
-                }}
-                className="h-12 w-full rounded-lg border bg-white px-4 outline-none focus:border-[#9A5A3A] focus:ring-2 focus:ring-[#9A5A3A]/15 dark:border-neutral-600 dark:bg-neutral-900"
-              />
-            </label>
-            <label className="block">
-              <span className="mb-2 block text-sm font-semibold">
-                Email message
-              </span>
-              <textarea
-                ref={bodyRef}
-                value={body}
-                maxLength={12000}
-                onChange={(event) => {
-                  setBody(event.target.value);
-                  setSaved(false);
-                }}
-                rows={14}
-                className="w-full resize-y rounded-lg border bg-white p-4 text-sm leading-6 outline-none focus:border-[#9A5A3A] focus:ring-2 focus:ring-[#9A5A3A]/15 dark:border-neutral-600 dark:bg-neutral-900"
-              />
-            </label>
-            <div className="rounded-xl border bg-neutral-50 p-4 dark:border-neutral-700 dark:bg-neutral-900">
-              <p className="text-sm font-semibold">
-                Add customer or appointment details
-              </p>
-              <p className="mt-1 text-xs text-neutral-500">
-                Details in brackets are filled in automatically for each
-                customer.
-              </p>
-              <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                <select
-                  value={variableToInsert}
-                  onChange={(event) => setVariableToInsert(event.target.value)}
-                  className="h-11 min-w-0 flex-1 rounded-lg border bg-white px-3 text-sm dark:border-neutral-600 dark:bg-neutral-800"
-                >
-                  {selected.availableVariables.map((variable) => (
-                    <option key={variable} value={variable}>
-                      {friendlyVariableLabel(variable)}
-                    </option>
-                  ))}
-                </select>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() =>
-                    variableToInsert && insertVariable(variableToInsert)
-                  }
-                >
-                  Add detail
-                </Button>
-              </div>
-            </div>
+          <div className="mt-5 space-y-4">
+            <AdminField label="Subject" required>
+              <input value={subject} maxLength={255} onChange={(event) => { setSubject(event.target.value); setSaved(false); }} className="admin-input" />
+            </AdminField>
+            <AdminField label="Message" required hint="Words in [brackets] are filled in for each customer.">
+              <textarea ref={bodyRef} value={body} maxLength={12000} onChange={(event) => { setBody(event.target.value); setSaved(false); }} rows={14} className="admin-input resize-y" />
+            </AdminField>
+            <InsertDetail variables={selected.availableVariables} value={variableToInsert} onChange={setVariableToInsert} onInsert={insertVariable} />
           </div>
         )}
-
-        <div className="mt-7 flex flex-col gap-3 border-t pt-5 text-sm dark:border-neutral-700 sm:flex-row sm:items-center sm:justify-between">
-          <div className="text-neutral-500">
-            {selected.customized
-              ? `Edited${selected.updatedBy ? ` by ${selected.updatedBy}` : ""}`
-              : "Using the original draft"}
-          </div>
-          <Button
-            variant="outline"
-            onClick={() => void restore()}
-            disabled={restoring || !selected.customized}
-          >
-            {restoring && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            <RotateCcw className="mr-2 h-4 w-4" />
-            Restore original
-          </Button>
-        </div>
-      </section>
-    </div>
+        <DraftFooter customized={selected.customized} updatedBy={selected.updatedBy} restoring={restoring} onRestore={() => void restore()} />
+      </AdminListDetail>
+    </AdminCard>
   );
 }

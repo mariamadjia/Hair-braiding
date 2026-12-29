@@ -24,7 +24,7 @@ export function validateFileSize(file: File): FileValidationResult {
   if (file.size > MAX_FILE_SIZE) {
     return {
       valid: false,
-      error: `File size exceeds 10MB limit. Your file is ${(file.size / (1024 * 1024)).toFixed(2)}MB.`
+      error: `This photo is ${(file.size / (1024 * 1024)).toFixed(2)} MB. Use one under 10 MB.`
     };
   }
   return { valid: true };
@@ -38,7 +38,7 @@ export function validateFileType(file: File): FileValidationResult {
   if (!ALLOWED_FILE_TYPES.includes(file.type) && !ALLOWED_EXTENSIONS.includes(extension)) {
     return {
       valid: false,
-      error: `Invalid file type. Allowed types: ${ALLOWED_EXTENSIONS.join(', ')}`
+      error: "Use a JPG, PNG, WebP or HEIC photo."
     };
   }
   return { valid: true };
@@ -52,7 +52,7 @@ export function validateFileExtension(file: File): FileValidationResult {
   if (!ALLOWED_EXTENSIONS.includes(extension)) {
     return {
       valid: false,
-      error: `Invalid file extension. Allowed extensions: ${ALLOWED_EXTENSIONS.join(', ')}`
+      error: "Use a JPG, PNG, WebP or HEIC photo."
     };
   }
   return { valid: true };
@@ -83,7 +83,7 @@ export function validateFiles(files: File[]): { valid: boolean; errors: string[]
   files.forEach((file, index) => {
     const result = validateFile(file);
     if (!result.valid) {
-      errors.push(`File ${index + 1} (${file.name}): ${result.error}`);
+      errors.push(`${file.name}: ${result.error}`);
     }
   });
 

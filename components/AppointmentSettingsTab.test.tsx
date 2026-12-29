@@ -10,8 +10,8 @@ describe("appointment settings", () => {
         vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 503 }));
         render(<AppointmentSettingsTab />);
         expect(await screen.findByRole("alert")).toHaveTextContent("Could not load saved settings");
-        expect(screen.queryByText("Appointment Configuration")).toBeNull();
-        expect(screen.queryByText("Save Settings")).toBeNull();
+        expect(screen.queryByText("Booking rules")).toBeNull();
+        expect(screen.queryByText("Save settings")).toBeNull();
     });
     it("saves the toggle and uses the returned version on the next save", async () => {
         const fetch = vi.fn().mockResolvedValueOnce({ ok: true, json: async () => saved })
@@ -19,13 +19,13 @@ describe("appointment settings", () => {
             .mockResolvedValueOnce({ ok: true, json: async () => ({ ...saved, version: 6, requireApproval: false }) });
         vi.stubGlobal("fetch", fetch);
         render(<AppointmentSettingsTab />);
-        await screen.findByText("Appointment Configuration");
+        await screen.findByText("Booking rules");
         fireEvent.click(screen.getAllByRole("switch")[0]);
-        fireEvent.click(screen.getAllByText("Save Settings")[0]);
+        fireEvent.click(screen.getAllByText("Save settings")[0]);
         await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
         expect(JSON.parse(fetch.mock.calls[1][1].body)).toMatchObject({ version: 4, requireApproval: false, timezone: "America/Chicago", bufferTimeBetweenAppointments: 0 });
-        await waitFor(() => expect(screen.getAllByText("Save Settings")[0]).not.toBeDisabled());
-        fireEvent.click(screen.getAllByText("Save Settings")[0]);
+        await waitFor(() => expect(screen.getAllByText("Save settings")[0]).not.toBeDisabled());
+        fireEvent.click(screen.getAllByText("Save settings")[0]);
         await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
         expect(JSON.parse(fetch.mock.calls[2][1].body).version).toBe(5);
     });
@@ -35,8 +35,8 @@ describe("appointment settings", () => {
             .mockResolvedValueOnce({ ok: true, json: async () => ({ ...saved, version: 7 }) });
         vi.stubGlobal("fetch", fetch);
         render(<AppointmentSettingsTab />);
-        await screen.findByText("Appointment Configuration");
-        fireEvent.click(screen.getAllByText("Save Settings")[0]);
+        await screen.findByText("Booking rules");
+        fireEvent.click(screen.getAllByText("Save settings")[0]);
         expect((await screen.findAllByText(/saved values have been reloaded/)).length).toBeGreaterThan(0);
         expect(fetch).toHaveBeenCalledTimes(3);
     });

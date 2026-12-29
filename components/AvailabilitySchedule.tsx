@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Ban, CalendarDays, CheckCircle2, ChevronRight, Clock, Copy, EllipsisVertical, LayoutTemplate, Loader2, Minus, Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ChevronRight, Copy, Minus, Plus, Trash2 } from "lucide-react";
+import { AdminAlert, AdminButton, AdminCard, AdminCardHeader, AdminDialog, AdminEmptyState, AdminField, AdminIconButton, AdminListDetail, AdminLoadError, AdminLoading, AdminSwitch } from "@/components/admin/AdminUI";
+import { formatSalonDateTime, plural } from "@/lib/admin-format";
 import { API_BASE_URL } from "@/lib/config/api";
 
 type SavedSlot = { startTime: string; endTime: string; capacity: number };
@@ -25,13 +26,15 @@ const DAYS = [
     { key: "SUNDAY", label: "Sunday" }
 ];
 
+const dayLabel = (key: string) => DAYS.find(day => day.key === key)?.label ?? key;
+
 const windowId = () => `window-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 const responseItems = <T,>(payload: unknown, label: string): T[] => {
     if (Array.isArray(payload)) return payload as T[];
     if (payload && typeof payload === "object" && Array.isArray((payload as { content?: unknown }).content)) {
         return (payload as { content: T[] }).content;
     }
-    throw new Error(`${label} returned an unexpected response. Please refresh and try again.`);
+    throw new Error(`${label} could not be read. Refresh the page and try again.`);
 };
 const minutes = (time: string) => {
     const [hour, minute] = time.split(":").map(Number);
@@ -69,9 +72,9 @@ const windowsFromSlots = (slots: SavedSlot[]): AvailabilityWindow[] => {
 };
 
 const TEMPLATES: TemplateChoice[] = [
-    { name: "Weekday studio", description: "Monday–Friday, 9 AM–5 PM", schedule: Object.fromEntries(DAYS.map(day => [day.key, ["SATURDAY", "SUNDAY"].includes(day.key) ? [] : [{ id: windowId(), startTime: "09:00", endTime: "17:00" }]])) },
-    { name: "Salon week", description: "Tuesday–Saturday with extended evenings", schedule: Object.fromEntries(DAYS.map(day => [day.key, ["SUNDAY", "MONDAY"].includes(day.key) ? [] : [{ id: windowId(), startTime: "09:00", endTime: day.key === "SATURDAY" ? "17:00" : "19:00" }]])) },
-    { name: "Split day", description: "9 AM–1 PM and 2 PM–6 PM, Monday–Saturday", schedule: Object.fromEntries(DAYS.map(day => [day.key, day.key === "SUNDAY" ? [] : [{ id: windowId(), startTime: "09:00", endTime: "13:00" }, { id: windowId(), startTime: "14:00", endTime: "18:00" }]])) }
+    { name: "Weekdays", description: "Monday to Friday, 9:00 AM–5:00 PM", schedule: Object.fromEntries(DAYS.map(day => [day.key, ["SATURDAY", "SUNDAY"].includes(day.key) ? [] : [{ id: windowId(), startTime: "09:00", endTime: "17:00" }]])) },
+    { name: "Salon week", description: "Tuesday to Saturday, with later evenings Tuesday to Friday", schedule: Object.fromEntries(DAYS.map(day => [day.key, ["SUNDAY", "MONDAY"].includes(day.key) ? [] : [{ id: windowId(), startTime: "09:00", endTime: day.key === "SATURDAY" ? "17:00" : "19:00" }]])) },
+    { name: "Split day", description: "Monday to Saturday, 9:00 AM–1:00 PM and 2:00–6:00 PM", schedule: Object.fromEntries(DAYS.map(day => [day.key, day.key === "SUNDAY" ? [] : [{ id: windowId(), startTime: "09:00", endTime: "13:00" }, { id: windowId(), startTime: "14:00", endTime: "18:00" }]])) }
 ];
 
 export default function AvailabilitySchedule({ onManageBlockedDates }: { onManageBlockedDates?: () => void }) {
@@ -129,7 +132,7 @@ export default function AvailabilitySchedule({ onManageBlockedDates }: { onManag
                 fetch(`${API_BASE_URL}/api/appointments/upcoming?size=200`, requestOptions),
                 fetch(`${API_BASE_URL}/api/availability/blocked-times?${range}`, requestOptions)
             ]);
-            if (!settingsResponse.ok || !hoursResponse.ok || !appointmentsResponse.ok || !blockedResponse.ok) throw new Error("Could not load the complete availability data.");
+            if (!settingsResponse.ok || !hoursResponse.ok || !appointmentsResponse.ok || !blockedResponse.ok) throw new Error("Your hours could not be loaded.");
             const settings = await settingsResponse.json();
             const hours = responseItems<any>(await hoursResponse.json(), "Business hours");
             const upcomingAppointments = responseItems<ExistingAppointment>(await appointmentsResponse.json(), "Upcoming appointments");
@@ -145,7 +148,7 @@ export default function AvailabilitySchedule({ onManageBlockedDates }: { onManag
                 const businessDay = hours.find((item: any) => item.dayOfWeek === day.key);
                 if (!businessDay?.isOpen) return { dayOfWeek: day.key, version: businessDay?.version ?? null, enabled: false, windows: [], capacities: {} };
                 const response = await fetch(`${API_BASE_URL}/api/time-slots/${day.key}`, requestOptions);
-                if (!response.ok) throw new Error(`Could not load ${day.label}. Please refresh and sign in again.`);
+                if (!response.ok) throw new Error(`The hours for ${day.label} could not be loaded. Refresh the page or sign in again.`);
                 const slots = responseItems<SavedSlot>(await response.json(), `${day.label} time slots`);
                 const fallback = [{
                     id: windowId(),
@@ -163,7 +166,7 @@ export default function AvailabilitySchedule({ onManageBlockedDates }: { onManag
             setSchedule(loaded);
         } catch (caught) {
             setSchedule([]);
-            setError(caught instanceof Error ? caught.message : "Could not load availability.");
+            setError(caught instanceof Error ? caught.message : "Your hours could not be loaded.");
         } finally {
             setLoading(false);
         }
@@ -182,11 +185,11 @@ export default function AvailabilitySchedule({ onManageBlockedDates }: { onManag
     const validate = (days: DayAvailability[]) => {
         for (const day of days) {
             if (!day.enabled) continue;
-            if (!day.windows.length) throw new Error(`${day.dayOfWeek} needs at least one availability window.`);
+            if (!day.windows.length) throw new Error(`${dayLabel(day.dayOfWeek)} needs at least one set of hours.`);
             const sorted = [...day.windows].sort((a, b) => a.startTime.localeCompare(b.startTime));
             for (const [index, window] of sorted.entries()) {
-                if (minutes(window.endTime) <= minutes(window.startTime)) throw new Error(`${day.dayOfWeek}: available-until time must be after available-from time.`);
-                if (index && minutes(window.startTime) < minutes(sorted[index - 1].endTime)) throw new Error(`${day.dayOfWeek}: availability windows cannot overlap.`);
+                if (minutes(window.endTime) <= minutes(window.startTime)) throw new Error(`${dayLabel(day.dayOfWeek)}: the closing time must be after the opening time.`);
+                if (index && minutes(window.startTime) < minutes(sorted[index - 1].endTime)) throw new Error(`${dayLabel(day.dayOfWeek)}: the hours overlap. Change one of them.`);
             }
         }
     };
@@ -208,7 +211,7 @@ export default function AvailabilitySchedule({ onManageBlockedDates }: { onManag
         try {
             validate(current);
         } catch (caught) {
-            setError(caught instanceof Error ? caught.message : "Invalid availability.");
+            setError(caught instanceof Error ? caught.message : "Check the hours and try again.");
             return;
         }
         const removed = appointmentsRemovedBy(current);
@@ -243,7 +246,7 @@ export default function AvailabilitySchedule({ onManageBlockedDates }: { onManag
             });
             if (!response.ok) {
                 const body = await response.json().catch(() => ({}));
-                throw new Error(body.error || "Could not save availability.");
+                throw new Error(body.error || "The hours could not be saved. Try again.");
             }
             // The submitted schedule is already the authoritative UI state.
             // Refresh only optimistic-lock versions instead of reloading
@@ -271,8 +274,8 @@ export default function AvailabilitySchedule({ onManageBlockedDates }: { onManag
             });
         } catch (caught) {
             const message = caught instanceof DOMException && caught.name === "AbortError"
-                ? "Saving took longer than 20 seconds. Nothing was confirmed—please try again."
-                : caught instanceof Error ? caught.message : "Could not save availability.";
+                ? "Saving took longer than 20 seconds. Check your connection and try again."
+                : caught instanceof Error ? caught.message : "The hours could not be saved. Try again.";
             setError(message);
             window.dispatchEvent(new CustomEvent("saveStatus", { detail: { saving: false, error: message } }));
         } finally {
@@ -325,114 +328,86 @@ export default function AvailabilitySchedule({ onManageBlockedDates }: { onManag
     }, [blockedDates]);
 
     const selectedDay = schedule.find(day => day.dayOfWeek === expandedDay) || schedule[0];
-    const selectedDayLabel = DAYS.find(day => day.key === selectedDay?.dayOfWeek)?.label || selectedDay?.dayOfWeek;
     const selectedStarts = selectedDay?.enabled ? generatedStarts(selectedDay) : [];
     const blockedOccurrenceCount = upcomingBlockedOccurrences.filter(item => item.blocks.length > 0).length;
 
-    if (loading) return <div className="flex min-h-72 items-center justify-center"><Loader2 className="h-7 w-7 animate-spin text-neutral-400" /></div>;
+    const hoursText = (windows: AvailabilityWindow[]) => windows.map(window => `${displayTime(window.startTime)}–${displayTime(window.endTime)}`).join(", ");
+    const toggleDay = (key: string) => updateDay(key, current => ({ ...current, enabled: !current.enabled, windows: !current.enabled && !current.windows.length ? [{ id: windowId(), startTime: "09:00", endTime: "17:00" }] : current.windows }));
+
+    if (loading) return <AdminLoading label="Loading hours…" />;
 
     return (
-        <div className="space-y-6">
-            <header className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                    <h2 className="font-serif text-3xl text-[#2f1b12] sm:text-4xl">Weekly availability</h2>
-                    <p className="mt-1 text-sm text-neutral-600">Set the times customers can book.</p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex min-h-10 items-center gap-2 rounded-md border border-[#e4d3c2] bg-[#f8f0e6] px-3 text-xs font-medium text-[#4a2b1d]"><Clock className="h-3.5 w-3.5" />San Antonio Central Time</span>
-                    <label className="relative">
-                        <span className="sr-only">Preview a schedule template</span>
-                        <LayoutTemplate className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4a2b1d]" />
-                        <select defaultValue="" onChange={event => { const template = TEMPLATES.find(item => item.name === event.target.value); if (template) setTemplatePreview(template); event.target.value = ""; }} className="min-h-10 appearance-none rounded-md border border-[#d9c3ae] bg-white pl-10 pr-9 text-sm font-medium text-[#3a241a] focus:outline-none focus:ring-2 focus:ring-[#7f4b2e]">
-                            <option value="" disabled>Templates</option>
-                            {TEMPLATES.map(template => <option key={template.name} value={template.name}>{template.name}</option>)}
-                        </select>
-                        <ChevronRight className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 rotate-90 text-neutral-500" />
-                    </label>
-                    <Button type="button" variant="outline" onClick={copyMonday} disabled={!schedule.length} className="min-h-10 border-[#d9c3ae] bg-white text-[#3a241a] hover:bg-[#fbf6f0]"><Copy className="mr-2 h-4 w-4" />Copy Monday to week</Button>
-                </div>
-            </header>
+        <div className="space-y-5">
+            {error && (schedule.length ? <AdminAlert tone="error">{error}</AdminAlert> : <AdminLoadError onRetry={() => void loadSchedule()}>{error}</AdminLoadError>)}
+            {success && <AdminAlert tone="success" onDismiss={() => setSuccess(false)}>Hours saved. Customers now see the new times.</AdminAlert>}
 
-            {error && <div role="alert" className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error} {!schedule.length && <button onClick={loadSchedule} className="ml-2 font-semibold underline">Try again</button>}</div>}
-            {success && <div className="rounded-md border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">Availability saved. The customer calendar has been refreshed.</div>}
-
-            <section aria-labelledby="weekly-preview-title" className="rounded-xl border border-[#e8ddd2] bg-white p-4 shadow-[0_8px_25px_rgba(57,32,18,0.04)]">
-                <div className="mb-3"><h3 id="weekly-preview-title" className="font-serif text-xl text-[#352016]">Weekly overview</h3><p className="text-xs text-neutral-500">Business windows and customer starts per day</p></div>
-                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-7">{schedule.map((day, index) => {
-                    const starts = day.enabled ? generatedStarts(day) : [];
-                    const label = DAYS[index]?.label || day.dayOfWeek;
-                    return <button key={day.dayOfWeek} type="button" data-day-preview onClick={() => setExpandedDay(day.dayOfWeek)} onKeyDown={event => {
-                        if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
-                        event.preventDefault();
-                        const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-day-preview]"));
-                        const next = event.key === "ArrowRight" ? (index + 1) % buttons.length : (index - 1 + buttons.length) % buttons.length;
-                        buttons[next]?.focus();
-                    }} className={`min-h-20 rounded-lg border p-3 text-left transition focus:outline-none focus:ring-2 focus:ring-emerald-700 ${expandedDay === day.dayOfWeek ? "border-[#83b99e] bg-[#f2faf5] shadow-sm" : day.enabled ? "border-[#e8ddd2] bg-white hover:border-[#a8cdb8]" : "border-neutral-200 bg-neutral-50 text-neutral-400"}`}>
-                        <span className="text-xs font-semibold uppercase tracking-wide">{label.slice(0, 3)}</span>
-                        {day.enabled ? <><span className="mt-2 block text-xs font-medium text-neutral-800">{day.windows.map(window => `${displayTime(window.startTime)}–${displayTime(window.endTime)}`).join(", ")}</span><span className="mt-1.5 flex items-center gap-2 text-xs text-neutral-500"><span className="h-2 w-2 rounded-full bg-emerald-600" />{starts.length} starts</span></> : <span className="mt-3 block text-xs">Closed</span>}
-                    </button>;
-                })}</div>
-                <div className="mt-4 border-t border-[#eee4da] pt-3">
-                    <button type="button" onClick={onManageBlockedDates} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-2 text-left hover:bg-[#fbf7f2] focus:outline-none focus:ring-2 focus:ring-[#7f4b2e]">
-                        <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#fbf1e6] text-[#8a4e2d]"><Ban className="h-4 w-4" /></span>
-                        <span className="flex-1"><span className="block text-sm font-medium text-[#352016]">Blocked dates</span><span className="block text-xs text-neutral-500">Next 14 days · {blockedOccurrenceCount} blocked</span></span>
-                        <span className="text-sm font-medium text-[#7a4227]">Manage</span><ChevronRight className="h-4 w-4 text-[#7a4227]" />
-                    </button>
-                </div>
-            </section>
-
-            {selectedDay && <section className="grid overflow-hidden rounded-xl border border-[#e8ddd2] bg-white shadow-[0_10px_30px_rgba(57,32,18,0.05)] lg:grid-cols-[310px_minmax(0,1fr)]">
-                <nav aria-label="Choose a day to edit" className="border-b border-[#e8ddd2] bg-white p-3 lg:border-b-0 lg:border-r">
-                    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">{schedule.map(day => {
-                        const label = DAYS.find(item => item.key === day.dayOfWeek)?.label || day.dayOfWeek;
-                        const starts = day.enabled ? generatedStarts(day) : [];
-                        const selected = day.dayOfWeek === selectedDay.dayOfWeek;
-                        return <div key={day.dayOfWeek} className={`flex min-h-[70px] items-center gap-3 rounded-lg border px-3 transition ${selected ? "border-emerald-500 bg-emerald-50/70" : "border-transparent hover:border-[#e8ddd2] hover:bg-white"}`}>
-                            <button type="button" role="switch" aria-checked={day.enabled} aria-label={`${label} availability`} onClick={() => updateDay(day.dayOfWeek, current => ({ ...current, enabled: !current.enabled, windows: !current.enabled && !current.windows.length ? [{ id: windowId(), startTime: "09:00", endTime: "17:00" }] : current.windows }))} className={`relative h-6 w-11 shrink-0 rounded-full transition focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-2 ${day.enabled ? "bg-emerald-600" : "bg-neutral-300"}`}><span className={`absolute top-1 h-4 w-4 rounded-full bg-white transition ${day.enabled ? "left-6" : "left-1"}`} /></button>
-                            <button type="button" onClick={() => setExpandedDay(day.dayOfWeek)} className="flex min-w-0 flex-1 items-center text-left focus:outline-none focus:ring-2 focus:ring-emerald-700">
-                                <span className="min-w-0 flex-1"><span className="block font-medium text-[#352016]">{label}</span><span className="block truncate text-xs text-neutral-500">{day.enabled ? `${day.windows.map(window => `${displayTime(window.startTime)}–${displayTime(window.endTime)}`).join(", ")} · ${starts.length} starts` : "Unavailable"}</span></span><ChevronRight className="h-4 w-4 text-neutral-500" />
-                            </button>
-                        </div>;
-                    })}</div>
-                </nav>
-
-                <div className="min-w-0 p-4 sm:p-6">
-                    <div className="flex flex-wrap items-center justify-between gap-4">
-                        <h3 className="font-serif text-3xl text-[#352016]">{selectedDayLabel}</h3>
-                        <span className={`inline-flex items-center gap-2 text-sm font-medium ${selectedDay.enabled ? "text-emerald-800" : "text-neutral-500"}`}><span className={`h-2.5 w-2.5 rounded-full ${selectedDay.enabled ? "bg-emerald-600" : "bg-neutral-300"}`} />{selectedDay.enabled ? "Available" : "Unavailable"}</span>
-                    </div>
-
-                    {selectedDay.enabled ? <div className="mt-5 space-y-5">
-                        <div className="space-y-3">
-                            {selectedDay.windows.map((window, index) => <div key={window.id} className="grid gap-3 rounded-lg border border-[#e8ddd2] bg-white p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-                                <label className="text-xs font-medium text-neutral-600">Available from<input type="time" value={window.startTime} onChange={event => updateWindow(selectedDay.dayOfWeek, window.id, "startTime", event.target.value)} className="mt-1.5 min-h-12 w-full rounded-md border border-[#d9cabe] bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700" /></label>
-                                <label className="text-xs font-medium text-neutral-600">Available until<input type="time" value={window.endTime} onChange={event => updateWindow(selectedDay.dayOfWeek, window.id, "endTime", event.target.value)} className="mt-1.5 min-h-12 w-full rounded-md border border-[#d9cabe] bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700" /></label>
-                                <button type="button" disabled={selectedDay.windows.length === 1} aria-label={`Remove window ${index + 1}`} onClick={() => updateDay(selectedDay.dayOfWeek, current => ({ ...current, windows: current.windows.filter(item => item.id !== window.id) }))} className="flex min-h-12 items-center justify-center rounded-md border border-[#e8ddd2] px-3 text-red-600 hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-600 disabled:opacity-30"><EllipsisVertical className="h-4 w-4" /></button>
+            {selectedDay && <AdminCard className="overflow-hidden">
+                <AdminCardHeader title="Weekly hours" description={`Customers can start every ${slotGap} minutes. Change this in Booking rules.`} actions={<>
+                    <select aria-label="Use a schedule template" defaultValue="" onChange={event => { const template = TEMPLATES.find(item => item.name === event.target.value); if (template) setTemplatePreview(template); event.target.value = ""; }} className="admin-input !w-auto">
+                        <option value="" disabled>Use a template</option>
+                        {TEMPLATES.map(template => <option key={template.name} value={template.name}>{template.name}</option>)}
+                    </select>
+                    <AdminButton type="button" onClick={copyMonday}><Copy />Copy Monday to all days</AdminButton>
+                </>} />
+                <AdminListDetail backLabel="All days" list={schedule.map(day => {
+                    const label = dayLabel(day.dayOfWeek);
+                    return <div key={day.dayOfWeek} className="relative">
+                        <button type="button" aria-current={day.dayOfWeek === selectedDay.dayOfWeek} onClick={() => setExpandedDay(day.dayOfWeek)} className="admin-list-item !pr-16">
+                            <span className="block font-medium">{label}</span>
+                            <span className="block text-soft">{day.enabled ? hoursText(day.windows) : "Closed"}</span>
+                        </button>
+                        <AdminSwitch label={`${label}: open for booking`} checked={day.enabled} onChange={() => toggleDay(day.dayOfWeek)} className="admin-switch !absolute right-4 top-1/2 -translate-y-1/2" />
+                    </div>;
+                })}>
+                    <h3 className="admin-section-title">{dayLabel(selectedDay.dayOfWeek)}</h3>
+                    {selectedDay.enabled ? <>
+                        <p className="text-soft">{selectedStarts.length ? `Customers can choose from ${plural(selectedStarts.length, "start time")}, ${displayTime(selectedStarts[0])} to ${displayTime(selectedStarts[selectedStarts.length - 1])}.` : "These hours are too short for a booking. Make them longer."}</p>
+                        <div className="mt-4 space-y-3">
+                            {selectedDay.windows.map((window, index) => <div key={window.id} className="flex max-w-md items-end gap-2">
+                                <AdminField label="Opens" className="flex-1"><input type="time" value={window.startTime} onChange={event => updateWindow(selectedDay.dayOfWeek, window.id, "startTime", event.target.value)} className="admin-input" /></AdminField>
+                                <AdminField label="Closes" className="flex-1"><input type="time" value={window.endTime} onChange={event => updateWindow(selectedDay.dayOfWeek, window.id, "endTime", event.target.value)} className="admin-input" /></AdminField>
+                                {selectedDay.windows.length > 1 && <AdminIconButton label={`Remove hours ${index + 1}`} danger onClick={() => updateDay(selectedDay.dayOfWeek, current => ({ ...current, windows: current.windows.filter(item => item.id !== window.id) }))}><Trash2 /></AdminIconButton>}
                             </div>)}
-                            <button type="button" onClick={() => updateDay(selectedDay.dayOfWeek, current => ({ ...current, windows: [...current.windows, { id: windowId(), startTime: "14:00", endTime: "18:00" }] }))} className="flex min-h-11 items-center gap-2 rounded-md border border-dashed border-[#d9cabe] px-4 text-sm font-medium text-[#68402c] hover:bg-[#fbf6f0] focus:outline-none focus:ring-2 focus:ring-[#7f4b2e]"><Plus className="h-4 w-4" />Add another window</button>
+                            <AdminButton type="button" variant="ghost" className="-ml-3" onClick={() => updateDay(selectedDay.dayOfWeek, current => ({ ...current, windows: [...current.windows, { id: windowId(), startTime: "14:00", endTime: "18:00" }] }))}><Plus />Add more hours</AdminButton>
                         </div>
-
-                        <div className="grid gap-3 sm:grid-cols-2">
-                            <div className="rounded-lg border border-[#e8ddd2] bg-white p-3"><span className="block text-xs text-neutral-500">Booking gap</span><span className="mt-1 block text-sm font-medium text-[#352016]">Every {slotGap} minutes</span></div>
-                            <div className="rounded-lg border border-[#e8ddd2] bg-white p-3"><span className="block text-xs text-neutral-500">Default capacity</span><span className="mt-1 block text-sm font-medium text-[#352016]">{defaultCapacity} customer{defaultCapacity === 1 ? "" : "s"} per start</span></div>
-                        </div>
-
-                        <div className="flex items-center gap-3 rounded-lg border border-emerald-300 bg-emerald-50/60 px-4 py-3 text-sm text-emerald-900"><CheckCircle2 className="h-5 w-5 shrink-0" /><span>Customers will see <strong>{selectedStarts.length} starts</strong>{selectedStarts.length ? ` · ${displayTime(selectedStarts[0])}–${displayTime(selectedStarts[selectedStarts.length - 1])}` : ""}</span></div>
-
-                        <div>
-                            <div className="mb-3 flex flex-wrap items-end justify-between gap-3"><div><h4 className="font-serif text-xl text-[#352016]">Customer booking starts</h4><p className="text-xs text-neutral-500">Adjust how many customers can book each time.</p></div><button type="button" onClick={() => applyCapacityToDay(selectedDay.dayOfWeek, defaultCapacity)} className="min-h-10 text-sm font-medium text-[#7a4227] underline underline-offset-4 focus:outline-none focus:ring-2 focus:ring-[#7f4b2e]">Apply capacity to all</button></div>
-                            {selectedStarts.length ? <div className="grid overflow-hidden rounded-lg border border-[#e8ddd2] sm:grid-cols-2 sm:gap-x-8">{selectedStarts.map(start => {
+                        {selectedStarts.length > 0 && <div className="mt-5 border-t border-line pt-5">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <div><h4 className="admin-subtitle">Customers per start time</h4><p className="text-soft">How many people can book the same time.</p></div>
+                                <AdminButton type="button" size="sm" onClick={() => applyCapacityToDay(selectedDay.dayOfWeek, defaultCapacity)}>Set all to {defaultCapacity}</AdminButton>
+                            </div>
+                            <ul className="mt-3 grid gap-x-8 sm:grid-cols-2">{selectedStarts.map(start => {
                                 const capacity = selectedDay.capacities[start] || defaultCapacity;
-                                return <div key={start} className="flex min-h-12 items-center justify-between border-b border-[#eee6de] px-4 last:border-b-0"><span className="text-sm font-medium text-[#352016]">{displayTime(start)}</span><div className="flex items-center gap-1" aria-label={`${capacity} booking spots`}><button type="button" onClick={() => updateDay(selectedDay.dayOfWeek, current => ({ ...current, capacities: { ...current.capacities, [start]: Math.max(1, capacity - 1) } }))} className="flex h-9 w-9 items-center justify-center rounded-md hover:bg-[#f8f1ea] focus:outline-none focus:ring-2 focus:ring-[#7f4b2e]" aria-label={`Decrease ${displayTime(start)} capacity`}><Minus className="h-3.5 w-3.5" /></button><span className="min-w-8 text-center text-sm font-semibold">{capacity}</span><button type="button" onClick={() => updateDay(selectedDay.dayOfWeek, current => ({ ...current, capacities: { ...current.capacities, [start]: Math.min(10, capacity + 1) } }))} className="flex h-9 w-9 items-center justify-center rounded-md hover:bg-[#f8f1ea] focus:outline-none focus:ring-2 focus:ring-[#7f4b2e]" aria-label={`Increase ${displayTime(start)} capacity`}><Plus className="h-3.5 w-3.5" /></button></div></div>;
-                            })}</div> : <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">This window does not produce any customer start times. Check its from/until values.</div>}
-                        </div>
-                    </div> : <div className="mt-5 rounded-lg border border-dashed border-[#d9cabe] bg-white p-8 text-center"><p className="text-sm text-neutral-600">{selectedDayLabel} is unavailable.</p><button type="button" onClick={() => updateDay(selectedDay.dayOfWeek, current => ({ ...current, enabled: true, windows: current.windows.length ? current.windows : [{ id: windowId(), startTime: "09:00", endTime: "17:00" }] }))} className="mt-3 rounded-md bg-[#3b2115] px-4 py-2 text-sm font-medium text-white hover:bg-[#4c2c1d]">Make this day available</button></div>}
-                </div>
-            </section>}
+                                const setCapacity = (value: number) => updateDay(selectedDay.dayOfWeek, current => ({ ...current, capacities: { ...current.capacities, [start]: Math.max(1, Math.min(10, value)) } }));
+                                return <li key={start} className="flex items-center justify-between border-b border-line py-1.5 tabular-nums"><span>{displayTime(start)}</span><span className="flex items-center gap-1">
+                                    <AdminIconButton label={`Fewer customers at ${displayTime(start)}`} ghost size="sm" disabled={capacity <= 1} onClick={() => setCapacity(capacity - 1)}><Minus /></AdminIconButton>
+                                    <span className="w-6 text-center font-medium">{capacity}</span>
+                                    <AdminIconButton label={`More customers at ${displayTime(start)}`} ghost size="sm" disabled={capacity >= 10} onClick={() => setCapacity(capacity + 1)}><Plus /></AdminIconButton>
+                                </span></li>;
+                            })}</ul>
+                        </div>}
+                    </> : <AdminEmptyState title="Closed" description="Customers can’t book this day." action={<AdminButton type="button" variant="primary" onClick={() => toggleDay(selectedDay.dayOfWeek)}>Open this day</AdminButton>} />}
+                </AdminListDetail>
+            </AdminCard>}
 
-            {templatePreview && <div role="dialog" aria-modal="true" aria-labelledby="template-preview-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"><div className="w-full max-w-3xl rounded-xl bg-white p-6 shadow-xl"><div className="flex items-start justify-between gap-4"><div><h3 id="template-preview-title" className="text-lg font-medium">Preview: {templatePreview.name}</h3><p className="text-sm text-neutral-500">{templatePreview.description}. Nothing changes until you apply it.</p></div><CalendarDays className="h-5 w-5 text-neutral-400" /></div><div className="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-7">{DAYS.map(day => { const windows = templatePreview.schedule[day.key] || []; const count = windows.flatMap(window => startsForWindow(window, slotGap)).length; return <div key={day.key} className={`rounded-lg border p-3 ${windows.length ? "border-blue-200 bg-blue-50" : "border-neutral-200 bg-neutral-50"}`}><p className="text-xs font-semibold">{day.label.slice(0, 3)}</p><p className="mt-2 text-xs">{windows.length ? windows.map(window => `${displayTime(window.startTime)}–${displayTime(window.endTime)}`).join(", ") : "Closed"}</p><p className="mt-1 text-[10px] text-neutral-500">{count} starts</p></div>; })}</div><div className="mt-6 flex justify-end gap-3"><Button type="button" variant="outline" onClick={() => setTemplatePreview(null)}>Cancel</Button><Button type="button" onClick={() => applyTemplate(templatePreview)}>Apply template</Button></div></div></div>}
+            {selectedDay && <button type="button" onClick={onManageBlockedDates} className="admin-card flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-subtle sm:px-5">
+                <span className="flex-1"><span className="block font-medium">Blocked dates</span><span className="block text-soft">{blockedOccurrenceCount ? `${plural(blockedOccurrenceCount, "day")} with blocked time in the next 14 days` : "Nothing blocked in the next 14 days"}</span></span>
+                <ChevronRight className="size-4 text-faint" />
+            </button>}
 
-            {removalWarnings.length > 0 && <div role="alertdialog" aria-modal="true" aria-labelledby="removal-warning-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"><div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl"><div className="flex gap-3"><AlertTriangle className="h-6 w-6 shrink-0 text-amber-500" /><div><h3 id="removal-warning-title" className="text-lg font-medium">Existing appointments would lose their start</h3><p className="mt-1 text-sm text-neutral-600">These appointments are already booked at times excluded by the new weekly availability.</p></div></div><div className="mt-4 max-h-52 space-y-2 overflow-y-auto">{removalWarnings.map(appointment => <div key={appointment.id} className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm"><p className="font-medium">{appointment.appointmentDateTime.replace("T", " · ").slice(0, 18)}</p><p className="text-xs text-neutral-600">{appointment.customer?.firstName} {appointment.customer?.lastName} · {appointment.selectedService || "Appointment"}</p></div>)}</div><p className="mt-4 text-xs text-neutral-500">Saving will not cancel these appointments, but the affected start times will no longer appear for new customers.</p><div className="mt-6 flex justify-end gap-3"><Button type="button" variant="outline" onClick={() => setRemovalWarnings([])}>Review schedule</Button><Button type="button" onClick={() => void saveSchedule(true)} className="bg-amber-600 hover:bg-amber-700">Save anyway</Button></div></div></div>}
+            {templatePreview && <AdminDialog title={`Use “${templatePreview.name}”?`} description={templatePreview.description} onClose={() => setTemplatePreview(null)} footer={<>
+                <AdminButton type="button" onClick={() => setTemplatePreview(null)}>Cancel</AdminButton>
+                <AdminButton type="button" variant="primary" onClick={() => applyTemplate(templatePreview)}>Use template</AdminButton>
+            </>}>
+                <ul className="divide-y divide-line">{DAYS.map(day => { const windows = templatePreview.schedule[day.key] || []; return <li key={day.key} className="flex justify-between gap-4 py-2"><span className="font-medium">{day.label}</span><span className="text-right text-soft">{windows.length ? hoursText(windows) : "Closed"}</span></li>; })}</ul>
+                <p className="mt-3 text-soft">This replaces the hours for every day. Customers won’t see it until you save.</p>
+            </AdminDialog>}
+
+            {removalWarnings.length > 0 && <AdminDialog role="alertdialog" title="Some appointments are outside these hours" description="They stay booked. New customers just won’t be able to choose those times." busy={saving} onClose={() => setRemovalWarnings([])} footer={<>
+                <AdminButton type="button" disabled={saving} onClick={() => setRemovalWarnings([])}>Go back</AdminButton>
+                <AdminButton type="button" variant="primary" loading={saving} onClick={() => void saveSchedule(true)}>Save anyway</AdminButton>
+            </>}>
+                <ul className="divide-y divide-line">{removalWarnings.map(appointment => <li key={appointment.id} className="py-2.5"><p className="font-medium">{appointment.customer?.firstName} {appointment.customer?.lastName}</p><p className="text-soft">{formatSalonDateTime(appointment.appointmentDateTime)} · {appointment.selectedService || "Appointment"}</p></li>)}</ul>
+            </AdminDialog>}
         </div>
     );
 }

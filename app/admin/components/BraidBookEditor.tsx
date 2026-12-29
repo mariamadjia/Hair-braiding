@@ -1,22 +1,10 @@
 "use client";
 
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import BraidBook from "@/components/braid-book/BraidBook";
 import { automaticPrice, bookingPath, type BookingPrice, bookingPrices, type BraidBookContent, type BraidBookStyle } from "@/lib/braid-book";
 import { readBookingData } from "@/lib/categories-store";
-
-const field = "min-h-11 w-full rounded border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 focus:border-neutral-900 dark:border-neutral-600 dark:bg-neutral-900 dark:text-white";
-const quietButton = "min-h-11 rounded border border-neutral-300 px-4 text-sm disabled:opacity-30 dark:border-neutral-600";
-
-function Field({ label, hint, wide, children }: { label: string; hint?: string; wide?: boolean; children: ReactNode }) {
-  return (
-    <label className={wide ? "md:col-span-2" : ""}>
-      <span className="mb-1 block text-sm font-medium text-neutral-700 dark:text-neutral-300">{label}</span>
-      {children}
-      {hint && <span className="mt-1 block text-xs text-neutral-500 dark:text-neutral-400">{hint}</span>}
-    </label>
-  );
-}
+import { AdminAddPhoto, AdminButton, AdminField } from "@/components/admin/AdminUI";
 
 type Props = {
   content: BraidBookContent;
@@ -60,24 +48,24 @@ export function BraidBookEditor({ content, onChange, onImageFile }: Props) {
 
   return (
     <div>
-      <div className="overflow-hidden rounded-lg border border-neutral-200 dark:border-neutral-700">
+      <div className="overflow-hidden rounded-lg border border-line">
         <BraidBook content={content} prices={prices} openAt={openAt} onPage={setPage} />
       </div>
 
-      <div className="mt-5 rounded-lg border border-neutral-200 bg-neutral-50 p-4 dark:border-neutral-700 dark:bg-neutral-900 md:p-6">
+      <div className="mt-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-lg font-semibold text-neutral-900 dark:text-white">
+            <h3 className="admin-section-title">
               {style ? style.name : page > 1 ? "Last page" : "Title above the book"}
             </h3>
-            <p className="text-sm text-neutral-500 dark:text-neutral-400">
+            <p className="text-sm text-soft">
               {style || page > 1 ? "The book above changes as you type." : "Pick a photo in the book to edit that style."}
             </p>
           </div>
           {style && (
             <div className="flex gap-2">
-              <button type="button" className={quietButton} disabled={page === 2} onClick={() => move(-1)}>Move earlier</button>
-              <button type="button" className={quietButton} disabled={page === styles.length + 1} onClick={() => move(1)}>Move later</button>
+              <AdminButton size="sm" disabled={page === 2} onClick={() => move(-1)}>Move earlier</AdminButton>
+              <AdminButton size="sm" disabled={page === styles.length + 1} onClick={() => move(1)}>Move later</AdminButton>
             </div>
           )}
         </div>
@@ -85,54 +73,43 @@ export function BraidBookEditor({ content, onChange, onImageFile }: Props) {
         <div className="grid gap-4 md:grid-cols-2">
           {style ? (
             <>
-              <Field label="Style name">
-                <input className={field} value={style.name} onChange={event => setStyle({ name: event.target.value, title: event.target.value })} />
-              </Field>
-              <Field
+              <AdminField label="Style name">
+                <input className="admin-input" value={style.name} onChange={event => setStyle({ name: event.target.value, title: event.target.value })} />
+              </AdminField>
+              <AdminField
                 label="Starting price"
                 hint={automatic === null ? "Leave empty to show no price." : `Leave empty to use the lowest booking price, now $${automatic}.`}
               >
-                <input className={field} inputMode="decimal" placeholder={automatic === null ? "" : `${automatic}`} value={style.price ?? ""} onChange={event => setStyle({ price: event.target.value })} />
-              </Field>
-              <Field label="How long it lasts">
-                <input className={field} value={style.wearTime ?? ""} onChange={event => setStyle({ wearTime: event.target.value })} />
-              </Field>
-              <Field label="The booking button opens">
-                <select className={field} value={linkPath} onChange={event => setStyle({ styleLink: `/booking/${event.target.value}` })}>
+                <input className="admin-input" inputMode="decimal" placeholder={automatic === null ? "" : `${automatic}`} value={style.price ?? ""} onChange={event => setStyle({ price: event.target.value })} />
+              </AdminField>
+              <AdminField label="How long it lasts">
+                <input className="admin-input" value={style.wearTime ?? ""} onChange={event => setStyle({ wearTime: event.target.value })} />
+              </AdminField>
+              <AdminField label="The booking button opens">
+                <select className="admin-input" value={linkPath} onChange={event => setStyle({ styleLink: `/booking/${event.target.value}` })}>
                   {!knownLink && <option value={linkPath}>{style.styleLink || "Choose a page"}</option>}
                   {bookingPages.map(entry => <option key={entry.path} value={entry.path}>{entry.label}</option>)}
                 </select>
-              </Field>
-              <Field label="Photo" hint="A tall photo works best." wide>
-                <input
-                  type="file"
-                  accept="image/*,.heic,.heif"
-                  className={`${field} file:mr-3 file:rounded file:border-0 file:bg-neutral-200 file:px-3 file:py-1.5 file:text-sm dark:file:bg-neutral-700 dark:file:text-white`}
-                  onChange={event => {
-                    const file = event.target.files?.[0];
-                    if (file) onImageFile(style.id, file);
-                    event.target.value = "";
-                  }}
-                />
-              </Field>
-              <Field label="Best for" hint="One per line. Shown on computers.">
-                <textarea rows={5} className={field} value={(style.bestFor ?? []).join("\n")} onChange={event => setStyle({ bestFor: event.target.value.split("\n") })} />
-              </Field>
-              <Field label="Care tips" hint="One per line, up to five. Short tips look best.">
-                <textarea rows={5} className={field} value={(style.preserveTips ?? []).join("\n")} onChange={event => setStyle({ preserveTips: event.target.value.split("\n") })} />
-              </Field>
+              </AdminField>
+              <div className="md:col-span-2"><p className="admin-label">Photo</p><AdminAddPhoto label="Replace photo" accept="image/*,.heic,.heif" className="h-12 w-full !flex-row sm:w-56" onFiles={files => onImageFile(style.id, files[0])} /><p className="admin-helper">A tall photo works best.</p></div>
+              <AdminField label="Best for" hint="One per line. Shown on computers.">
+                <textarea rows={5} className="admin-input" value={(style.bestFor ?? []).join("\n")} onChange={event => setStyle({ bestFor: event.target.value.split("\n") })} />
+              </AdminField>
+              <AdminField label="Care tips" hint="One per line, up to five. Short tips look best.">
+                <textarea rows={5} className="admin-input" value={(style.preserveTips ?? []).join("\n")} onChange={event => setStyle({ preserveTips: event.target.value.split("\n") })} />
+              </AdminField>
             </>
           ) : page > 1 ? (
             <>
-              <Field label="Title" wide>
-                <input className={field} value={endPage.title} onChange={event => setEndPage({ title: event.target.value })} />
-              </Field>
+              <AdminField label="Title" className="md:col-span-2">
+                <input className="admin-input" value={endPage.title} onChange={event => setEndPage({ title: event.target.value })} />
+              </AdminField>
               {endPage.rituals.map(([verb, detail], index) => (
                 <div key={index} className="grid grid-cols-[8rem_minmax(0,1fr)] gap-2 md:col-span-2">
                   {[verb, detail].map((value, part) => (
                     <input
                       key={part}
-                      className={field}
+                      className="admin-input"
                       aria-label={`Care line ${index + 1}, ${part ? "text" : "gold word"}`}
                       value={value ?? ""}
                       onChange={event => setEndPage({
@@ -142,21 +119,21 @@ export function BraidBookEditor({ content, onChange, onImageFile }: Props) {
                   ))}
                 </div>
               ))}
-              <Field label="Quote">
-                <input className={field} value={endPage.backQuote} onChange={event => setEndPage({ backQuote: event.target.value })} />
-              </Field>
-              <Field label="Under the quote" hint="Shown on computers.">
-                <input className={field} value={endPage.backAttribution} onChange={event => setEndPage({ backAttribution: event.target.value })} />
-              </Field>
+              <AdminField label="Quote">
+                <input className="admin-input" value={endPage.backQuote} onChange={event => setEndPage({ backQuote: event.target.value })} />
+              </AdminField>
+              <AdminField label="Under the quote" hint="Shown on computers.">
+                <input className="admin-input" value={endPage.backAttribution} onChange={event => setEndPage({ backAttribution: event.target.value })} />
+              </AdminField>
             </>
           ) : (
             <>
-              <Field label="Title" wide>
-                <input className={field} value={cover.title} onChange={event => setCover({ title: event.target.value })} />
-              </Field>
-              <Field label="Text under the title" wide>
-                <textarea rows={3} className={field} value={cover.description} onChange={event => setCover({ description: event.target.value })} />
-              </Field>
+              <AdminField label="Title" className="md:col-span-2">
+                <input className="admin-input" value={cover.title} onChange={event => setCover({ title: event.target.value })} />
+              </AdminField>
+              <AdminField label="Text under the title" className="md:col-span-2">
+                <textarea rows={3} className="admin-input" value={cover.description} onChange={event => setCover({ description: event.target.value })} />
+              </AdminField>
             </>
           )}
         </div>
