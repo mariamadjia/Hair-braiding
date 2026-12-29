@@ -80,6 +80,7 @@
   --color-brand: var(--admin-brand);
   --color-brand-hover: var(--admin-brand-hover);
   --color-on-brand: var(--admin-on-brand);
+  --color-strong: var(--admin-strong);
   --color-selected: var(--admin-selected);
   --color-success: var(--admin-success);
   --color-success-soft: var(--admin-success-soft);

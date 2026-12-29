@@ -115,7 +115,7 @@ export default function OwnerAppointmentModal({ onClose, onCreated }: { onClose:
     {step === 2 && <AdminButton type="button" variant="primary" disabled={!serviceValid} onClick={() => setStep(3)}>Next: date and time</AdminButton>}
     {step === 4 && <AdminButton type="button" variant="primary" loading={loading} onClick={() => void submit()}>{depositRequired ? "Create and send payment link" : "Create and send confirmation"}</AdminButton>}
   </>}>
-    <ol aria-hidden="true" className="grid grid-cols-4 gap-2">{steps.map((label, index) => <li key={label} className={cn("border-t-2 pt-1.5 text-xs", step > index ? "border-brand" : "border-line", step === index + 1 ? "font-medium" : "text-faint")}>{label}</li>)}</ol>
+    <ol aria-hidden="true" className="grid grid-cols-4 gap-2">{steps.map((label, index) => <li key={label} className={cn("border-t-2 pt-1.5 text-xs", step > index ? "border-strong" : "border-line", step === index + 1 ? "font-medium" : "text-faint")}>{label}</li>)}</ol>
     {error && <AdminAlert tone="error" onDismiss={() => setError(null)}>{error}</AdminAlert>}
 
     {step === 1 && <div className="grid gap-4 sm:grid-cols-2">

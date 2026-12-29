@@ -121,7 +121,7 @@ export function FlippingImagesModal({
                 {availableImages.length > 0 && <>
                     <p className="admin-label mt-4">Photos already in this category</p>
                     <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">{availableImages.map((imageUrl, index) => (
-                        <button key={imageUrl} type="button" disabled={full} aria-label={`Add photo ${index + 1}`} onClick={() => handleAddImage(imageUrl)} className="aspect-square overflow-hidden rounded-md border border-line bg-fill hover:border-brand disabled:opacity-50"><img src={toProxyUrl(imageUrl)} alt="" className="size-full object-cover" /></button>
+                        <button key={imageUrl} type="button" disabled={full} aria-label={`Add photo ${index + 1}`} onClick={() => handleAddImage(imageUrl)} className="aspect-square overflow-hidden rounded-md border border-line bg-fill hover:border-strong disabled:opacity-50"><img src={toProxyUrl(imageUrl)} alt="" className="size-full object-cover" /></button>
                     ))}</div>
                 </>}
             </section>

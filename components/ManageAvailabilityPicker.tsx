@@ -144,7 +144,7 @@ export default function ManageAvailabilityPicker({ token, appointmentId, service
         const key = dateKey(new Date(month.getFullYear(), month.getMonth(), day));
         const status = key < todayKey ? "unavailable" : statuses[key];
         const enabled = status === "available";
-        return <button key={key} type="button" disabled={!enabled} onClick={() => void selectDate(key)} aria-label={`${MONTHS[month.getMonth()]} ${day}${enabled ? ", times available" : ", not available"}`} className={cn("h-11 rounded-md border tabular-nums", enabled ? "border-line-strong font-medium hover:border-brand hover:bg-selected" : "border-transparent text-faint", status === "loading" && "animate-pulse")}>{day}</button>;
+        return <button key={key} type="button" disabled={!enabled} onClick={() => void selectDate(key)} aria-label={`${MONTHS[month.getMonth()]} ${day}${enabled ? ", times available" : ", not available"}`} className={cn("h-11 rounded-md border tabular-nums", enabled ? "border-line-strong font-medium hover:border-strong hover:bg-selected" : "border-transparent text-faint", status === "loading" && "animate-pulse")}>{day}</button>;
       })}</div>
       <p className="admin-meta mt-3">Outlined dates have open times. Times are San Antonio (Central) time.</p>
     </div>}

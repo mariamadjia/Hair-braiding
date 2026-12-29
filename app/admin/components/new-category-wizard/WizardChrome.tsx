@@ -26,7 +26,7 @@ export function WizardNavRow({ onBack, onCancel, onNext, nextLabel = "Next", nex
 export function WizardProgressBar({ step }: { step: number }) {
   return (
     <ol aria-label="Steps" className="grid grid-cols-4 gap-2">
-      {STEPS.map((label, index) => <li key={label} aria-current={index === step ? "step" : undefined} className={cn("border-t-2 pt-1.5 text-xs", index <= step ? "border-brand" : "border-line", index === step ? "font-medium" : "text-faint")}>{label}</li>)}
+      {STEPS.map((label, index) => <li key={label} aria-current={index === step ? "step" : undefined} className={cn("border-t-2 pt-1.5 text-xs", index <= step ? "border-strong" : "border-line", index === step ? "font-medium" : "text-faint")}>{label}</li>)}
     </ol>
   );
 }

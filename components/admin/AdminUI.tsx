@@ -80,7 +80,7 @@ export function AdminStat({ label, value, note, trend, trendLabel, onClick }: { 
     : <div className="admin-card p-4">{body}</div>;
 }
 
-export function AdminMeter({ label, percent, valueLabel, color = "bg-brand" }: { label: string; percent: number; valueLabel?: ReactNode; color?: string }) {
+export function AdminMeter({ label, percent, valueLabel, color = "bg-strong" }: { label: string; percent: number; valueLabel?: ReactNode; color?: string }) {
   return (
     <div>
       <div className="mb-1.5 flex items-baseline justify-between gap-3"><span className="min-w-0">{label}</span><span className="shrink-0 tabular-nums text-soft">{valueLabel ?? `${percent}%`}</span></div>

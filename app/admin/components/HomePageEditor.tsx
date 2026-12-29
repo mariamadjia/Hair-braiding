@@ -1174,7 +1174,7 @@ export function HomePageEditor() {
           {allCollections.map((collection, index) => {
             const place = selectedCollectionIndices.indexOf(index);
             const chosen = place >= 0;
-            return <label key={collection.id} className={`relative block overflow-hidden rounded-md border ${chosen ? "border-brand ring-1 ring-brand" : "border-line"} ${!chosen && selectedCollectionIndices.length >= 4 ? "opacity-50" : "cursor-pointer"}`}>
+            return <label key={collection.id} className={`relative block overflow-hidden rounded-md border ${chosen ? "border-strong ring-1 ring-strong" : "border-line"} ${!chosen && selectedCollectionIndices.length >= 4 ? "opacity-50" : "cursor-pointer"}`}>
               <span className="block aspect-[4/5] bg-fill"><img src={collection.images[currentImageIndex[index] || 0]} alt="" className="size-full object-cover" /></span>
               <span className="flex items-center gap-2 p-2.5">
                 <input type="checkbox" checked={chosen} disabled={!chosen && selectedCollectionIndices.length >= 4} onChange={(event) => setSelectedCollectionIndices(event.target.checked ? [...selectedCollectionIndices, index].slice(0, 4) : selectedCollectionIndices.filter((current) => current !== index))} />
