@@ -3,10 +3,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Cormorant_Garamond } from "next/font/google";
-
-// Phones keep this lettering for the name.
-const cormorant = Cormorant_Garamond({ subsets: ["latin"], weight: "600", variable: "--font-brand" });
 
 // Larger screens show Pricing as a button instead of a link.
 const LINKS = [
@@ -44,13 +40,13 @@ export default function Navbar() {
   return (
     <>
       {/* Other pages line up with this height (62px, 70px from md): see pricing.module.css. */}
-      <header className={`${cormorant.variable} sticky top-0 z-50 bg-[#F6F5F1] text-[#2C1810] border-b border-[#2C1810]/15`}>
+      <header className="sticky top-0 z-50 bg-[#F6F5F1] text-[#2C1810] border-b border-[#2C1810]/15">
         <div className="flex h-[62px] items-center justify-between pl-5 pr-3 md:h-[70px] md:px-8 lg:px-12">
 
           {/* Brand */}
           <Link
             href="/"
-            className={`${FOCUS} whitespace-nowrap font-[family-name:var(--font-brand)] text-[27px] font-semibold leading-none tracking-[-0.01em] md:font-[family-name:var(--font-forum)] md:text-[24px] md:font-normal md:uppercase md:tracking-[0.04em] lg:text-[28px]`}
+            className={`${FOCUS} whitespace-nowrap font-[family-name:var(--font-forum)] text-[24px] font-normal uppercase leading-none tracking-[0.04em] lg:text-[28px]`}
           >
             AH Braiding
           </Link>
@@ -97,7 +93,7 @@ export default function Navbar() {
       {/* Mobile Menu */}
       {open && (
         <div id="mobile-navigation" className="fixed inset-x-0 top-[62px] z-40 bg-[#F6F5F1] text-[#2C1810] shadow-xl md:hidden">
-          <nav aria-label="Main" className="flex flex-col px-5 pb-6 pt-2 text-[18px] font-medium">
+          <nav aria-label="Main" className="flex flex-col px-5 pb-6 pt-2 font-[family-name:var(--font-dm-mono)] text-[15px] uppercase tracking-[0.08em]">
             {MOBILE_LINKS.map(({ href, label }) => (
               <Link
                 key={href}

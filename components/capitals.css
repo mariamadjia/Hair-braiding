@@ -1,18 +1,31 @@
 /* The homepage lettering for pages built from shared parts. A page turns it on by putting "capitals"
-   on its wrapper; without it, the cap-* names below do nothing. Phones keep their own look. */
+   on its wrapper; without it, the cap-* names below do nothing. Phones share the lettering but keep
+   their own sizes and button colors. */
+.capitals { font-family: var(--font-dm-mono), monospace; }
+.capitals .cap-title { font-family: var(--font-forum), Georgia, serif; font-weight: 400; letter-spacing: 0.03em; text-transform: uppercase; }
+.capitals .cap-text { font-weight: 400; }
+.capitals .cap-link, .capitals .cap-button { font-size: 13px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; }
+.capitals .cap-label { font-size: 14px; font-weight: 500; letter-spacing: 0.08em; }
+.capitals .cap-count { font-weight: 500; }
+/* Prices stay in the plain font so they read at a glance. */
+.capitals .cap-price { font-family: var(--font-figtree, var(--font-geist-sans)), sans-serif; }
+
+@media (max-width: 47.99rem) {
+  /* Capitals are wider, so names on phones are set a little smaller. */
+  .capitals h1.cap-title { font-size: 33px; }
+  .capitals .cap-row { font-size: 21px; }
+  /* Not search boxes: iPhones zoom in on fields with text smaller than 16px. */
+  .capitals .cap-text:not(input) { font-size: 14px; }
+}
+
 @media (min-width: 48rem) {
-  .capitals { font-family: var(--font-dm-mono), monospace; }
-  .capitals .cap-title { font-family: var(--font-forum), Georgia, serif; font-weight: 400; letter-spacing: 0.03em; text-transform: uppercase; }
   .capitals .cap-row { font-size: 27px; }
   .capitals .cap-name { font-size: 32px; }
-  .capitals .cap-text { font-size: 15px; font-weight: 400; line-height: 1.6; }
-  .capitals .cap-link { font-size: 13px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; }
-  .capitals .cap-label { font-size: 15px; font-weight: 500; letter-spacing: 0.08em; }
-  .capitals .cap-count { font-size: 15px; font-weight: 500; }
-  /* Prices stay in the plain font so they read at a glance. */
-  .capitals .cap-price { font-family: var(--font-figtree, var(--font-geist-sans)), sans-serif; }
+  .capitals .cap-text { font-size: 15px; line-height: 1.6; }
+  .capitals .cap-label { font-size: 15px; }
+  .capitals .cap-count { font-size: 15px; }
   .capitals .cap-price:not(.dark *) { color: #2c1810; }
-  .capitals .cap-button { background-color: #2c1810; color: #fff; font-size: 13px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; }
+  .capitals .cap-button { background-color: #2c1810; color: #fff; }
   .capitals .cap-button:hover { background-color: #4a2c1d; }
   .capitals .cap-shown { box-shadow: inset 3px 0 0 #2c1810; }
   .capitals .cap-arrow:not(.dark *) { color: #2c1810; }

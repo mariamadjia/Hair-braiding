@@ -74,7 +74,7 @@ export default function Hero({ videoSrc, useVideo, previewImages = /** @type {an
           >
             {/* Headline */}
             <div className="mb-2 md:mb-0">
-              <h1 className="mx-auto max-w-[310px] text-[26px] font-semibold uppercase leading-[1.02] tracking-[-0.015em] text-[#2C1810] sm:max-w-[360px] sm:text-[32px] md:hidden">
+              <h1 className="mx-auto max-w-[310px] font-[family-name:var(--font-forum)] text-[26px] font-normal uppercase leading-[1.1] tracking-[0.03em] text-[#2C1810] sm:max-w-[360px] sm:text-[32px] md:hidden">
                 A premium braiding experience in San Antonio, Texas.
               </h1>
               {/* Sized to the column so "Elegant Braiding" always stays on one line. */}
@@ -167,7 +167,7 @@ export default function Hero({ videoSrc, useVideo, previewImages = /** @type {an
       <div className="md:hidden bg-[#F6F5F1] flex items-center justify-center pb-20 pt-10">
         <Link
           href="/services"
-          className="inline-flex min-h-[52px] items-center justify-center bg-[#623D38] px-[30px] text-[17px] font-medium text-white transition-colors hover:bg-[#4F302C] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#623D38]"
+          className="inline-flex min-h-[52px] items-center justify-center bg-[#623D38] px-[30px] font-[family-name:var(--font-dm-mono)] text-[14px] font-medium uppercase tracking-[0.08em] text-white transition-colors hover:bg-[#4F302C] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#623D38]"
         >
           Book an appointment
         </Link>

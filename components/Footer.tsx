@@ -17,7 +17,7 @@ export default function Footer({ videoSrc = null }: FooterProps = {}) {
       {/* Mobile */}
       <div className="w-full px-6 pb-14 pt-16 lg:hidden">
         <div className="mx-auto grid w-full max-w-sm grid-cols-1 items-center gap-y-9 text-center">
-          <h2 className="text-2xl font-semibold tracking-[0.25em] md:font-[family-name:var(--font-forum)] md:text-[34px] md:font-normal md:tracking-[0.04em]">
+          <h2 className="font-[family-name:var(--font-forum)] text-[34px] font-normal tracking-[0.04em]">
             AH BRAIDING
           </h2>
 
@@ -34,7 +34,7 @@ export default function Footer({ videoSrc = null }: FooterProps = {}) {
             )}
           </div>
 
-          <div className="flex w-full flex-wrap justify-center gap-x-6 gap-y-3 text-[11px] font-medium uppercase tracking-[0.18em] sm:text-[13px] md:font-[family-name:var(--font-dm-mono)] md:font-normal md:tracking-[0.08em]">
+          <div className="flex w-full flex-wrap justify-center gap-x-6 gap-y-3 font-[family-name:var(--font-dm-mono)] text-[12px] uppercase tracking-[0.08em] sm:text-[13px]">
             <a href="https://www.instagram.com/ah_braiding" target="_blank" rel="noopener noreferrer" className="transition-opacity hover:opacity-70">INSTAGRAM</a>
             <a href="https://www.tiktok.com/@sanantoniobraidsadjias" target="_blank" rel="noopener noreferrer" className="transition-opacity hover:opacity-70">TIKTOK</a>
             <a href="https://www.facebook.com/adjias.braiding" target="_blank" rel="noopener noreferrer" className="transition-opacity hover:opacity-70">FACEBOOK</a>
@@ -77,11 +77,11 @@ export default function Footer({ videoSrc = null }: FooterProps = {}) {
       {/* Bottom Bar */}
       <div className="px-6 py-6">
         {/* Mobile: Privacy and Terms, then the centered credit */}
-        <nav aria-label="Policies" className="-mt-3 mb-1 flex justify-center gap-x-4 text-[11px] font-medium uppercase tracking-[0.18em] md:font-[family-name:var(--font-dm-mono)] md:text-[12px] md:font-normal md:tracking-[0.08em] lg:hidden">
+        <nav aria-label="Policies" className="-mt-3 mb-1 flex justify-center gap-x-4 font-[family-name:var(--font-dm-mono)] text-[12px] uppercase tracking-[0.08em] lg:hidden">
           <a href="/privacy" className="inline-flex min-h-11 items-center px-2 transition-opacity hover:opacity-70">PRIVACY</a>
           <a href="/terms" className="inline-flex min-h-11 items-center px-2 transition-opacity hover:opacity-70">TERMS</a>
         </nav>
-        <div className="lg:hidden text-center text-[10px] uppercase tracking-[0.15em] opacity-100 md:font-[family-name:var(--font-dm-mono)] md:text-[11px] md:tracking-[0.08em]">
+        <div className="lg:hidden text-center font-[family-name:var(--font-dm-mono)] text-[11px] uppercase tracking-[0.08em] opacity-100">
           <a
             href="https://www.gloria-djonret.com/"
             target="_blank"

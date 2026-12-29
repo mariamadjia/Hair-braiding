@@ -121,10 +121,10 @@ export default function Gallery({ previewCollections = /** @type {any} */ (null)
         <div className="absolute top-0 left-0 right-0 h-px bg-[#2C1810]"></div>
         <div className="container mx-auto px-6 md:px-8 lg:px-12">
           <div className="mb-8 text-center md:mb-10">
-            <h2 className="mb-2 text-[11px] font-medium uppercase tracking-[0.3em] text-neutral-900 md:mb-3 md:font-[family-name:var(--font-dm-mono)] md:text-[13px] md:font-normal md:tracking-[0.1em]">
+            <h2 className="mb-2 font-[family-name:var(--font-dm-mono)] text-[12px] font-normal uppercase tracking-[0.1em] text-neutral-900 md:mb-3 md:text-[13px]">
               Gallery
             </h2>
-            <p className="text-[20px] font-light text-neutral-900 md:font-[family-name:var(--font-forum)] md:text-[38px] md:font-normal md:uppercase md:leading-[1.1] md:tracking-[0.03em]">
+            <p className="font-[family-name:var(--font-forum)] text-[28px] font-normal uppercase leading-[1.1] tracking-[0.03em] text-neutral-900 md:text-[38px]">
               Our Top Collection
             </p>
           </div>
@@ -149,10 +149,10 @@ export default function Gallery({ previewCollections = /** @type {any} */ (null)
       <div className="container mx-auto px-6 md:px-8 lg:px-12">
         {/* Section Header */}
         <div className="mb-8 text-center md:mb-10">
-          <h2 className="mb-2 text-[11px] font-medium uppercase tracking-[0.3em] text-neutral-900 md:mb-3 md:font-[family-name:var(--font-dm-mono)] md:text-[13px] md:font-normal md:tracking-[0.1em]">
+          <h2 className="mb-2 font-[family-name:var(--font-dm-mono)] text-[12px] font-normal uppercase tracking-[0.1em] text-neutral-900 md:mb-3 md:text-[13px]">
             Gallery
           </h2>
-          <p className="text-[20px] font-light text-neutral-900 md:font-[family-name:var(--font-forum)] md:text-[38px] md:font-normal md:uppercase md:leading-[1.1] md:tracking-[0.03em]">
+          <p className="font-[family-name:var(--font-forum)] text-[28px] font-normal uppercase leading-[1.1] tracking-[0.03em] text-neutral-900 md:text-[38px]">
             Our Top Collection
           </p>
         </div>
@@ -264,7 +264,7 @@ export default function Gallery({ previewCollections = /** @type {any} */ (null)
 
                 {/* Title - Outside Border */}
                 <div className="mt-1 text-center">
-                  <h3 className="text-[10px] font-semibold uppercase tracking-[0.2em] text-neutral-900 sm:text-[11px] md:font-[family-name:var(--font-dm-mono)] md:text-[13px] md:font-medium md:tracking-[0.08em]">
+                  <h3 className="font-[family-name:var(--font-dm-mono)] text-[12px] font-medium uppercase tracking-[0.08em] text-neutral-900 md:text-[13px]">
                     {item.title}
                   </h3>
                 </div>
@@ -277,7 +277,7 @@ export default function Gallery({ previewCollections = /** @type {any} */ (null)
           <div className="mt-12 text-center md:mt-14">
             <Link
               href="/gallery"
-              className="inline-block border-b border-[#2C1810] pb-1 text-[10px] font-medium uppercase tracking-[0.24em] text-[#2C1810] transition-opacity hover:opacity-65 focus-visible:outline-2 focus-visible:outline-offset-4 md:font-[family-name:var(--font-dm-mono)] md:text-[13px] md:tracking-[0.08em]"
+              className="inline-block border-b border-[#2C1810] pb-1 font-[family-name:var(--font-dm-mono)] text-[13px] font-medium uppercase tracking-[0.08em] text-[#2C1810] transition-opacity hover:opacity-65 focus-visible:outline-2 focus-visible:outline-offset-4"
             >
               View Full Gallery
             </Link>

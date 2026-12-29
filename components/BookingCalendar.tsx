@@ -57,10 +57,10 @@ const FIELD = "mt-1.5 h-[50px] rounded-none border-[#BFA998] bg-white text-[17px
 const LINK = "underline decoration-1 underline-offset-4 hover:text-[#2C1810]";
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2C1810]";
 
-// Lettering on larger screens, shared with the photo viewer: capitals for titles, typewriter for small text.
-const TITLE = "md:font-[family-name:var(--font-forum)] md:uppercase md:tracking-[0.03em]";
-const SMALL = "md:font-[family-name:var(--font-dm-mono)]";
-const ACTION = "md:font-[family-name:var(--font-dm-mono)] md:text-[14px] md:font-medium md:uppercase md:tracking-[0.08em]";
+// Lettering shared with the photo viewer: capitals for titles, typewriter for small text.
+const TITLE = "font-[family-name:var(--font-forum)] uppercase tracking-[0.03em]";
+const SMALL = "font-[family-name:var(--font-dm-mono)]";
+const ACTION = "font-[family-name:var(--font-dm-mono)] text-[13px] font-medium uppercase tracking-[0.08em] md:text-[14px]";
 
 const PENDING_PAYMENT_STORAGE_KEY = "ah-braiding-pending-payment";
 const SALON_TIME_ZONE = "America/Chicago";
@@ -738,7 +738,7 @@ export default function BookingCalendar({
                             >
                                 <ChevronLeft className="h-5 w-5" />
                             </button>
-                            <h2 className={cn("text-xl font-semibold text-[#2C1810] md:text-2xl md:font-normal xl:text-[27px]", TITLE)} aria-live="polite">
+                            <h2 className={cn("text-xl font-normal text-[#2C1810] md:text-2xl xl:text-[27px]", TITLE)} aria-live="polite">
                                 {MONTHS[currentDate.getMonth()]} {currentDate.getFullYear()}
                             </h2>
                             <button
