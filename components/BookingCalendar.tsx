@@ -726,8 +726,8 @@ export default function BookingCalendar({
         <div className={className}>
             {/* Day and time */}
             {(step === "date" || step === "time") && (
-                <div className={cn(CARD, "grid gap-7 md:grid-cols-[minmax(0,1fr)_216px] md:gap-6 xl:grid-cols-[minmax(0,1fr)_260px] xl:gap-8")}>
-                    <div>
+                <div className={cn(CARD, "grid gap-7 md:grid-cols-[minmax(0,1fr)_216px] md:gap-6 xl:grid-cols-[minmax(0,1fr)_260px] xl:gap-8 lg:h-full")}>
+                    <div className="lg:flex lg:flex-col">
                         <div className="mb-2 flex items-center justify-between">
                             <button
                                 type="button"
@@ -750,7 +750,7 @@ export default function BookingCalendar({
                                 <ChevronRight className="h-5 w-5" />
                             </button>
                         </div>
-                        <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+                        <div className="grid grid-cols-7 gap-1 sm:gap-1.5 lg:flex-1 lg:auto-rows-fr lg:grid-rows-[auto]">
                             {DAYS.map((day) => (
                                 <div key={day} className={cn("py-1.5 text-center text-[15px] text-[#5F5854]", SMALL)}>{day}</div>
                             ))}
@@ -769,7 +769,7 @@ export default function BookingCalendar({
                                         aria-current={isToday(day) ? "date" : undefined}
                                         aria-pressed={selected}
                                         className={cn(
-                                            "h-11 border text-[17px] transition-colors sm:h-[50px] xl:h-[58px] xl:text-[20px]",
+                                            "h-11 border text-[17px] transition-colors sm:h-[50px] lg:self-center xl:h-[58px] xl:text-[20px]",
                                             FOCUS,
                                             disabled
                                                 ? "cursor-not-allowed border-transparent text-[#A39A93]"
@@ -785,7 +785,7 @@ export default function BookingCalendar({
                         </div>
                     </div>
 
-                    <div ref={timesRef} className="scroll-mb-6">
+                    <div ref={timesRef} className="scroll-mb-6 lg:flex lg:flex-col">
                         <h2 className="text-lg font-semibold text-[#2C1810] xl:text-[21px] md:flex md:min-h-11 md:items-center" aria-live="polite">
                             {selectedDate
                                 ? selectedDate.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })
@@ -814,7 +814,7 @@ export default function BookingCalendar({
                         ) : openSlots.length === 0 ? (
                             <p className="mt-3 text-base xl:text-lg text-[#5F5854]">No times left on this day. Please choose another day.</p>
                         ) : (
-                            <div className="mt-3 grid grid-cols-2 gap-2.5">
+                            <div className={cn("mt-3 grid grid-cols-2 gap-2.5", openSlots.length <= 7 && "lg:grid-cols-1")}>
                                 {openSlots.map((slot) => (
                                     <button
                                         key={slot.time}
@@ -833,7 +833,7 @@ export default function BookingCalendar({
                                 ))}
                             </div>
                         )}
-                        <p className={cn("mt-4 text-base leading-snug text-[#5F5854] md:text-[15px]", SMALL)}>All times are San Antonio Central Time.</p>
+                        <p className={cn("mt-4 text-base leading-snug text-[#5F5854] md:text-[15px]", selectedDate && "lg:mt-auto lg:pt-4", SMALL)}>All times are San Antonio Central Time.</p>
                     </div>
                 </div>
             )}

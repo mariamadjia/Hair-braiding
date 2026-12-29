@@ -98,6 +98,8 @@ function CheckoutContent() {
         payment: "Pay your deposit",
         success: "Your appointment",
     }[bookingStep];
+    // On computers this step fills the screen, and the photo grows to match the calendar.
+    const choosingTime = bookingStep === "date" || bookingStep === "time";
     const headingRef = useRef<HTMLHeadingElement>(null);
     const previousHeading = useRef(heading);
 
@@ -183,7 +185,7 @@ function CheckoutContent() {
     return (
         <>
             <Navbar />
-            <main className={`${figtree.variable} min-h-[70vh] bg-[#F6F5F1] pb-16 pt-5 text-[#2C1810] md:pb-24 md:pt-8 md:font-[family-name:var(--font-figtree)]`}>
+            <main className={`${figtree.variable} min-h-[70vh] bg-[#F6F5F1] pb-16 pt-5 text-[#2C1810] md:pb-24 md:pt-8 lg:pb-10 md:font-[family-name:var(--font-figtree)]`}>
                 <div className="mx-auto max-w-[1100px] px-4 sm:px-6 lg:px-8 xl:max-w-[1240px]">
                     <div className="mb-4 md:mb-6">
                         {bookingStep !== "success" && <p className="mb-1 text-base text-[#5F5854] md:font-[family-name:var(--font-dm-mono)]">Step {stepNumber} of {totalSteps}</p>}
@@ -192,25 +194,29 @@ function CheckoutContent() {
                         </h1>
                     </div>
 
-                    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_310px] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_350px] xl:gap-6">
-                        <section aria-label="Your booking" className="border border-[#D9CCC3] bg-white lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1 lg:p-6 xl:p-7">
-                            <div className="flex items-center gap-3.5 p-3 lg:items-start lg:p-0">
+                    <div className={`grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_310px] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_350px] ${choosingTime ? "lg:min-h-[min(calc(100dvh-245px),760px)] lg:items-stretch" : ""}`}>
+                        <section aria-label="Your booking" className={`border border-[#D9CCC3] bg-white lg:col-start-2 lg:row-start-1 lg:p-6 xl:p-7 ${choosingTime ? "lg:flex lg:flex-col" : "lg:sticky lg:top-24"}`}>
+                            <div className={`flex items-center gap-3.5 p-3 lg:flex-col lg:items-stretch lg:p-0 ${choosingTime ? "lg:flex-1" : ""}`}>
                                 {image && (
-                                    <img
-                                        src={image}
-                                        alt={styleName}
-                                        className="h-[76px] w-16 flex-shrink-0 object-cover lg:h-24 lg:w-20 xl:h-[116px] xl:w-24"
-                                        onError={(e) => { e.currentTarget.style.display = "none"; }}
-                                    />
+                                    <div className={`relative h-[76px] w-16 flex-shrink-0 lg:w-full ${choosingTime ? "lg:h-auto lg:min-h-[180px] lg:flex-1" : "lg:h-[240px]"}`}>
+                                        <img
+                                            src={image}
+                                            alt={styleName}
+                                            className="absolute inset-0 h-full w-full object-cover object-[50%_22%]"
+                                            onError={(e) => { e.currentTarget.parentElement!.style.display = "none"; }}
+                                        />
+                                    </div>
                                 )}
-                                <div className="min-w-0">
-                                    <h2 className="font-[family-name:var(--font-playfair)] text-[22px] leading-tight lg:text-2xl xl:text-[28px] md:font-[family-name:var(--font-forum)] md:uppercase md:tracking-[0.03em]">{styleName}</h2>
-                                    <p className="mt-0.5 text-base text-[#5F5854] md:font-[family-name:var(--font-dm-mono)]">{[serviceName !== styleName && serviceName, lengthLabel].filter(Boolean).join(", ")}</p>
+                                <div className="min-w-0 lg:flex lg:flex-wrap lg:items-end lg:justify-between lg:gap-x-3">
+                                    <div className="min-w-0">
+                                        <h2 className="font-[family-name:var(--font-playfair)] text-[22px] leading-tight lg:text-2xl xl:text-[28px] md:font-[family-name:var(--font-forum)] md:uppercase md:tracking-[0.03em]">{styleName}</h2>
+                                        <p className="mt-0.5 text-base text-[#5F5854] md:font-[family-name:var(--font-dm-mono)]">{[serviceName !== styleName && serviceName, lengthLabel].filter(Boolean).join(", ")}</p>
+                                    </div>
                                     {bookingStep !== "success" && (
                                         <button
                                             type="button"
                                             onClick={changeService}
-                                            className="min-h-8 text-base text-[#4D4540] md:font-[family-name:var(--font-dm-mono)] md:text-[14px] md:font-medium md:uppercase md:tracking-[0.08em] underline decoration-1 underline-offset-4 hover:text-[#2C1810] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2C1810] lg:min-h-11"
+                                            className="min-h-8 text-base text-[#4D4540] md:font-[family-name:var(--font-dm-mono)] md:text-[14px] md:font-medium md:uppercase md:tracking-[0.08em] underline decoration-1 underline-offset-4 hover:text-[#2C1810] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2C1810]"
                                         >
                                             Change style
                                         </button>
@@ -218,7 +224,7 @@ function CheckoutContent() {
                                 </div>
                             </div>
 
-                            <dl className="border-t border-[#D9CCC3] px-4 py-2 text-[17px] xl:text-[19px] lg:mt-4 lg:border-t-0 lg:p-0 [&>div]:flex [&>div]:justify-between [&>div]:gap-3 [&>div]:py-1 lg:[&>div]:py-[7px] [&_dd]:text-right [&_dt]:text-[#5F5854]" aria-live="polite">
+                            <dl className="border-t border-[#D9CCC3] px-4 py-2 text-[17px] xl:text-[19px] lg:mt-2 lg:border-t-0 lg:p-0 [&>div]:flex [&>div]:justify-between [&>div]:gap-3 [&>div]:py-1 lg:[&>div]:py-[7px] [&_dd]:text-right [&_dt]:text-[#5F5854]" aria-live="polite">
                                 <div className="lg:hidden!">
                                     <dt>Day and time</dt>
                                     <dd className={dayLabel ? "font-semibold" : "text-[#5F5854]"}>{dayLabel ? [dayLabel, selectedTime].filter(Boolean).join(", ") : "Not chosen"}</dd>
