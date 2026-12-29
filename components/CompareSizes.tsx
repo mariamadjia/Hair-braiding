@@ -8,6 +8,9 @@ import { braidCountLabel, guideImageUrl, type ComparedSize } from "@/lib/guides"
 
 const bookButton = `${darkButton} min-h-12 whitespace-nowrap px-4 text-base disabled:bg-[#F0EDEA] disabled:text-[#5F5854]`;
 
+/** The charts end with the size and its number of braids. Those are written below the picture instead, so the small one stops at the shoulders. */
+const headOnly = "aspect-[720/696] w-full object-cover object-top";
+
 /** Every size with a guide picture, side by side. Without onBook it is a preview, and nothing can be booked. */
 export default function CompareSizes<T extends ComparedSize>({ sizes, note, onBook, onClose }: { sizes: T[]; note?: string; onBook?: (size: T) => void; onClose: () => void }) {
     const [bigKey, setBigKey] = useState<string | null>(null);
@@ -78,7 +81,7 @@ export default function CompareSizes<T extends ComparedSize>({ sizes, note, onBo
                         {sizes.map(size => (
                             <article key={size.guideKey} className="flex min-w-0 flex-col">
                                 <button type="button" data-size={size.guideKey} onClick={() => setBigKey(size.guideKey)} className={`${focus} block w-full cursor-zoom-in bg-[#F7F5F3]`} aria-label={`See the ${size.name} picture bigger`}>
-                                    <SmartImage src={guideImageUrl(size.imageUrl)} alt="" width={720} height={900} sizes="(max-width: 639px) 46vw, 260px" className="aspect-[4/5] w-full object-contain" />
+                                    <SmartImage src={guideImageUrl(size.imageUrl)} alt="" width={720} height={900} sizes="(max-width: 639px) 46vw, 260px" className={braidCountLabel(size.guideKey) ? headOnly : "aspect-[4/5] w-full object-contain"} />
                                 </button>
                                 {braidCountLabel(size.guideKey) && <p className="mt-2 pb-2 text-center text-base font-semibold">{braidCountLabel(size.guideKey)}</p>}
                                 {book(size, "mt-auto w-full")}
