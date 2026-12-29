@@ -76,7 +76,7 @@ export function rightPage(print: BookPrint, p: number, { single, W, H }: PageSiz
     if (single) {
         const top = H - set.photo;
         const ribbon = page.price ? `<div class="rb" style="right:20px;top:${top}px;width:74px;height:92px;padding-top:12px"><small>From</small><b style="font-size:26px">${esc(page.price)}</b></div>` : "";
-        return wrap(set, `<div class="photo" role="img" aria-label="${esc(page.name)} by AH Braiding" style="bottom:auto;height:${top}px;${photo(page)}"></div>${ribbon}<div class="body" style="left:26px;right:20px;top:${top + 14}px" data-limit="${H - (page.href ? 82 : 20)}">${name(`font-size:calc(26px*var(--name));line-height:31px;white-space:nowrap;margin-right:${page.price ? 84 : 0}px`)}<p class="soft" style="margin-top:4px">${page.lasts ? `Lasts ${esc(page.lasts)}` : "&nbsp;"}</p><div class="rule" style="margin:23px 0 8px"></div>${kept}${list(tips, "tp")}</div><div class="foot" style="left:26px;right:20px;bottom:20px">${bookButton(page)}</div>`);
+        return wrap(set, `<div class="photo whole" role="img" aria-label="${esc(page.name)} by AH Braiding" style="height:${top - 14}px;${photo(page)}"></div>${ribbon}<div class="body" style="left:26px;right:20px;top:${top + 14}px" data-limit="${H - (page.href ? 82 : 20)}">${name(`font-size:calc(26px*var(--name));line-height:31px;white-space:nowrap;margin-right:${page.price ? 84 : 0}px`)}<p class="soft" style="margin-top:4px">${page.lasts ? `Lasts ${esc(page.lasts)}` : "&nbsp;"}</p><div class="rule" style="margin:23px 0 8px"></div>${kept}${list(tips, "tp")}</div><div class="foot" style="left:26px;right:20px;bottom:20px">${bookButton(page)}</div>`);
     }
     const ribbon = page.price ? `<div class="rb" style="right:38px;top:0;width:92px;height:136px;padding-top:34px"><small>From</small><b>${esc(page.price)}</b></div>` : "";
     const lasts = page.lasts ? `<div class="lasts"><span class="soft">Lasts</span><b>${esc(page.lasts)}</b></div>` : "";
@@ -90,7 +90,9 @@ const TIGHTER = [[1, 1], [1, 0.6], [0.94, 0.5], [0.88, 0.35]];
 
 /** Tries roomier settings first and keeps the first one where every word fits the page. */
 export function fitPage(probe: HTMLElement, { single }: PageSize, draw: (set: Setting) => string) {
-    const set: Setting = { font: 1, space: 1, name: 1, tips: 5, photo: 312 };
+    // A phone page is small. Fewer tips there leave room to show the whole photo at a good size.
+    const mostTips = single ? 2 : 5, photos = single ? [252, 272, 292] : [312];
+    const set: Setting = { font: 1, space: 1, name: 1, tips: mostTips, photo: photos[0] };
     const fits = () => {
         probe.innerHTML = draw(set);
         const name = probe.querySelector<HTMLElement>("[data-name]");
@@ -101,11 +103,11 @@ export function fitPage(probe: HTMLElement, { single }: PageSize, draw: (set: Se
         const body = probe.querySelector<HTMLElement>("[data-limit]");
         return !body || body.offsetTop + body.offsetHeight <= Number(body.dataset.limit);
     };
-    for (set.tips = 5; set.tips > 0; set.tips--) {
+    for (set.tips = mostTips; set.tips > 0; set.tips--) {
         for (const [font, space] of TIGHTER) {
             Object.assign(set, { font, space });
             // On a phone the photo can give up some height before the words get smaller.
-            for (set.photo = 312; set.photo <= (single ? 372 : 312); set.photo += 20) if (fits()) return draw(set);
+            for (set.photo of photos) if (fits()) return draw(set);
         }
     }
     return draw(set);
