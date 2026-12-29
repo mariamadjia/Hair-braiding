@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, BriefcaseBusiness, Check, ChevronDown, ChevronRight, ChevronUp, Clock3, CreditCard, DollarSign, Download, History, Pencil, Plus, RefreshCw, Save, Search, ShieldCheck, Sparkles, X } from "lucide-react";
 import type { BookingCategory, BookingItem, CategoriesData } from "@/lib/booking-types";
+import { parseServerTime } from "@/lib/server-time";
 
 type Tab = "overview" | "matrix" | "deposits" | "history";
 type Row = {
@@ -634,7 +635,7 @@ export function PricingManagement({ token }: { token: string }) {
                 {history.length ? <div className="mt-4 divide-y divide-[#e7ddd3]">{history.slice(0, 4).map(entry => <div key={entry.id} className="grid grid-cols-[36px_1fr_auto] items-center gap-3 py-3">
                   <div className="rounded-full bg-[#f3eadf] p-2"><Clock3 className="h-4 w-4" /></div>
                   <div className="min-w-0"><p className="truncate text-sm font-medium">{entry.serviceName}</p><p className="truncate text-xs text-neutral-500">{entry.summary}</p></div>
-                  <time className="text-xs text-neutral-500">{new Date(entry.createdAt).toLocaleDateString()}</time>
+                  <time className="text-xs text-neutral-500">{(parseServerTime(entry.createdAt) ?? new Date(entry.createdAt)).toLocaleDateString("en-US", { timeZone: "America/Chicago" })}</time>
                 </div>)}</div> : <div className="flex h-40 items-center justify-center text-sm text-neutral-500">No pricing changes recorded yet.</div>}
               </section>
             </div>

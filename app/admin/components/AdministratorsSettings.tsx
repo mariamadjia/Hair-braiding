@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Mail, MoreVertical, Plus, RefreshCcw, ShieldCheck, UserX } from "lucide-react";
 import { apiClient } from "@/lib/api/client";
+import { formatServerTime } from "@/lib/server-time";
 import { AdminAlert, AdminButton, AdminCard, AdminEmptyState, AdminPage, AdminPageHeader, adminUi } from "@/components/admin/AdminUI";
 
 type Administrator = { id:number; firstName:string; lastName:string; email:string; role:string; status:string; passwordConfigured:boolean; lastLogin:string; invitedAt:string };
@@ -25,7 +26,7 @@ export function AdministratorsSettings() {
     {error && <AdminAlert tone="error" className="mb-4">{error}</AdminAlert>}
     <AdminCard>
       {loading ? <div role="status" className="space-y-3 p-5"><span className="sr-only">Loading administrators</span>{[1,2,3].map(item=><div key={item} className="h-16 animate-pulse rounded-lg bg-neutral-100 dark:bg-neutral-700" />)}</div> : items.length === 0 ? <AdminEmptyState title="No administrators yet" description="Invite an administrator to share access to the salon dashboard." action={<AdminButton variant="primary" onClick={()=>setOpen(true)}>Add administrator</AdminButton>} /> : items.map(item=><div key={item.id} className="grid min-h-20 gap-3 border-b border-neutral-100 p-4 last:border-0 sm:grid-cols-[1fr_auto_auto] sm:items-center dark:border-neutral-700">
-        <div className="min-w-0"><p className="font-medium">{item.firstName} {item.lastName}</p><p className="truncate text-sm text-neutral-500">{item.email}</p><p className="mt-1 text-xs text-neutral-400">{item.lastLogin ? `Last sign-in ${new Date(item.lastLogin).toLocaleString()}` : "Has not signed in yet"}</p></div>
+        <div className="min-w-0"><p className="font-medium">{item.firstName} {item.lastName}</p><p className="truncate text-sm text-neutral-500">{item.email}</p><p className="mt-1 text-xs text-neutral-400">{item.lastLogin ? `Last sign-in ${formatServerTime(item.lastLogin)}` : "Has not signed in yet"}</p></div>
         <span className={`w-fit rounded-full px-2.5 py-1 text-xs font-medium ${item.status==="ACTIVE"?"bg-emerald-50 text-emerald-700":item.status==="PENDING"?"bg-amber-50 text-amber-700":"bg-neutral-100 text-neutral-600"}`}>{item.status==="PENDING"?"Invitation pending":item.status.charAt(0)+item.status.slice(1).toLowerCase()}</span>
         <div className="flex flex-wrap justify-end gap-2">{item.status==="PENDING"?<AdminButton disabled={busy===item.id} onClick={()=>action(item.id,"resend-invitation")}>Resend</AdminButton>:<AdminButton disabled={busy===item.id} onClick={()=>action(item.id,"send-password-reset")}>Reset password</AdminButton>}<AdminButton variant={item.status==="DISABLED"?"secondary":"danger"} disabled={busy===item.id} onClick={()=>action(item.id,"status",{method:"PATCH",body:JSON.stringify({status:item.status==="DISABLED"?"ACTIVE":"DISABLED"})})}>{item.status==="DISABLED"?"Reactivate":"Disable"}</AdminButton></div>
       </div>)}

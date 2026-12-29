@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { getAuthToken, removeAuthToken } from "@/lib/utils/auth";
 import { API_BASE_URL } from "@/lib/config/api";
+import { formatServerTime, parseServerTime } from "@/lib/server-time";
 import CalendarView, { CalendarRange } from "./CalendarView";
 import OwnerAppointmentModal from "./OwnerAppointmentModal";
 import ManageAvailabilityPicker, { ManageSlot } from "./ManageAvailabilityPicker";
@@ -669,7 +670,7 @@ function AppointmentManagement() {
                         const overdue = appointment.status === "PENDING" && isPast(appointment);
                         const captureProcessing = appointment.status === "PENDING" && Boolean(appointment.approvedAt);
                         const expiryHours = appointment.paymentAuthorizationExpiresAt
-                            ? ((salonDate(appointment.paymentAuthorizationExpiresAt)?.getTime() ?? 0) - centralNow().getTime()) / 3_600_000
+                            ? ((parseServerTime(appointment.paymentAuthorizationExpiresAt)?.getTime() ?? 0) - Date.now()) / 3_600_000
                             : null;
                         const paymentIssue = appointment.paymentStatus?.includes("FAILED")
                             || ["UNPAID", "PROCESSING", "FAILED"].includes(appointment.noShowFee?.paymentStatus || "");
@@ -714,11 +715,11 @@ function AppointmentManagement() {
                                                 {appointment.selectedFoundation && <span><b>Foundation:</b> {appointment.selectedFoundation === "KNOTLESS" ? "Knotless" : "Regular"}</span>}
                                                 {parseMoney(appointment.price) && <span className="font-bold text-[#241711]">{parseMoney(appointment.price)}</span>}
                                             </div>
-                                        {appointment.paymentAuthorizationExpiresAt && ["AUTHORIZED", "CAPTURED"].includes(appointment.paymentStatus || "") && <p className={cn("mt-2 flex items-center gap-1.5 text-xs font-medium", expiryHours !== null && expiryHours < 24 ? "text-red-700" : "text-amber-700")}><Clock className="h-3.5 w-3.5" />Authorization {expiryHours !== null && expiryHours < 24 ? "expires in less than 24 hours" : `expires ${formatDateTime(appointment.paymentAuthorizationExpiresAt)}`}</p>}
+                                        {appointment.paymentAuthorizationExpiresAt && ["AUTHORIZED", "CAPTURED"].includes(appointment.paymentStatus || "") && <p className={cn("mt-2 flex items-center gap-1.5 text-xs font-medium", expiryHours !== null && expiryHours < 24 ? "text-red-700" : "text-amber-700")}><Clock className="h-3.5 w-3.5" />Authorization {expiryHours !== null && expiryHours < 24 ? "expires in less than 24 hours" : `expires ${formatServerTime(appointment.paymentAuthorizationExpiresAt)}`}</p>}
                                         {captureProcessing && <p className="mt-2 flex items-center gap-2 text-xs font-medium text-blue-700"><Loader2 className="h-3.5 w-3.5 animate-spin" />Capturing authorized deposit</p>}
                                         {appointment.rescheduledFromDateTime && <p className="mt-2 text-xs font-medium text-blue-700">Rescheduled from {formatDateTime(appointment.rescheduledFromDateTime)}</p>}
                                         {appointment.cancelledByCustomer && <p className="mt-2 text-xs font-medium text-violet-700">Cancelled by customer{appointment.customerCancellationReason ? `: ${appointment.customerCancellationReason}` : ""}</p>}
-                                        <p className="mt-2 text-xs text-neutral-400">Requested {formatDateTime(appointment.createdAt)}</p>
+                                        <p className="mt-2 text-xs text-neutral-400">Requested {formatServerTime(appointment.createdAt)}</p>
                                     </div>
                                     <div className="relative flex shrink-0 items-center justify-end gap-2">
                                         <Button variant="outline" size="sm" className="h-10 border-[#d7c6bb] sm:h-9" onClick={() => setSelectedAppointment(appointment)}>Review <ChevronRight className="ml-1 h-4 w-4" /></Button>
@@ -958,7 +959,7 @@ function AppointmentDialog({ appointment, formatDateTime, onClose, onApprove, on
             {appointment.cancelledByCustomer && <div className="mt-6 border border-violet-200 bg-violet-50 p-4 text-sm text-violet-900"><h3 className="font-semibold">Cancelled by customer</h3><p className="mt-2">Reason: {appointment.customerCancellationReason || "No reason provided"}</p></div>}
             {appointment.notes && <div className="mt-6 border-t pt-5 text-sm"><h3 className="flex items-center gap-2 font-semibold"><MessageSquare className="h-4 w-4" />Customer notes</h3><p className="mt-2 whitespace-pre-wrap text-neutral-700">{appointment.notes}</p></div>}
             {appointment.adminNotes && <div className="mt-6 border-t pt-5 text-sm"><h3 className="font-semibold">Admin notes</h3><p className="mt-2 whitespace-pre-wrap text-neutral-700">{appointment.adminNotes}</p></div>}
-            <div className="mt-6 border-t pt-5 text-sm"><h3 className="font-semibold">Appointment activity</h3>{eventsLoading ? <p className="mt-3 flex items-center gap-2 text-neutral-500"><Loader2 className="h-4 w-4 animate-spin" />Loading activity…</p> : eventsError ? <p className="mt-3 text-red-700">{eventsError}</p> : events.length === 0 ? <p className="mt-3 text-neutral-500">No activity recorded.</p> : <ol className="mt-4 space-y-4 border-l border-neutral-200 pl-5">{events.map(event => <li key={event.id} className="relative"><span className="absolute -left-[25px] top-1 h-2 w-2 rounded-full bg-neutral-700"/><p className="font-medium">{event.eventType.replaceAll("_", " ").toLowerCase().replace(/^./, value => value.toUpperCase())}</p><p className="text-xs text-neutral-500">{formatDateTime(event.createdAt)}{event.actorName ? ` · ${event.actorName}` : " · Customer/system"}</p>{event.reason && <p className="mt-1 whitespace-pre-wrap text-neutral-700">{event.reason}</p>}</li>)}</ol>}</div>
+            <div className="mt-6 border-t pt-5 text-sm"><h3 className="font-semibold">Appointment activity</h3>{eventsLoading ? <p className="mt-3 flex items-center gap-2 text-neutral-500"><Loader2 className="h-4 w-4 animate-spin" />Loading activity…</p> : eventsError ? <p className="mt-3 text-red-700">{eventsError}</p> : events.length === 0 ? <p className="mt-3 text-neutral-500">No activity recorded.</p> : <ol className="mt-4 space-y-4 border-l border-neutral-200 pl-5">{events.map(event => <li key={event.id} className="relative"><span className="absolute -left-[25px] top-1 h-2 w-2 rounded-full bg-neutral-700"/><p className="font-medium">{event.eventType.replaceAll("_", " ").toLowerCase().replace(/^./, value => value.toUpperCase())}</p><p className="text-xs text-neutral-500">{formatServerTime(event.createdAt)}{event.actorName ? ` · ${event.actorName}` : " · Customer/system"}</p>{event.reason && <p className="mt-1 whitespace-pre-wrap text-neutral-700">{event.reason}</p>}</li>)}</ol>}</div>
             </div>
             {(onApprove || onDeny) && <footer className="sticky bottom-0 border-t border-[#e8ddd5] bg-white px-4 py-3 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:px-7 sm:py-4"><p className="mb-3 flex items-center gap-2 text-xs text-neutral-500 sm:mb-0"><ShieldCheck className="h-4 w-4 shrink-0 text-emerald-700" />Actions use the current payment authorization.</p><div className="grid grid-cols-2 gap-2 sm:flex">{onDeny && <Button variant="outline" className="h-11 text-red-700 sm:h-10" onClick={onDeny}>Deny request</Button>}{onApprove && <Button className="h-11 bg-[#351d12] text-xs hover:bg-[#4b2a1b] sm:h-10 sm:text-sm" onClick={onApprove}>Approve and capture</Button>}</div></footer>}
         </aside>

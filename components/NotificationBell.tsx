@@ -14,6 +14,7 @@ import {
     XCircle,
 } from "lucide-react";
 import { API_BASE_URL } from "@/lib/config/api";
+import { parseSalonTime, parseServerTime } from "@/lib/server-time";
 
 type Appointment = {
     id: number;
@@ -92,13 +93,15 @@ const noticeTone = {
     danger: "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-200",
 } as const;
 
-function noticesFromAppointments(appointments: Appointment[]): Notice[] {
+export function noticesFromAppointments(appointments: Appointment[]): Notice[] {
     const notices: Notice[] = [];
     const now = Date.now();
+    const recordedAt = (value?: string) => parseServerTime(value)?.toISOString();
 
     appointments.forEach((appointment) => {
-        const created = appointment.createdAt || appointment.updatedAt || appointment.appointmentDateTime;
-        const updated = appointment.updatedAt || created;
+        const created = recordedAt(appointment.createdAt) || recordedAt(appointment.updatedAt) || new Date().toISOString();
+        const updated = recordedAt(appointment.updatedAt) || created;
+        const changed = parseSalonTime(appointment.lastSelfServiceChangeAt)?.toISOString();
         const appointmentLabel = new Date(appointment.appointmentDateTime).toLocaleString("en-US", {
             month: "short",
             day: "numeric",
@@ -125,7 +128,7 @@ function noticesFromAppointments(appointments: Appointment[]): Notice[] {
         }
 
         const authorizationExpired = appointment.paymentAuthorizationExpiresAt
-            && new Date(appointment.paymentAuthorizationExpiresAt).getTime() < now
+            && (parseServerTime(appointment.paymentAuthorizationExpiresAt)?.getTime() ?? now) < now
             && appointment.paymentStatus === "AUTHORIZED";
         if (["FAILED", "PAYMENT_FAILED", "EXPIRED"].includes(appointment.paymentStatus || "") || authorizationExpired) {
             notices.push({
@@ -141,12 +144,12 @@ function noticesFromAppointments(appointments: Appointment[]): Notice[] {
 
         if (appointment.status === "CANCELLED" || appointment.status === "DENIED") {
             notices.push({
-                id: `cancelled-${appointment.id}-${appointment.lastSelfServiceChangeAt || updated}`,
+                id: `cancelled-${appointment.id}-${appointment.lastSelfServiceChangeAt || appointment.updatedAt || appointment.createdAt || appointment.appointmentDateTime}`,
                 title: appointment.status === "DENIED" ? "Appointment request denied" : appointment.cancelledByCustomer ? "Customer cancelled appointment" : "Appointment cancelled",
                 description: appointment.cancelledByCustomer
                     ? `${person(appointment)} cancelled ${style(appointment)}${appointment.customerCancellationReason ? `: ${appointment.customerCancellationReason}` : "."}`
                     : `${person(appointment)} · ${style(appointment)} · ${appointmentLabel}.`,
-                timestamp: appointment.lastSelfServiceChangeAt || updated,
+                timestamp: changed || updated,
                 actionLabel: "View appointment",
                 icon: XCircle,
                 tone: "danger",
@@ -161,7 +164,7 @@ function noticesFromAppointments(appointments: Appointment[]): Notice[] {
                 id: `rescheduled-${appointment.id}-${appointment.lastSelfServiceChangeAt}`,
                 title: "Customer rescheduled appointment",
                 description: `${person(appointment)} moved ${style(appointment)} from ${previousLabel} to ${appointmentLabel}.`,
-                timestamp: appointment.lastSelfServiceChangeAt,
+                timestamp: changed || updated,
                 actionLabel: "View appointment",
                 icon: Calendar,
                 tone: "neutral",
@@ -275,7 +278,7 @@ export function NotificationBell({
         if (!inboxUnreadCount) return null;
         const newestTimestamp = inboxItems
             .filter((item) => !item.read && item.createdAt)
-            .map((item) => item.createdAt as string)
+            .map((item) => parseServerTime(item.createdAt)?.toISOString() ?? new Date().toISOString())
             .sort((left, right) => new Date(right).getTime() - new Date(left).getTime())[0] ?? new Date().toISOString();
         return {
             id: "inbox-unread",

@@ -15,6 +15,8 @@ import {
     XCircle,
 } from "lucide-react";
 import type { CategorySummary } from "@/lib/booking-types";
+import { capturedDeposit, depositsCapturedBetween } from "@/lib/dashboard-numbers";
+import { parseServerTime } from "@/lib/server-time";
 import { AdminButton, AdminCard, AdminPage, AdminPageHeader } from "@/components/admin/AdminUI";
 
 type Appointment = {
@@ -31,7 +33,9 @@ type Appointment = {
     lastSelfServiceChangeAt?: string;
     rescheduledFromDateTime?: string;
     depositAmount?: number;
+    amountCaptured?: number;
     paymentStatus?: string;
+    paymentCapturedAt?: string;
 };
 
 type DashboardProps = {
@@ -155,11 +159,15 @@ export function Dashboard({ token, categorySummaries, onNavigate }: DashboardPro
         const yesterday = new Date(calendarAnchor); yesterday.setDate(yesterday.getDate() - 1);
         const weekStart = new Date(calendarAnchor); weekStart.setDate(weekStart.getDate() - 6);
         const previousWeekStart = new Date(weekStart); previousWeekStart.setDate(previousWeekStart.getDate() - 7);
+        const previousWeekEnd = new Date(weekStart); previousWeekEnd.setDate(previousWeekEnd.getDate() - 1);
         const monthStart = new Date(calendarAnchor.getFullYear(), calendarAnchor.getMonth(), 1);
+        const nextMonthStart = new Date(calendarAnchor.getFullYear(), calendarAnchor.getMonth() + 1, 1);
         const previousMonthStart = new Date(calendarAnchor.getFullYear(), calendarAnchor.getMonth() - 1, 1);
         const yesterdayKey = localDateTime(yesterday).slice(0, 10);
         const weekStartKey = localDateTime(weekStart).slice(0, 10);
         const previousWeekStartKey = localDateTime(previousWeekStart).slice(0, 10);
+        const previousWeekEndKey = localDateTime(previousWeekEnd).slice(0, 10);
+        const nextMonthStartKey = localDateTime(nextMonthStart).slice(0, 10);
         const monthStartKey = localDateTime(monthStart).slice(0, 10);
         const previousMonthStartKey = localDateTime(previousMonthStart).slice(0, 10);
 
@@ -169,19 +177,14 @@ export function Dashboard({ token, categorySummaries, onNavigate }: DashboardPro
             .sort((a, b) => a.appointmentDateTime.localeCompare(b.appointmentDateTime));
         const todayBookings = recentRequests.filter((item) => createdDayKey(item.createdAt) === todayKey).length;
         const yesterdayBookings = recentRequests.filter((item) => createdDayKey(item.createdAt) === yesterdayKey).length;
-        const captured = (item: Appointment) =>
-            item.paymentStatus === "CAPTURED" || item.paymentStatus === "SUCCEEDED" || item.status === "COMPLETED";
-        const depositDollars = (item: Appointment) => (item.depositAmount ?? 0) / 100;
-        const weekRevenue = appointments
-            .filter((item) => salonDayKey(item.appointmentDateTime) >= weekStartKey && captured(item))
-            .reduce((sum, item) => sum + depositDollars(item), 0);
-        const previousWeekRevenue = appointments
-            .filter((item) => {
-                const key = salonDayKey(item.appointmentDateTime);
-                return key >= previousWeekStartKey && key < weekStartKey && captured(item);
-            })
-            .reduce((sum, item) => sum + depositDollars(item), 0);
-        const monthAppointments = appointments.filter((item) => salonDayKey(item.appointmentDateTime) >= monthStartKey);
+        // Both lists together also cover deposits taken now for appointments further ahead.
+        const knownBookings = [...appointments, ...recentRequests];
+        const weekRevenue = depositsCapturedBetween(knownBookings, weekStartKey, todayKey);
+        const previousWeekRevenue = depositsCapturedBetween(knownBookings, previousWeekStartKey, previousWeekEndKey);
+        const monthAppointments = appointments.filter((item) => {
+            const key = salonDayKey(item.appointmentDateTime);
+            return key >= monthStartKey && key < nextMonthStartKey;
+        });
         const previousMonthAppointments = appointments.filter((item) => {
             const key = salonDayKey(item.appointmentDateTime);
             return key >= previousMonthStartKey && key < monthStartKey;
@@ -203,7 +206,7 @@ export function Dashboard({ token, categorySummaries, onNavigate }: DashboardPro
             const name = serviceName(item);
             const current = popularCounts.get(name) ?? { bookings: 0, capturedDeposits: 0 };
             current.bookings += 1;
-            if (captured(item)) current.capturedDeposits += depositDollars(item);
+            current.capturedDeposits += capturedDeposit(item);
             popularCounts.set(name, current);
         });
 
@@ -358,7 +361,7 @@ export function Dashboard({ token, categorySummaries, onNavigate }: DashboardPro
                     <div className="p-6">
                         {dashboard.recentActivity.length === 0 ? <p className="py-8 text-center text-sm text-neutral-500">No recent activity.</p> : <div className="space-y-4">{dashboard.recentActivity.map((appointment) => <button type="button" key={appointment.id} onClick={() => onNavigate("bookings")} className="flex w-full items-start gap-3 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">
                             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-50 dark:bg-blue-950"><Calendar className="h-4 w-4 text-blue-600 dark:text-blue-300" /></span>
-                            <span className="min-w-0 flex-1"><span className="block truncate text-sm text-neutral-900 dark:text-neutral-100">{customerName(appointment)} requested {serviceName(appointment)}</span><span className="mt-1 block text-xs text-neutral-500 dark:text-neutral-400">{new Date(appointment.createdAt!).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span></span>
+                            <span className="min-w-0 flex-1"><span className="block truncate text-sm text-neutral-900 dark:text-neutral-100">{customerName(appointment)} requested {serviceName(appointment)}</span><span className="mt-1 block text-xs text-neutral-500 dark:text-neutral-400">{(parseServerTime(appointment.createdAt) ?? new Date()).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: SALON_TIME_ZONE })}</span></span>
                         </button>)}</div>}
                     </div>
                 </section>

@@ -128,7 +128,7 @@ export default function AppointmentCheckoutDialog({ appointmentId, onClose, onCh
           />}
           {checkout.appointmentStatus === "APPROVED" && checkout.balanceDueCents > 0 && <Action icon={Banknote} title="Collect remaining balance" detail={`${money(checkout.balanceDueCents)} due`} onClick={() => setView("PAYMENT")}/>} 
           {checkout.appointmentStatus === "APPROVED" && <Action icon={CheckCircle2} title="Mark as paid" detail="Cash, Zelle, Cash App, or other" onClick={() => setView("PAYMENT")}/>} 
-          {checkout.appointmentStatus === "APPROVED" && <Action icon={CheckCircle2} title="Mark appointment complete" detail="Complete without recording another payment" onClick={() => { onClose(); onComplete(); }}/>} 
+          {checkout.appointmentStatus === "APPROVED" && <Action icon={CheckCircle2} title="Mark appointment complete" detail="Counts the remaining balance as paid" onClick={() => { onClose(); onComplete(); }}/>} 
           {checkout.transactions.some(item => item.type === "PAYMENT") && <Action disabled={busy} icon={Mail} title="Send receipt" detail="Email and text eligible channels" onClick={() => void sendReceipt()}/>} 
           {refundable > 0 && <Action icon={RotateCcw} title="Refund payment" detail={`${money(refundable)} eligible`} onClick={() => { setRefundAmount((refundable / 100).toFixed(2)); setRefundReason(""); setView("REFUND"); }}/>} 
           {checkout.appointmentStatus === "APPROVED" && <Action icon={UserX} title="Mark as no-show" detail="Choose fee or no fee on the next step" onClick={() => { onClose(); onNoShow(); }}/>} 
