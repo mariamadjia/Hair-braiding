@@ -612,8 +612,8 @@ function AppointmentManagement() {
                     {WORKFLOW_VIEWS.map(item => (
                         <button key={item.value} type="button" role="tab" aria-selected={workflow === item.value} onClick={() => changeWorkflow(item.value)}
                             title={item.description}
-                            className={cn("whitespace-nowrap border-b-2 px-2 py-3 text-xs font-semibold transition sm:px-5 sm:py-4 sm:text-sm", workflow === item.value ? "border-[#351d12] text-[#351d12]" : "border-transparent text-neutral-500 hover:text-[#351d12]")}>
-                            {item.label} <span className={cn("ml-0.5 rounded-full px-1.5 py-0.5 text-[10px] sm:ml-1 sm:px-2 sm:text-xs", workflow === item.value ? "bg-[#efe3d9] text-[#6b3d27]" : "bg-neutral-100")}>{workflowCounts[item.value] ?? 0}</span>
+                            className={cn("flex flex-col items-center justify-end gap-1 whitespace-nowrap border-b-2 px-1 py-2.5 text-xs font-semibold transition sm:flex-row sm:justify-center sm:gap-2 sm:px-5 sm:py-4 sm:text-sm", workflow === item.value ? "border-[#351d12] text-[#351d12]" : "border-transparent text-neutral-500 hover:text-[#351d12]")}>
+                            {item.label}<span className={cn("rounded-full px-2 py-0.5 text-[11px] sm:text-xs", workflow === item.value ? "bg-[#efe3d9] text-[#6b3d27]" : "bg-neutral-100")}>{workflowCounts[item.value] ?? 0}</span>
                         </button>
                     ))}
                     </div>

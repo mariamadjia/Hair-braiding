@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { X, Calendar, Clock, EllipsisVertical, Loader2, Plus } from "lucide-react";
+import { X, Calendar, Clock, Loader2, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { API_BASE_URL } from "@/lib/config/api";
@@ -18,6 +18,8 @@ type BlockedSlot = {
     createdAt: string;
 };
 
+type BookedClient = { appointmentId: number; customerName: string; startDateTime: string };
+
 const SALON_TIME_ZONE = 'America/Chicago';
 
 const salonDate = (date: Date) => new Intl.DateTimeFormat('en-CA', {
@@ -32,6 +34,9 @@ export default function BlockTimeModal() {
     const [saving, setSaving] = useState(false);
     const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [formError, setFormError] = useState<string | null>(null);
+    // Clients already booked during the time being blocked; "unknown" when that could not be checked.
+    const [booked, setBooked] = useState<BookedClient[] | "unknown" | null>(null);
     
     // Form state
     const [startDate, setStartDate] = useState('');
@@ -42,9 +47,12 @@ export default function BlockTimeModal() {
     const [isRecurring, setIsRecurring] = useState(false);
     const [recurrencePattern, setRecurrencePattern] = useState('');
 
+    // Once only: reloading while someone is typing would replace the form with a spinner.
     useEffect(() => {
-        fetchBlockedSlots();
+        void fetchBlockedSlots();
+    }, []);
 
+    useEffect(() => {
         // Listen for save trigger from parent
         const handleTriggerSave = (e: CustomEvent) => {
             if (e.detail.tab === 'blocked' && showForm) {
@@ -58,6 +66,12 @@ export default function BlockTimeModal() {
             window.removeEventListener('triggerSave', handleTriggerSave as EventListener);
         };
     }, [showForm, startDate, startTime, endDate, endTime, reason, isRecurring, recurrencePattern]);
+
+    // A warning only describes the times it was checked for.
+    useEffect(() => {
+        setBooked(null);
+        setFormError(null);
+    }, [showForm, startDate, startTime, endDate, endTime, isRecurring, recurrencePattern]);
 
     const fetchBlockedSlots = async () => {
         setLoading(true);
@@ -89,50 +103,54 @@ export default function BlockTimeModal() {
         }
     };
 
-    const createBlockedSlot = async () => {
-        // Validation
-        if (!startDate || !endDate || !reason.trim()) {
-            alert('Please fill in all required fields: start date, end date, and reason');
+    const createBlockedSlot = async (blockAnyway = false) => {
+        if (saving) return;
+        const problem = !startDate || !endDate || !startTime || !endTime || !reason.trim()
+            ? 'Fill in the dates, times and reason.'
+            : startDate > endDate
+                ? 'The end date must be on or after the start date.'
+                : (startDate === endDate || isRecurring) && startTime >= endTime
+                    ? 'The end time must be after the start time.'
+                    : isRecurring && !recurrencePattern
+                        ? 'Choose how often this repeats.'
+                        : null;
+        setFormError(problem);
+        if (problem) {
+            window.dispatchEvent(new CustomEvent('saveStatus', { detail: { saving: false, error: problem, success: false } }));
             return;
         }
 
-        if (new Date(startDate) > new Date(endDate)) {
-            alert('End date must be on or after start date');
-            return;
-        }
-
-        if (startDate === endDate && startTime >= endTime) {
-            alert('End time must be after start time for the same day');
-            return;
-        }
-
-        if (isRecurring && !recurrencePattern) {
-            alert('Please select a recurrence pattern for recurring blocks');
-            return;
-        }
+        const body = JSON.stringify({
+            startDateTime: `${startDate}T${startTime}:00`,
+            endDateTime: `${isRecurring ? startDate : endDate}T${endTime}:00`,
+            reason: reason.trim(),
+            isRecurring,
+            recurrencePattern: isRecurring ? recurrencePattern : null,
+            recurrenceEndDate: isRecurring ? endDate : null,
+        });
+        const post = (path: string) => fetch(`${API_BASE_URL}${path}`, {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body,
+        });
 
         setSaving(true);
         window.dispatchEvent(new CustomEvent('saveStatus', { detail: { saving: true, error: null, success: false } }));
 
         try {
-            const startDateTime = `${startDate}T${startTime}:00`;
-            const endDateTime = `${isRecurring ? startDate : endDate}T${endTime}:00`;
+            if (!blockAnyway) {
+                const found: BookedClient[] | "unknown" = await post('/api/availability/block-time/check')
+                    .then(async check => check.ok ? await check.json() : "unknown" as const)
+                    .catch(() => "unknown" as const);
+                if (found === "unknown" || found.length) {
+                    setBooked(found);
+                    window.dispatchEvent(new CustomEvent('saveStatus', { detail: { saving: false, error: null, success: false } }));
+                    return;
+                }
+            }
 
-            const response = await fetch(`${API_BASE_URL}/api/availability/block-time`, {
-                method: 'POST',
-                credentials: 'include',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    startDateTime,
-                    endDateTime,
-                    reason,
-                    isRecurring,
-                    recurrencePattern: isRecurring ? recurrencePattern : null
-                    ,recurrenceEndDate: isRecurring ? endDate : null
-                })
-            });
+            const response = await post('/api/availability/block-time');
 
             if (!response.ok) {
                 const errorData = await response.json().catch(() => ({}));
@@ -165,7 +183,7 @@ export default function BlockTimeModal() {
         } catch (error) {
             console.error('Error creating blocked slot:', error);
             const errorMessage = error instanceof Error ? error.message : 'Failed to block time slot';
-            alert(errorMessage);
+            setFormError(errorMessage);
             window.dispatchEvent(new CustomEvent('saveStatus', { detail: { saving: false, error: errorMessage, success: false } }));
         } finally {
             setSaving(false);
@@ -173,7 +191,8 @@ export default function BlockTimeModal() {
     };
 
     const deleteBlockedSlot = async (id: number) => {
-        if (!confirm('Are you sure you want to remove this blocked time?')) return;
+        if (!confirm('Remove this blocked time? Clients will be able to book it again.')) return;
+        setError(null);
 
         try {
             const response = await fetch(`${API_BASE_URL}/api/availability/blocked-times/${id}`, {
@@ -186,7 +205,7 @@ export default function BlockTimeModal() {
             fetchBlockedSlots();
         } catch (error) {
             console.error('Error deleting blocked slot:', error);
-            alert('Failed to delete blocked time');
+            setError('This blocked time could not be removed. Please try again.');
         }
     };
 
@@ -282,7 +301,7 @@ export default function BlockTimeModal() {
             {showForm && (
                 <div className="bg-neutral-50 border border-neutral-200 rounded-sm p-6">
                     <p className="text-xs text-neutral-500 mb-4">All blocked dates and times use San Antonio Central Time.</p>
-                    <div className="grid grid-cols-2 gap-4 mb-4">
+                    <div className="grid grid-cols-1 gap-4 mb-4 min-[480px]:grid-cols-2">
                         <div>
                             <label className="block text-sm font-medium text-neutral-700 mb-2">
                                 Start Date
@@ -372,9 +391,37 @@ export default function BlockTimeModal() {
                         </div>
                     )}
 
-                    <div className="flex gap-2">
+                    {formError && <p role="alert" className="mb-4 text-sm text-red-700">{formError}</p>}
+
+                    {booked && (
+                        <div role="alert" className="mb-4 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+                            <p className="font-semibold">
+                                {booked === "unknown"
+                                    ? "We couldn’t check if clients are booked then."
+                                    : booked.length === 1 ? "A client is already booked then" : `${booked.length} clients are already booked then`}
+                            </p>
+                            {booked !== "unknown" && (
+                                <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto">
+                                    {booked.map(client => (
+                                        <li key={client.appointmentId} className="break-words">
+                                            <span className="font-medium">{client.customerName}</span> · {formatDateTime(client.startDateTime)}
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                            <p className="mt-2">Blocking this time stops new bookings. It doesn’t cancel or move anyone.</p>
+                            <div className="mt-3 flex flex-wrap gap-2">
+                                <Button onClick={() => setBooked(null)} variant="outline" className="min-h-11">Go back</Button>
+                                <Button onClick={() => void createBlockedSlot(true)} disabled={saving} className="min-h-11 bg-neutral-900 hover:bg-neutral-800">
+                                    {saving ? 'Saving...' : 'Block anyway'}
+                                </Button>
+                            </div>
+                        </div>
+                    )}
+
+                    {!booked && <div className="flex gap-2">
                         <Button
-                            onClick={createBlockedSlot}
+                            onClick={() => void createBlockedSlot()}
                             disabled={saving}
                             className="bg-neutral-900 hover:bg-neutral-800"
                         >
@@ -393,7 +440,7 @@ export default function BlockTimeModal() {
                         >
                             Cancel
                         </Button>
-                    </div>
+                    </div>}
                 </div>
             )}
 
@@ -415,7 +462,7 @@ export default function BlockTimeModal() {
                             key={slot.id}
                             className="flex items-center justify-between p-4 bg-white border border-neutral-200 rounded-sm hover:shadow-sm transition"
                         >
-                            <div className="flex-1">
+                            <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-3 mb-2">
                                     <span className="font-medium text-neutral-900">{slot.reason}</span>
                                     {slot.isRecurring && (
@@ -424,12 +471,12 @@ export default function BlockTimeModal() {
                                         </span>
                                     )}
                                 </div>
-                                <div className="flex items-center gap-4 text-sm text-neutral-600">
+                                <div className="flex flex-col gap-1 text-sm text-neutral-600 sm:flex-row sm:items-center sm:gap-4">
                                     <div className="flex items-center gap-1">
                                         <Calendar className="h-4 w-4" />
                                         {formatDateTime(slot.startDateTime)}
                                     </div>
-                                    <span>→</span>
+                                    <span className="hidden sm:inline">→</span>
                                     <div className="flex items-center gap-1">
                                         <Clock className="h-4 w-4" />
                                         {formatDateTime(slot.endDateTime)}
@@ -443,9 +490,11 @@ export default function BlockTimeModal() {
                             </div>
                             <button
                                 onClick={() => deleteBlockedSlot(slot.id)}
-                                className="p-2 text-red-600 hover:bg-red-50 rounded-sm transition"
+                                aria-label={`Remove ${slot.reason}, ${formatDateTime(slot.startDateTime)}`}
+                                className="ml-3 inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-red-200 px-3 text-sm font-medium text-red-700 hover:bg-red-50 transition"
                             >
-                                <EllipsisVertical className="h-4 w-4" />
+                                <Trash2 className="h-4 w-4" />
+                                Remove
                             </button>
                         </div>
                     ))}

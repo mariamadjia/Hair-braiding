@@ -97,6 +97,8 @@ export default function AdminPage() {
     firstName: string;
     lastName: string;
     email: string;
+    createdAt?: string | null;
+    lastLogin?: string | null;
   } | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -1060,6 +1062,8 @@ export default function AdminPage() {
               <ProfileSection
                 adminName={adminName}
                 adminEmail={adminUser?.email}
+                memberSince={adminUser?.createdAt}
+                lastLogin={adminUser?.lastLogin}
               />
             </Suspense>
           )}

@@ -3,8 +3,9 @@
 import { useMemo, useState } from "react";
 import type { CategoriesData, CategorySummary, BookingItem } from "@/lib/booking-types";
 import { btnP } from "../constants";
-import { AlertCircle, ChevronDown, ChevronRight, ChevronUp, Clock3, EllipsisVertical, Image as ImageIcon, Pencil, Scissors, Search } from "lucide-react";
+import { AlertCircle, ChevronDown, ChevronRight, ChevronUp, Clock3, EllipsisVertical, EyeOff, Image as ImageIcon, Pencil, Scissors, Search } from "lucide-react";
 import { NewCategoryWizard } from "./NewCategoryWizard";
+import { HiddenStyles } from "./HiddenStyles";
 import { SortableHandle, SortableList } from "@/components/sortable/SortableList";
 import { toProxyUrl } from "@/lib/utils/image";
 
@@ -54,6 +55,7 @@ export function RootEditor({ data, categorySummaries, headers, mutate, setSelect
     token: string;
 }) {
     const [adding, setAdding] = useState(false);
+    const [hiddenVersion, setHiddenVersion] = useState(0);
     const [draggedSlug, setDraggedSlug] = useState<string | null>(null);
     const [dragOverSlug, setDragOverSlug] = useState<string | null>(null);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -90,13 +92,14 @@ export function RootEditor({ data, categorySummaries, headers, mutate, setSelect
         setSelection({ type: "root" });
     };
 
-    const del = async (slug: string, catName: string) => {
-        if (!confirm(`Delete "${catName}" and all its content? This cannot be undone.`)) return;
+    const hide = async (category: CategorySummary) => {
+        if (!confirm(`Hide "${category.name}" and its styles? Clients won't see or book them. Prices, photos and existing bookings are kept, and you can show it again any time.`)) return;
         try {
-            await mutate("DELETE", `/${slug}`);
-            onCategoryDeleted?.(slug);
+            await mutate("POST", "/visibility", { type: "category", id: category.id, visible: false });
+            onCategoryDeleted?.(category.slug);
+            setHiddenVersion(version => version + 1);
         } catch {
-            setErrorMsg(`Failed to delete "${catName}". Please try again.`);
+            setErrorMsg(`"${category.name}" could not be hidden. Please try again.`);
         }
     };
 
@@ -368,12 +371,12 @@ export function RootEditor({ data, categorySummaries, headers, mutate, setSelect
                                                 data-no-drag="true"
                                                 onClick={() => {
                                                     setOpenMenuSlug(null);
-                                                    void del(cat.slug, cat.name);
+                                                    void hide(cat);
                                                 }}
                                                 className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-neutral-800 hover:bg-neutral-100 dark:text-neutral-100 dark:hover:bg-neutral-700"
                                             >
-                                                <EllipsisVertical className="h-4 w-4" />
-                                                Delete
+                                                <EyeOff className="h-4 w-4" />
+                                                Hide
                                             </button>
                                         </div>
                                     )}
@@ -398,6 +401,7 @@ export function RootEditor({ data, categorySummaries, headers, mutate, setSelect
                             </div>
                         )
                     )}
+                    <HiddenStyles reloadKey={hiddenVersion} mutate={mutate} onShown={() => onCategorySummariesRefresh?.()} />
                 </div>
             </div>
         </div>

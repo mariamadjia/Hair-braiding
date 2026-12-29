@@ -30,6 +30,8 @@ export interface LoginResponse {
     firstName: string;
     lastName: string;
     role: string;
+    createdAt?: string | null;
+    lastLogin?: string | null;
   };
 }
 

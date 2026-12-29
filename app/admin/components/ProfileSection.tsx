@@ -3,14 +3,17 @@
 import { useState } from "react";
 import { User, Mail, Lock, Camera, Save, X } from "lucide-react";
 import { authApi } from "@/lib/api/auth";
+import { formatServerTime, parseServerTime } from "@/lib/server-time";
 import { AdminAlert, AdminButton, AdminCard, AdminPage, AdminPageHeader, adminUi } from "@/components/admin/AdminUI";
 
 interface ProfileSectionProps {
     adminName: string;
     adminEmail?: string;
+    memberSince?: string | null;
+    lastLogin?: string | null;
 }
 
-export function ProfileSection({ adminName, adminEmail = "admin@example.com" }: ProfileSectionProps) {
+export function ProfileSection({ adminName, adminEmail = "admin@example.com", memberSince, lastLogin }: ProfileSectionProps) {
     const [isEditing, setIsEditing] = useState(false);
     const [formData, setFormData] = useState({
         firstName: adminName.split(" ")[0] || "",
@@ -83,7 +86,7 @@ export function ProfileSection({ adminName, adminEmail = "admin@example.com" }: 
                 <AdminPageHeader title="Profile" description="Manage your administrator profile and account security." />
                 {/* Profile Header */}
                 <AdminCard className="p-5 sm:p-6">
-                    <div className="flex items-start gap-6">
+                    <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:gap-6">
                         {/* Avatar */}
                         <div className="relative group">
                             <div className="h-24 w-24 rounded-full bg-neutral-200 dark:bg-neutral-700 flex items-center justify-center text-neutral-600 dark:text-neutral-300">
@@ -95,11 +98,11 @@ export function ProfileSection({ adminName, adminEmail = "admin@example.com" }: 
                         </div>
 
                         {/* Info */}
-                        <div className="flex-1">
+                        <div className="min-w-0 flex-1">
                             <h2 className="text-2xl font-medium text-neutral-900 dark:text-white mb-1">
                                 {formData.firstName} {formData.lastName}
                             </h2>
-                            <p className="text-neutral-500 dark:text-neutral-400 mb-4">{formData.email}</p>
+                            <p className="break-words text-neutral-500 dark:text-neutral-400 mb-4">{formData.email}</p>
                             <div className="flex items-center gap-2">
                                 <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-neutral-900 text-white">
                                     Administrator
@@ -115,7 +118,7 @@ export function ProfileSection({ adminName, adminEmail = "admin@example.com" }: 
                             <AdminButton
                                 onClick={() => setIsEditing(true)}
                             >
-                                Edit Profile
+                                Change password
                             </AdminButton>
                         )}
                     </div>
@@ -140,7 +143,7 @@ export function ProfileSection({ adminName, adminEmail = "admin@example.com" }: 
                                     type="text"
                                     value={formData.firstName}
                                     onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
-                                    disabled={!isEditing}
+                                    disabled
                                     className={adminUi.input}
                                 />
                             </div>
@@ -152,7 +155,7 @@ export function ProfileSection({ adminName, adminEmail = "admin@example.com" }: 
                                     type="text"
                                     value={formData.lastName}
                                     onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
-                                    disabled={!isEditing}
+                                    disabled
                                     className={adminUi.input}
                                 />
                             </div>
@@ -168,8 +171,8 @@ export function ProfileSection({ adminName, adminEmail = "admin@example.com" }: 
                                     type="email"
                                     value={formData.email}
                                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                                    disabled={!isEditing}
-                                    className={`${adminUi.input} pl-10`}
+                                    disabled
+                                    className={`${adminUi.input} !pl-10`}
                                 />
                             </div>
                         </div>
@@ -193,7 +196,7 @@ export function ProfileSection({ adminName, adminEmail = "admin@example.com" }: 
                                         value={formData.currentPassword}
                                         onChange={(e) => setFormData({ ...formData, currentPassword: e.target.value })}
                                         placeholder="Enter current password"
-                                        className={`${adminUi.input} pl-10`}
+                                        className={`${adminUi.input} !pl-10`}
                                     />
                                 </div>
                             </div>
@@ -209,7 +212,7 @@ export function ProfileSection({ adminName, adminEmail = "admin@example.com" }: 
                                         value={formData.newPassword}
                                         onChange={(e) => setFormData({ ...formData, newPassword: e.target.value })}
                                         placeholder="Enter new password (min. 12 characters)"
-                                        className={`${adminUi.input} pl-10`}
+                                        className={`${adminUi.input} !pl-10`}
                                     />
                                 </div>
                             </div>
@@ -225,7 +228,7 @@ export function ProfileSection({ adminName, adminEmail = "admin@example.com" }: 
                                         value={formData.confirmPassword}
                                         onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
                                         placeholder="Confirm new password"
-                                        className={`${adminUi.input} pl-10`}
+                                        className={`${adminUi.input} !pl-10`}
                                     />
                                 </div>
                             </div>
@@ -265,11 +268,11 @@ export function ProfileSection({ adminName, adminEmail = "admin@example.com" }: 
                     <div className="grid grid-cols-2 gap-6">
                         <div>
                             <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-1">Member Since</p>
-                            <p className="text-base font-medium text-neutral-900 dark:text-white">January 2024</p>
+                            <p className="text-base font-medium text-neutral-900 dark:text-white">{parseServerTime(memberSince)?.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "America/Chicago" }) ?? "—"}</p>
                         </div>
                         <div>
                             <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-1">Last Login</p>
-                            <p className="text-base font-medium text-neutral-900 dark:text-white">Today at 2:48 AM</p>
+                            <p className="text-base font-medium text-neutral-900 dark:text-white">{formatServerTime(lastLogin)}</p>
                         </div>
                         <div>
                             <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-1">Role</p>

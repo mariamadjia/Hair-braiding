@@ -114,7 +114,9 @@ export async function apiClient<T>(
       } else if (response.status === 413) {
         errorMessage = 'The file you are trying to upload is too large.';
       } else if (response.status === 429) {
-        errorMessage = 'Too many requests. Please wait a moment and try again.';
+        errorMessage = endpoint === '/api/auth/login' && errorData.error
+          ? errorData.error
+          : 'Too many requests. Please wait a moment and try again.';
       } else if (response.status >= 500) {
         errorMessage = 'The server encountered an error. Please try again later.';
       }

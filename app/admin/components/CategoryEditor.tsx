@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import type { BookingCategory, CategoriesData, SubcategorySummary } from "@/lib/booking-types";
 import { inp, lbl, btnP, btnS, btnD } from "../constants";
 import { slugify } from "../utils";
-import { ChevronRight, AlertCircle, CheckCircle, AlertTriangle, EllipsisVertical, Pencil, Tag } from "lucide-react";
+import { ChevronRight, AlertCircle, CheckCircle, AlertTriangle, EllipsisVertical, EyeOff, Pencil, Tag } from "lucide-react";
 import { MultiImageUploader } from "./MultiImageUploader";
 import { galleryApi } from "@/lib/api/gallery";
 import { fromProxyUrl, toProxyUrl } from "@/lib/utils/image";
@@ -292,35 +292,20 @@ export function CategoryEditor({ cat, token, headers, mutate, setSelection, onLo
         }
     };
 
-    const delSub = async (subSlug: string, subName: string, subId?: number) => {
-        if (!confirm(`Delete subcategory "${subName}"?`)) return;
+    const hideSub = async (sub: SubcategorySummary) => {
+        if (!confirm(`Hide "${sub.name}"? Clients won't see or book it. Its prices, photos and existing bookings are kept, and you can show it again from All Categories.`)) return;
         if (saving) return; // Prevent concurrent mutations
         setSaving(true);
         setErrorMessage(null);
         try {
-            await mutate("DELETE", `/${cat.slug}/subcategories/${subSlug}`, subId ? { subcategoryId: subId } : undefined);
-            // Only update local state after server confirms deletion
-            onSubcategoryDeleted?.(cat.slug, subSlug);
-            setSubSummaries(prev => prev.filter(s => s.slug !== subSlug));
-            setSuccessMessage(`Subcategory "${subName}" deleted successfully!`);
-            setTimeout(() => setSuccessMessage(null), 3000);
-        } catch (error) {
-            console.error("Failed to delete subcategory:", error);
-            let errorMessage = "Failed to delete subcategory. Please try again.";
-            
-            if (error instanceof Error) {
-                if (error.message.includes('network') || error.message.includes('fetch')) {
-                    errorMessage = "Network error. Please check your connection and try again.";
-                } else if (error.message.includes('401') || error.message.includes('403')) {
-                    errorMessage = "Authentication error. Please log in again.";
-                } else if (error.message.includes('404')) {
-                    errorMessage = "Subcategory not found. It may have been already deleted.";
-                } else if (error.message.includes('conflict') || error.message.includes('409')) {
-                    errorMessage = "Cannot delete: subcategory is in use by existing bookings.";
-                }
-            }
-            
-            setErrorMessage(errorMessage);
+            await mutate("POST", "/visibility", { type: "style", id: sub.id, visible: false });
+            // Only update local state after the server confirms
+            onSubcategoryDeleted?.(cat.slug, sub.slug);
+            setSubSummaries(prev => prev.filter(s => s.slug !== sub.slug));
+            setSuccessMessage(`"${sub.name}" is hidden. You can show it again from All Categories.`);
+            setTimeout(() => setSuccessMessage(null), 6000);
+        } catch {
+            setErrorMessage(`"${sub.name}" could not be hidden. Please try again.`);
             // Refresh to ensure state is consistent
             const fresh = await onSubcategorySummariesRefresh?.(cat.slug);
             if (fresh) setSubSummaries(fresh);
@@ -605,12 +590,12 @@ export function CategoryEditor({ cat, token, headers, mutate, setSelection, onLo
                                                     data-no-drag="true"
                                                     onClick={() => {
                                                         setOpenSubcategoryMenuSlug(null);
-                                                        void delSub(sub.slug, sub.name, sub.id);
+                                                        void hideSub(sub);
                                                     }}
                                                     className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-neutral-800 hover:bg-neutral-100 dark:text-neutral-100 dark:hover:bg-neutral-700"
                                                 >
-                                                    <EllipsisVertical className="h-4 w-4" />
-                                                    Delete
+                                                    <EyeOff className="h-4 w-4" />
+                                                    Hide
                                                 </button>
                                             </div>
                                         )}

@@ -64,29 +64,3 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ slug
         return NextResponse.json({ error: "Failed to update category" }, { status: 500 });
     }
 }
-
-export async function DELETE(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
-    if (!isAuthorized(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    
-    const { slug } = await params;
-    const authHeader = req.headers.get("authorization");
-    
-    try {
-        const deleteResponse = await fetch(`${API_URL}/api/categories/slug/${slug}`, {
-            method: 'DELETE',
-            headers: {
-                ...(authHeader ? { 'Authorization': authHeader } : {})
-            }
-        });
-        
-        if (!deleteResponse.ok) {
-            return NextResponse.json({ error: "Failed to delete category" }, { status: deleteResponse.status });
-        }
-        
-        revalidatePublicServices(slug);
-        return NextResponse.json({ success: true });
-    } catch (error) {
-        console.error('Failed to delete category:', error);
-        return NextResponse.json({ error: "Failed to delete category" }, { status: 500 });
-    }
-}
