@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import type { LengthOption } from "@/lib/booking-types";
 import { galleryApi } from "@/lib/api/gallery";
+import { confirmAction } from "@/components/admin/AdminUI";
 import { API_BASE_URL } from "@/lib/config/api";
 import { fromProxyUrl } from "@/lib/utils/image";
 import { slugify, uploadFile } from "../../utils";
@@ -200,10 +201,10 @@ export function useNewCategoryWizard({ token, mutate, onDone }: Pick<WizardProps
     } : sub));
   };
 
-  const deleteSize = (subUid: string, sizeUid: string) => {
+  const deleteSize = async (subUid: string, sizeUid: string) => {
     const removed = subEntries.find((entry) => entry.uid === subUid)?.sizes.find((size) => size.uid === sizeUid);
     if (!removed) return;
-    if (hasSizeData(removed) && !window.confirm(`Remove ${removed.name} and all of its pricing details?`)) return;
+    if (hasSizeData(removed) && !(await confirmAction({ title: `Remove “${removed.name}”?`, description: "Its prices, lengths and photos are removed too.", confirmLabel: "Remove size", danger: true }))) return;
     removed.lengths.forEach((length) => {
       if (!length.photo) return;
       const url = objectUrls.current.get(length.photo);

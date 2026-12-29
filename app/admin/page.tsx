@@ -235,11 +235,6 @@ export default function AdminHome() {
       }
 
       setIsLoadingSummaries(true);
-      console.log(
-        "[ADMIN PAGE] Loading category summaries with token:",
-        jwtToken.substring(0, 20) + "...",
-      );
-
       const res = await fetch("/api/admin/categories/summaries", {
         method: "GET",
         headers: {
