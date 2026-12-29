@@ -1,13 +1,14 @@
 "use client";
 
-import { memo, useCallback, useDeferredValue, useEffect, useRef, useState } from "react";
-import { Calendar, CalendarDays, Check, CreditCard, FileText, List, Mail, Plus } from "lucide-react";
+import { memo, useCallback, useDeferredValue, useEffect, useRef, useState, type ReactNode } from "react";
+import { Calendar, CalendarDays, Check, ChevronDown, CreditCard, Ellipsis, FileText, List, ListFilter, Mail, MessageSquare, Phone, Plus, Search } from "lucide-react";
 import {
-    AdminAlert, AdminBadge, AdminButton, AdminCard, AdminDetails, AdminDialog, AdminEmptyState, AdminField, AdminLoading, AdminMenu, AdminMenuItem, AdminPage, AdminPageHeader,
-    AdminPagination, AdminRefresh, AdminSearch, AdminSegmented, AdminSums, AdminTabs, PaymentBadge, StatusBadge
+    AdminAlert, AdminBadge, AdminButton, AdminCard, AdminDetails, AdminDialog, AdminEmptyState, AdminField, AdminIconButton, AdminLoading, AdminMenu, AdminMenuItem, AdminPage, AdminPageHeader,
+    AdminPagination, AdminRefresh, AdminSearch, AdminSegmented, AdminSums, AdminTabs, PaymentBadge, StatusBadge, adminUi
 } from "@/components/admin/AdminUI";
-import { formatCents, formatMoney, formatSalonDateTime, humanize, plural, updatedAt } from "@/lib/admin-format";
-import { appointmentStatus, hasNotificationIssue, hasPaymentIssue } from "@/lib/appointment-status";
+import { formatCents, formatMoney, formatSalonDateTime, humanize, paymentStatus, plural, updatedAt } from "@/lib/admin-format";
+import { appointmentStatus, cardStatuses, hasNotificationIssue, hasPaymentIssue } from "@/lib/appointment-status";
+import { usePhone } from "@/lib/use-phone";
 import { cn } from "@/lib/utils";
 import { getAuthToken, removeAuthToken } from "@/lib/utils/auth";
 import { API_BASE_URL } from "@/lib/config/api";
@@ -15,6 +16,7 @@ import { formatServerTime, parseServerTime } from "@/lib/server-time";
 import CalendarView, { CalendarRange } from "./CalendarView";
 import OwnerAppointmentModal from "./OwnerAppointmentModal";
 import ManageAvailabilityPicker, { ManageSlot } from "./ManageAvailabilityPicker";
+import { PhoneAppointmentCard, PhoneCalendar, PhoneDayGroups, StatusLines, dayLabel, dayOf } from "./AppointmentPhone";
 import AppointmentCheckoutDialog from "./AppointmentCheckoutDialog";
 
 type NoShowFee = {
@@ -208,6 +210,10 @@ function AppointmentManagement() {
     const [createOpen, setCreateOpen] = useState(false);
     const [rescheduleAppointment, setRescheduleAppointment] = useState<Appointment | null>(null);
     const [rescheduleReason, setRescheduleReason] = useState("");
+    const phone = usePhone();
+    const [searchOpen, setSearchOpen] = useState(false);
+    const [filtersOpen, setFiltersOpen] = useState(false);
+    const [actionsOpen, setActionsOpen] = useState(false);
     const listRequestRef = useRef<AbortController | null>(null);
     const calendarRequestRef = useRef<AbortController | null>(null);
 
@@ -326,11 +332,15 @@ function AppointmentManagement() {
     const changeWorkflow = (next: WorkflowView) => {
         setWorkflow(next);
         setDetail("ALL");
+        // Phones hide the sort choice, so History starts with the latest visit there.
+        if (phone && sort === usualSort(workflow)) setSort(usualSort(next));
         setPage(0);
         setSelectedAppointment(null);
     };
 
+    const usualSort = (view: WorkflowView): SortChoice => phone && view === "HISTORY" ? "appointment-desc" : "appointment-asc";
     const centralNow = salonNow;
+    const today = salonNow().toISOString().slice(0, 10);
     const isPast = (appointment: Appointment) => (salonDate(appointment.appointmentDateTime)?.getTime() ?? 0) <= centralNow().getTime();
     const isToday = (appointment: Appointment) => {
         const date = salonDate(appointment.appointmentDateTime);
@@ -519,6 +529,7 @@ function AppointmentManagement() {
         || chosenNoShowTotal > (noShowPreview?.scheduledServicePriceCents || 0));
 
     const start = (kind: ActionKind, appointment: Appointment) => { setAction({ kind, appointment }); setActionNotes(""); };
+    const openReschedule = (appointment: Appointment) => { setRescheduleAppointment(appointment); setRescheduleReason(""); setError(null); };
     const refreshAll = async () => {
         await fetchAppointments();
         if (activeCalendarRange) await fetchCalendarRange(activeCalendarRange);
@@ -528,7 +539,8 @@ function AppointmentManagement() {
     const closeAction = () => { setAction(null); setNoShowResult(null); };
     const dialogOpen = Boolean(action || rescheduleAppointment);
 
-    const appointmentRow = (appointment: Appointment) => {
+    /** What can be done with an appointment right now. The computer list and the phone cards share it. */
+    const factsOf = (appointment: Appointment) => {
         const past = isPast(appointment);
         const busy = actionLoading === appointment.id;
         const overdue = appointment.status === "PENDING" && past;
@@ -542,8 +554,38 @@ function AppointmentManagement() {
         const noShowRetry = appointment.status === "NO_SHOW" && appointment.noShowFee?.paymentStatus === "FAILED";
         const cancellable = openRequest || appointment.status === "APPROVED";
         const hasMenu = cancellable || noShowRetry || hasNotificationIssue(appointment) || ["CAPTURE_FAILED", "CANCELLATION_FAILED"].includes(appointment.paymentStatus || "");
-        const options = [["Size", appointment.selectedSize], ["Length", appointment.selectedLength], ["Foundation", foundationOf(appointment)]].filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`).join(" · ");
         const name = `${appointment.customer.firstName} ${appointment.customer.lastName}`;
+        return { past, busy, overdue, openRequest, checkoutReady, noShowTooEarly, expiryHours, noShowRetry, cancellable, hasMenu, name };
+    };
+
+    const paymentNotes = (appointment: Appointment) => {
+        const { expiryHours, openRequest, overdue } = factsOf(appointment);
+        return <>
+            {appointment.paymentAuthorizationExpiresAt && ["AUTHORIZED", "CAPTURED"].includes(appointment.paymentStatus || "") && <p className={cn("mt-1 text-xs", expiryHours !== null && expiryHours < 24 ? "text-error" : "text-warning")}>Deposit hold {expiryHours !== null && expiryHours < 24 ? "ends in less than 24 hours" : `ends ${formatServerTime(appointment.paymentAuthorizationExpiresAt)}`}</p>}
+            {awaitingOwnerDeposit(appointment)
+                ? <p className="mt-1 text-xs text-warning">Waiting for the customer to pay the deposit{appointment.depositLinkExpiresAt ? `. The link ends ${formatSalonDateTime(appointment.depositLinkExpiresAt)}` : ""}.</p>
+                : openRequest && !canApprove(appointment) && !overdue && <p className="mt-1 text-xs text-warning">You can approve this once the deposit is on hold.</p>}
+        </>;
+    };
+
+    const moreActions = (appointment: Appointment) => {
+        const { busy, checkoutReady, noShowTooEarly, noShowRetry, openRequest, cancellable } = factsOf(appointment);
+        return <>
+            {canReschedule(appointment) && <AdminMenuItem disabled={busy} onClick={() => openReschedule(appointment)}>Reschedule</AdminMenuItem>}
+            {awaitingOwnerDeposit(appointment) && <AdminMenuItem disabled={busy} onClick={() => void resendOwnerDepositLink(appointment)}>Resend deposit link</AdminMenuItem>}
+            {hasNotificationIssue(appointment) && <AdminMenuItem disabled={busy} onClick={() => void retryNotification(appointment)}>Resend message</AdminMenuItem>}
+            {appointment.paymentStatus === "CAPTURE_FAILED" && <AdminMenuItem disabled={busy} onClick={() => void retryPayment(appointment, "capture")}>Try the deposit charge again</AdminMenuItem>}
+            {appointment.paymentStatus === "CANCELLATION_FAILED" && <AdminMenuItem disabled={busy} onClick={() => void retryPayment(appointment, "release")}>Try the deposit release again</AdminMenuItem>}
+            {checkoutReady && appointment.noShowFee && <AdminMenuItem disabled={noShowTooEarly} title={noShowTooEarly ? `Available after ${formatSalonDateTime(appointment.noShowFee.eligibleAt)}` : undefined} onClick={() => openNoShow(appointment)}>Record a no-show</AdminMenuItem>}
+            {noShowRetry && <AdminMenuItem onClick={() => openNoShow(appointment)}>Try the no-show charge again</AdminMenuItem>}
+            {openRequest && <AdminMenuItem danger disabled={busy} onClick={() => start("deny", appointment)}>Deny request</AdminMenuItem>}
+            {cancellable && <AdminMenuItem danger onClick={() => start("cancel", appointment)}>Cancel appointment</AdminMenuItem>}
+        </>;
+    };
+
+    const appointmentRow = (appointment: Appointment) => {
+        const { past, busy, overdue, openRequest, checkoutReady, hasMenu, name } = factsOf(appointment);
+        const options = [["Size", appointment.selectedSize], ["Length", appointment.selectedLength], ["Foundation", foundationOf(appointment)]].filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`).join(" · ");
 
         return <li key={appointment.id} className="grid gap-3 px-4 py-4 sm:px-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-start lg:gap-6">
             <div className="min-w-0">
@@ -561,10 +603,7 @@ function AppointmentManagement() {
                 <p className="font-medium">{serviceOf(appointment)}</p>
                 {options && <p className="text-soft">{options}</p>}
                 {servicePrice(appointment.price) && <p className="tabular-nums">{servicePrice(appointment.price)}</p>}
-                {appointment.paymentAuthorizationExpiresAt && ["AUTHORIZED", "CAPTURED"].includes(appointment.paymentStatus || "") && <p className={cn("mt-1 text-xs", expiryHours !== null && expiryHours < 24 ? "text-error" : "text-warning")}>Deposit hold {expiryHours !== null && expiryHours < 24 ? "ends in less than 24 hours" : `ends ${formatServerTime(appointment.paymentAuthorizationExpiresAt)}`}</p>}
-                {awaitingOwnerDeposit(appointment)
-                    ? <p className="mt-1 text-xs text-warning">Waiting for the customer to pay the deposit{appointment.depositLinkExpiresAt ? `. The link ends ${formatSalonDateTime(appointment.depositLinkExpiresAt)}` : ""}.</p>
-                    : openRequest && !canApprove(appointment) && !overdue && <p className="mt-1 text-xs text-warning">You can approve this once the deposit is on hold.</p>}
+                {paymentNotes(appointment)}
                 {appointment.rescheduledFromDateTime && <p className="admin-meta mt-1">Moved from {formatSalonDateTime(appointment.rescheduledFromDateTime)}</p>}
                 {appointment.cancelledByCustomer && appointment.customerCancellationReason && <p className="admin-meta mt-1">Reason: {appointment.customerCancellationReason}</p>}
                 <p className="admin-meta mt-1">Requested {formatServerTime(appointment.createdAt)}</p>
@@ -577,61 +616,101 @@ function AppointmentManagement() {
                 {hasNotificationIssue(appointment) && <AdminButton loading={busy} onClick={() => void retryNotification(appointment)}>{!busy && <Mail />}Resend message</AdminButton>}
                 <AdminButton aria-label={`Details for ${name}`} onClick={() => setSelectedAppointment(appointment)}>Details</AdminButton>
                 {hasMenu && <AdminMenu label={`More actions for ${name}`}>
-                    {canReschedule(appointment) && <AdminMenuItem disabled={busy} onClick={() => { setRescheduleAppointment(appointment); setRescheduleReason(""); setError(null); }}>Reschedule</AdminMenuItem>}
-                    {awaitingOwnerDeposit(appointment) && <AdminMenuItem disabled={busy} onClick={() => void resendOwnerDepositLink(appointment)}>Resend deposit link</AdminMenuItem>}
-                    {hasNotificationIssue(appointment) && <AdminMenuItem disabled={busy} onClick={() => void retryNotification(appointment)}>Resend message</AdminMenuItem>}
-                    {appointment.paymentStatus === "CAPTURE_FAILED" && <AdminMenuItem disabled={busy} onClick={() => void retryPayment(appointment, "capture")}>Try the deposit charge again</AdminMenuItem>}
-                    {appointment.paymentStatus === "CANCELLATION_FAILED" && <AdminMenuItem disabled={busy} onClick={() => void retryPayment(appointment, "release")}>Try the deposit release again</AdminMenuItem>}
-                    {checkoutReady && appointment.noShowFee && <AdminMenuItem disabled={noShowTooEarly} title={noShowTooEarly ? `Available after ${formatSalonDateTime(appointment.noShowFee.eligibleAt)}` : undefined} onClick={() => openNoShow(appointment)}>Record a no-show</AdminMenuItem>}
-                    {noShowRetry && <AdminMenuItem onClick={() => openNoShow(appointment)}>Try the no-show charge again</AdminMenuItem>}
-                    {openRequest && <AdminMenuItem danger disabled={busy} onClick={() => start("deny", appointment)}>Deny request</AdminMenuItem>}
-                    {cancellable && <AdminMenuItem danger onClick={() => start("cancel", appointment)}>Cancel appointment</AdminMenuItem>}
+                    {moreActions(appointment)}
                 </AdminMenu>}
             </div>
         </li>;
     };
 
+    /** The one button a phone shows. Everything else is in the opened appointment. */
+    const mainAction = (appointment: Appointment, full = false) => {
+        const { busy, checkoutReady, name } = factsOf(appointment);
+        const label = (text: string) => full ? undefined : `${text} for ${name}`;
+        const className = full ? "flex-1" : undefined;
+        if (canApprove(appointment)) return <AdminButton variant="primary" className={className} disabled={busy} aria-label={label("Approve")} onClick={() => start("approve", appointment)}>Approve</AdminButton>;
+        if (checkoutReady) return <AdminButton variant="primary" className={className} aria-label={label("Checkout")} onClick={() => setCheckoutAppointment(appointment)}>Checkout</AdminButton>;
+        if (hasNotificationIssue(appointment)) return <AdminButton variant="primary" className={className} loading={busy} aria-label={label("Resend message")} onClick={() => void retryNotification(appointment)}>{full ? "Resend message" : "Resend"}</AdminButton>;
+        if (full && canReschedule(appointment)) return <AdminButton className={className} disabled={busy} onClick={() => openReschedule(appointment)}>Reschedule</AdminButton>;
+        return null;
+    };
+    const phoneStatuses = (appointment: Appointment) => cardStatuses(appointment, { past: isPast(appointment), canApprove: canApprove(appointment) });
+    const phoneCard = (appointment: Appointment, withDay = false) => <PhoneAppointmentCard key={appointment.id} appointment={appointment} service={serviceOf(appointment)} statuses={phoneStatuses(appointment)} day={withDay ? dayLabel(dayOf(appointment), today) : undefined} action={mainAction(appointment)} onOpen={() => setSelectedAppointment(appointment)} />;
+    const closeDetails = () => { setSelectedAppointment(null); setActionsOpen(false); };
+
+    const filtered = detail !== "ALL" || (viewMode === "list" && sort !== usualSort(workflow));
+    const detailSelect = <select aria-label="Show appointments" value={detail} onChange={event => { setDetail(event.target.value as DetailFilter); setPage(0); }} className="admin-input">
+        {DETAIL_OPTIONS[workflow].map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+    </select>;
+    const sortSelect = <select aria-label="Sort appointments" value={sort} onChange={event => { setSort(event.target.value as SortChoice); setPage(0); }} className="admin-input">
+        <option value="appointment-asc">Soonest first</option>
+        <option value="appointment-desc">Latest first</option>
+        <option value="requested-desc">Newest request first</option>
+        <option value="payment">Payment status</option>
+    </select>;
+
     return (
-        <AdminPage>
-            <AdminPageHeader title="Appointments" description="Review requests, take payments and manage upcoming visits." meta={updatedAt(lastUpdated)} actions={<>
-                <AdminSegmented label="Show as" value={viewMode} onChange={setViewMode} options={[{ value: "list", label: "List", icon: <List /> }, { value: "calendar", label: "Calendar", icon: <CalendarDays /> }]} />
-                <AdminRefresh loading={loading || calendarLoading} onClick={() => void refreshCurrentView()} />
-                <AdminButton variant="primary" onClick={() => setCreateOpen(true)}><Plus />New appointment</AdminButton>
-            </>} />
-
-            <AdminTabs label="Appointment groups" value={workflow} onChange={changeWorkflow} tabs={WORKFLOW_VIEWS.map(item => ({ value: item.value, label: item.label, count: workflowCounts[item.value] ?? 0 }))} />
-
-            <div>
-                <div className="admin-toolbar">
-                    {viewMode === "list" && <AdminSearch label="Search by name, email or phone" value={query} onChange={event => setQuery(event.target.value)} />}
-                    <select aria-label="Show appointments" value={detail} onChange={event => { setDetail(event.target.value as DetailFilter); setPage(0); }} className="admin-input">
-                        {DETAIL_OPTIONS[workflow].map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-                    </select>
-                    {viewMode === "list" && <select aria-label="Sort appointments" value={sort} onChange={event => { setSort(event.target.value as SortChoice); setPage(0); }} className="admin-input">
-                        <option value="appointment-asc">Soonest first</option>
-                        <option value="appointment-desc">Latest first</option>
-                        <option value="requested-desc">Newest request first</option>
-                        <option value="payment">Payment status</option>
-                    </select>}
+        <AdminPage className={cn(phone && "admin-page-phone")}>
+            {phone ? <div>
+                <h1 className="sr-only">Appointments</h1>
+                <div className="flex items-center gap-0.5">
+                    <AdminButton variant="primary" aria-label="New appointment" onClick={() => setCreateOpen(true)} className="mr-auto"><Plus />New</AdminButton>
+                    {viewMode === "list" && <AdminIconButton label={searchOpen ? "Close search" : "Search"} ghost aria-expanded={searchOpen} onClick={() => { setSearchOpen(!searchOpen); if (query) { setQuery(""); setPage(0); } }} className={cn(searchOpen && "bg-fill text-ink")}><Search /></AdminIconButton>}
+                    <AdminIconButton label={filtered ? "Filter and sort, in use" : "Filter and sort"} ghost onClick={() => setFiltersOpen(true)} className="relative"><ListFilter />{filtered && <span aria-hidden="true" className="absolute right-2 top-2 size-2 rounded-full bg-strong" />}</AdminIconButton>
+                    <AdminIconButton label={viewMode === "list" ? "Show calendar" : "Show list"} ghost onClick={() => setViewMode(viewMode === "list" ? "calendar" : "list")} className="-mr-2">{viewMode === "list" ? <CalendarDays /> : <List />}</AdminIconButton>
                 </div>
-                <p className="admin-meta mt-2">{WORKFLOW_VIEWS.find(item => item.value === workflow)?.description}</p>
-            </div>
+                {searchOpen && viewMode === "list" && <AdminSearch autoFocus label="Search by name, email or phone" value={query} onChange={event => { setQuery(event.target.value); setPage(0); }} className="mt-2" />}
+                <AdminTabs label="Appointment groups" className="admin-tabs-fit mt-1" value={workflow} onChange={changeWorkflow} tabs={WORKFLOW_VIEWS.map(item => ({ value: item.value, label: item.value === "NEEDS_ACTION" ? "Action" : item.label, count: item.value === "HISTORY" ? undefined : workflowCounts[item.value] ?? 0 }))} />
+                {detail !== "ALL" && <p className="mt-1 flex items-center justify-between gap-3 text-soft"><span>Only showing: {DETAIL_OPTIONS[workflow].find(item => item.value === detail)?.label}</span><button type="button" className="admin-text-action shrink-0" onClick={() => { setDetail("ALL"); setPage(0); }}>Show all</button></p>}
+            </div> : <>
+                <AdminPageHeader title="Appointments" description="Review requests, take payments and manage upcoming visits." meta={updatedAt(lastUpdated)} actions={<>
+                    <AdminSegmented label="Show as" value={viewMode} onChange={setViewMode} options={[{ value: "list", label: "List", icon: <List /> }, { value: "calendar", label: "Calendar", icon: <CalendarDays /> }]} />
+                    <AdminRefresh loading={loading || calendarLoading} onClick={() => void refreshCurrentView()} />
+                    <AdminButton variant="primary" onClick={() => setCreateOpen(true)}><Plus />New appointment</AdminButton>
+                </>} />
 
-            {error && !dialogOpen && <AdminAlert tone="error" onDismiss={() => setError(null)}>{error}</AdminAlert>}
-            {notice && <AdminAlert tone="success" onDismiss={() => setNotice(null)}>{notice}</AdminAlert>}
+                <AdminTabs label="Appointment groups" value={workflow} onChange={changeWorkflow} tabs={WORKFLOW_VIEWS.map(item => ({ value: item.value, label: item.label, count: workflowCounts[item.value] ?? 0 }))} />
 
-            {viewMode === "calendar" ? (
+                <div>
+                    <div className="admin-toolbar">
+                        {viewMode === "list" && <AdminSearch label="Search by name, email or phone" value={query} onChange={event => setQuery(event.target.value)} />}
+                        {detailSelect}
+                        {viewMode === "list" && sortSelect}
+                    </div>
+                    <p className="admin-meta mt-2">{WORKFLOW_VIEWS.find(item => item.value === workflow)?.description}</p>
+                </div>
+            </>}
+
+            {((error && !dialogOpen) || notice) && <div className="space-y-2 max-sm:sticky max-sm:top-2 max-sm:z-20">
+                {error && !dialogOpen && <AdminAlert tone="error" onDismiss={() => setError(null)}>{error}</AdminAlert>}
+                {notice && <AdminAlert tone="success" onDismiss={() => setNotice(null)}>{notice}</AdminAlert>}
+            </div>}
+
+            {viewMode === "calendar" ? phone ? <PhoneCalendar appointments={calendarAppointments} today={today} busy={calendarLoading} onRangeChange={handleCalendarRange} renderCard={item => phoneCard(item)} /> : (
                 <div aria-busy={calendarLoading} className={cn("transition-opacity", calendarLoading && "opacity-60")}>
                     <CalendarView appointments={calendarAppointments} onAppointmentClick={setSelectedAppointment} onRangeChange={handleCalendarRange} />
                 </div>
             ) : <>
-                {(appointments.length > 0 || loading || !error) && <AdminCard aria-busy={loading}>
+                {phone && appointments.length > 0 ? <div aria-busy={loading} className={cn("transition-opacity", loading && "opacity-60")}>
+                    {sort === "appointment-asc" || sort === "appointment-desc"
+                        ? <PhoneDayGroups appointments={appointments} today={today} renderCard={item => phoneCard(item)} />
+                        : <div className="space-y-2">{appointments.map(item => phoneCard(item, true))}</div>}
+                </div> : (appointments.length > 0 || loading || !error) && <AdminCard aria-busy={loading}>
                     {loading && appointments.length === 0 ? <AdminLoading label="Loading appointments…" />
                         : appointments.length === 0 ? <AdminEmptyState icon={<Calendar />} title={query || detail !== "ALL" ? "No appointments found" : workflow === "NEEDS_ACTION" ? "Nothing needs your attention" : "No appointments here"} description={query || detail !== "ALL" ? "Try a different search or filter." : "Appointments will appear here when there are some."} />
                         : <ul className={cn("divide-y divide-line transition-opacity", loading && "opacity-60")}>{appointments.map(appointmentRow)}</ul>}
                 </AdminCard>}
                 {appointments.length > 0 && <AdminPagination label="Appointment pages" page={page} totalPages={totalPages} summary={plural(totalElements, "appointment")} disabled={loading} onChange={setPage} />}
             </>}
+
+            {phone && <p className="admin-meta flex items-center justify-center gap-1.5">{lastUpdated && <>{updatedAt(lastUpdated)} · </>}<button type="button" className="admin-text-action" disabled={loading || calendarLoading} onClick={() => void refreshCurrentView()}>Refresh</button></p>}
+
+            {filtersOpen && <AdminDialog size="sm" title="Filter and sort" onClose={() => setFiltersOpen(false)} bodyClassName="space-y-4" footer={<div className="flex gap-2 *:flex-1">
+                <AdminButton disabled={!filtered} onClick={() => { setDetail("ALL"); setSort(usualSort(workflow)); setPage(0); }}>Reset</AdminButton>
+                <AdminButton variant="primary" onClick={() => setFiltersOpen(false)}>Show</AdminButton>
+            </div>}>
+                <AdminField label="Show">{detailSelect}</AdminField>
+                {viewMode === "list" && <AdminField label="Sort by">{sortSelect}</AdminField>}
+            </AdminDialog>}
 
             {createOpen && <OwnerAppointmentModal
                 onClose={() => setCreateOpen(false)}
@@ -665,9 +744,22 @@ function AppointmentManagement() {
                 }}
             />}
 
-            {selectedAppointment && <AppointmentDialog appointment={selectedAppointment} status={appointmentStatus(selectedAppointment, isPast(selectedAppointment))} onClose={() => setSelectedAppointment(null)}
+            {selectedAppointment && <AppointmentDialog appointment={selectedAppointment} status={appointmentStatus(selectedAppointment, isPast(selectedAppointment))} onClose={closeDetails}
                 onApprove={canApprove(selectedAppointment) ? () => { setSelectedAppointment(null); start("approve", selectedAppointment); } : undefined}
-                onDeny={selectedAppointment.status === "PENDING" && !selectedAppointment.approvedAt ? () => { setSelectedAppointment(null); start("deny", selectedAppointment); } : undefined} />}
+                onDeny={selectedAppointment.status === "PENDING" && !selectedAppointment.approvedAt ? () => { setSelectedAppointment(null); start("deny", selectedAppointment); } : undefined}
+                phone={phone ? {
+                    statuses: <StatusLines statuses={phoneStatuses(selectedAppointment)} />,
+                    paymentNotes: paymentNotes(selectedAppointment),
+                    // Every action opens its own window or shows its result on the page, so the details close first.
+                    footer: (mainAction(selectedAppointment) || factsOf(selectedAppointment).hasMenu) && <div className="flex gap-2">
+                        <div className="flex flex-1" onClick={event => { if ((event.target as HTMLElement).closest("button")) closeDetails(); }}>{mainAction(selectedAppointment, true) ?? <AdminButton className="flex-1" onClick={closeDetails}>Close</AdminButton>}</div>
+                        {factsOf(selectedAppointment).hasMenu && <AdminIconButton label="More actions" onClick={() => setActionsOpen(true)}><Ellipsis /></AdminIconButton>}
+                    </div>
+                } : undefined} />}
+
+            {phone && selectedAppointment && actionsOpen && <AdminDialog size="sm" title="More actions" description={factsOf(selectedAppointment).name} onClose={() => setActionsOpen(false)}>
+                <div className="admin-menu-list" role="menu" aria-label="More actions" onClick={event => { if ((event.target as HTMLElement).closest("button")) closeDetails(); }}>{moreActions(selectedAppointment)}</div>
+            </AdminDialog>}
 
             {action && <AdminDialog size={action.kind === "no-show" ? "md" : "sm"} title={ACTION_TEXT[action.kind].title} description={`${action.appointment.customer.firstName} ${action.appointment.customer.lastName} · ${formatSalonDateTime(action.appointment.appointmentDateTime)}`} busy={actionLoading !== null} onClose={closeAction} bodyClassName="space-y-4" footer={<>
                 <AdminButton disabled={actionLoading !== null} onClick={closeAction}>{noShowResult ? "Close" : "Go back"}</AdminButton>
@@ -727,7 +819,13 @@ function AppointmentManagement() {
     );
 }
 
-function AppointmentDialog({ appointment, status, onClose, onApprove, onDeny }: { appointment: Appointment; status: string; onClose: () => void; onApprove?: () => void; onDeny?: () => void }) {
+const SheetFold = ({ title, children }: { title: string; children: ReactNode }) => <details className="admin-sheet-fold"><summary>{title}<ChevronDown className="size-4 text-faint" aria-hidden="true" /></summary><div>{children}</div></details>;
+
+function AppointmentDialog({ appointment, status, onClose, onApprove, onDeny, phone }: {
+    appointment: Appointment; status: string; onClose: () => void; onApprove?: () => void; onDeny?: () => void;
+    /** Given on phones, where the details open from the bottom and hold the actions. */
+    phone?: { statuses: ReactNode; paymentNotes: ReactNode; footer: ReactNode };
+}) {
     const [events, setEvents] = useState<{ id: number; eventType: string; appointmentStatus: string; paymentStatus?: string; actorName?: string; reason?: string; createdAt: string }[]>([]);
     const [eventsLoading, setEventsLoading] = useState(true);
     const [eventsError, setEventsError] = useState("");
@@ -796,6 +894,52 @@ function AppointmentDialog({ appointment, status, onClose, onApprove, onDeny }: 
     };
 
     const { customer } = appointment;
+    const contact: [string, ReactNode][] = [
+        ["Email", <a key="email" href={`mailto:${customer.email}`} className="hover:underline">{customer.email}</a>],
+        ["Phone", <a key="phone" href={`tel:${customer.phoneNumber}`} className="hover:underline">{customer.phoneNumber}</a>],
+        ["Changes made online", `${appointment.selfServiceChangeCount ?? 0} of 1`],
+        ...(appointment.lastSelfServiceChangeAt ? [["Last online change", formatSalonDateTime(appointment.lastSelfServiceChangeAt)] as [string, string]] : [])
+    ];
+    const changes = <>
+        {appointment.rescheduledFromDateTime && <AdminAlert>Moved from {formatSalonDateTime(appointment.rescheduledFromDateTime)}.</AdminAlert>}
+        {appointment.cancelledByCustomer && <AdminAlert tone="neutral">Cancelled by the customer. Reason: {appointment.customerCancellationReason || "none given"}</AdminAlert>}
+    </>;
+    const employee = <>
+            <AdminField label="Assigned employee" hint="Their hours and other appointments are checked when you save.">
+                <select value={assignedStaffId} onChange={event => { setAssignedStaffId(event.target.value); setAssignmentMessage(null); }} className="admin-input"><option value="">No one</option>{staff.filter(person => person.active && person.status === "ACTIVE").map(person => <option key={person.id} value={person.id}>{person.firstName} {person.lastName}</option>)}</select>
+            </AdminField>
+            <AdminButton className="mt-3" loading={assignmentLoading} onClick={() => void saveAssignment()}>Save employee</AdminButton>
+            {assignmentMessage && <AdminAlert tone={assignmentMessage.tone} className="mt-3">{assignmentMessage.text}</AdminAlert>}
+    </>;
+    const agreementButton = <AdminButton loading={agreementLoading} onClick={() => void openAgreement()}>{!agreementLoading && <FileText />}Open PDF</AdminButton>;
+    const agreementProblem = agreementError && <AdminAlert tone="error" className="mt-3">{agreementError}</AdminAlert>;
+    const history = eventsLoading ? <AdminLoading label="Loading history…" className="py-6" /> : eventsError ? <AdminAlert tone="error" className="mt-3">{eventsError}</AdminAlert> : events.length === 0 ? <p className="mt-1 text-soft">Nothing recorded yet.</p> : <ol className="mt-3 space-y-3">{events.map(event => <li key={event.id}><p className="font-medium">{humanize(event.eventType)}</p><p className="admin-meta">{formatServerTime(event.createdAt)} · {event.actorName || "Customer or system"}</p>{event.reason && <p className="mt-0.5 whitespace-pre-wrap text-soft">{event.reason}</p>}</li>)}</ol>;
+
+    if (phone) {
+        const deposit = [appointment.depositAmount != null && formatCents(Number(appointment.depositAmount)), appointment.paymentStatus && paymentStatus(appointment.paymentStatus).label].filter(Boolean).join(" · ");
+        const rows: [string, ReactNode][] = [
+            ["Style", serviceOf(appointment)], ["Size", appointment.selectedSize], ["Length", appointment.selectedLength], ["Foundation", foundationOf(appointment)], ["Hair texture", appointment.selectedTexture],
+            ["Ends", appointment.appointmentEndDateTime && formatSalonDateTime(appointment.appointmentEndDateTime)], ["Price", servicePrice(appointment.price)], ["Deposit", deposit], ["Requested", formatServerTime(appointment.createdAt)]
+        ];
+        return <AdminDialog size="md" title={`${customer.firstName} ${customer.lastName}`} description={formatSalonDateTime(appointment.appointmentDateTime)} onClose={onClose} footer={phone.footer || undefined}>
+            <div className="space-y-1">{phone.statuses}</div>
+            {phone.paymentNotes}
+            <div className="mt-3 grid grid-cols-2 gap-2">
+                <a href={`tel:${customer.phoneNumber}`} className={adminUi.secondaryButton}><Phone aria-hidden="true" />Call</a>
+                <a href={`sms:${customer.phoneNumber.replace(/[^+\d]/g, "")}`} className={adminUi.secondaryButton}><MessageSquare aria-hidden="true" />Text</a>
+            </div>
+            <div className="mt-3 space-y-2">
+                {([["Customer’s note", appointment.notes], ["Salon note", appointment.adminNotes]] as const).map(([label, text]) => text?.trim() && <div key={label} className="rounded-md bg-fill px-3 py-2.5"><p className="admin-meta">{label}</p><p className="mt-0.5 whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</p></div>)}
+                {changes}
+            </div>
+            <dl className="mt-1 divide-y divide-line">{rows.map(([label, value]) => value && <div key={label} className="flex justify-between gap-4 py-2.5"><dt className="shrink-0 text-soft">{label}</dt><dd className="min-w-0 text-right font-medium [overflow-wrap:anywhere]">{value}</dd></div>)}</dl>
+            <SheetFold title="Customer"><AdminDetails items={contact} /></SheetFold>
+            <SheetFold title="Assigned employee">{employee}</SheetFold>
+            <SheetFold title="Customer agreement"><p className="mb-3 text-soft">A PDF of the policies the customer accepted.</p>{agreementButton}{agreementProblem}</SheetFold>
+            <SheetFold title="History"><p className="admin-meta mb-3">Appointment {appointment.id}</p>{history}</SheetFold>
+        </AdminDialog>;
+    }
+
     const section = "border-t border-line pt-5";
     return <AdminDialog drawer size="md" title={`${customer.firstName} ${customer.lastName}`} description={formatSalonDateTime(appointment.appointmentDateTime)} onClose={onClose} bodyClassName="space-y-5" footer={(onApprove || onDeny) && <>
         {onDeny && <AdminButton variant="danger" onClick={onDeny}>Deny</AdminButton>}
@@ -806,8 +950,7 @@ function AppointmentDialog({ appointment, status, onClose, onApprove, onDeny }: 
             {appointment.paymentStatus && <PaymentBadge status={appointment.paymentStatus} />}
             <span className="admin-meta ml-auto">Appointment {appointment.id}</span>
         </div>
-        {appointment.rescheduledFromDateTime && <AdminAlert>Moved from {formatSalonDateTime(appointment.rescheduledFromDateTime)}.</AdminAlert>}
-        {appointment.cancelledByCustomer && <AdminAlert tone="neutral">Cancelled by the customer. Reason: {appointment.customerCancellationReason || "none given"}</AdminAlert>}
+        {changes}
 
         <section>
             <h3 className="admin-subtitle">{serviceOf(appointment)}</h3>
@@ -825,32 +968,23 @@ function AppointmentDialog({ appointment, status, onClose, onApprove, onDeny }: 
 
         <section className={section}>
             <h3 className="admin-subtitle">Customer</h3>
-            <AdminDetails className="mt-3" items={[
-                ["Email", <a key="email" href={`mailto:${customer.email}`} className="hover:underline">{customer.email}</a>],
-                ["Phone", <a key="phone" href={`tel:${customer.phoneNumber}`} className="hover:underline">{customer.phoneNumber}</a>],
-                ["Changes made online", `${appointment.selfServiceChangeCount ?? 0} of 1`],
-                ...(appointment.lastSelfServiceChangeAt ? [["Last online change", formatSalonDateTime(appointment.lastSelfServiceChangeAt)] as [string, string]] : [])
-            ]} />
+            <AdminDetails className="mt-3" items={contact} />
             {appointment.notes && <div className="mt-4"><p className="admin-meta">Customer’s note</p><p className="mt-0.5 whitespace-pre-wrap">{appointment.notes}</p></div>}
             {appointment.adminNotes && <div className="mt-4"><p className="admin-meta">Salon note</p><p className="mt-0.5 whitespace-pre-wrap">{appointment.adminNotes}</p></div>}
         </section>
 
         <section className={section}>
-            <AdminField label="Assigned employee" hint="Their hours and other appointments are checked when you save.">
-                <select value={assignedStaffId} onChange={event => { setAssignedStaffId(event.target.value); setAssignmentMessage(null); }} className="admin-input"><option value="">No one</option>{staff.filter(person => person.active && person.status === "ACTIVE").map(person => <option key={person.id} value={person.id}>{person.firstName} {person.lastName}</option>)}</select>
-            </AdminField>
-            <AdminButton className="mt-3" loading={assignmentLoading} onClick={() => void saveAssignment()}>Save employee</AdminButton>
-            {assignmentMessage && <AdminAlert tone={assignmentMessage.tone} className="mt-3">{assignmentMessage.text}</AdminAlert>}
+            {employee}
         </section>
 
         <section className={section}>
-            <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="admin-subtitle">Customer agreement</h3><p className="text-soft">A PDF of the policies the customer accepted.</p></div><AdminButton loading={agreementLoading} onClick={() => void openAgreement()}>{!agreementLoading && <FileText />}Open PDF</AdminButton></div>
-            {agreementError && <AdminAlert tone="error" className="mt-3">{agreementError}</AdminAlert>}
+            <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="admin-subtitle">Customer agreement</h3><p className="text-soft">A PDF of the policies the customer accepted.</p></div>{agreementButton}</div>
+            {agreementProblem}
         </section>
 
         <section className={section}>
             <h3 className="admin-subtitle">History</h3>
-            {eventsLoading ? <AdminLoading label="Loading history…" className="py-6" /> : eventsError ? <AdminAlert tone="error" className="mt-3">{eventsError}</AdminAlert> : events.length === 0 ? <p className="mt-1 text-soft">Nothing recorded yet.</p> : <ol className="mt-3 space-y-3">{events.map(event => <li key={event.id}><p className="font-medium">{humanize(event.eventType)}</p><p className="admin-meta">{formatServerTime(event.createdAt)} · {event.actorName || "Customer or system"}</p>{event.reason && <p className="mt-0.5 whitespace-pre-wrap text-soft">{event.reason}</p>}</li>)}</ol>}
+            {history}
         </section>
     </AdminDialog>;
 }
