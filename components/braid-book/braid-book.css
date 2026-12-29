@@ -19,7 +19,8 @@
 .bb3d .pL::before{background:linear-gradient(270deg,rgba(44,24,16,.34) 0,rgba(44,24,16,.15) 2.5%,rgba(44,24,16,.05) 7%,transparent 14%)}
 .bb3d .sl{position:absolute;left:0;top:0;transform-origin:0 0}
 /* clip, not hidden: tabbing to a button must not scroll the page inside its strip */
-.bb3d .fc{position:absolute;inset:0;overflow:hidden;overflow:clip;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+/* contain:paint is what keeps phones from running out of memory. With clip alone, Safari stores the whole page for every strip. */
+.bb3d .fc{position:absolute;inset:0;overflow:hidden;overflow:clip;contain:paint;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .bb3d .fc.b{transform:rotateY(180deg)}
 .bb3d .fc i{position:absolute;inset:0;z-index:5;pointer-events:none}
 .bb3d .sl .fc i{opacity:.002;will-change:opacity;background:linear-gradient(90deg,#2c1810,rgba(44,24,16,0))}
