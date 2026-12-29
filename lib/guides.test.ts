@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comparedSizes, sizeGuideFor, type GuideSettings } from "./guides";
+import { braidCountLabel, comparedSizes, sizeGuideFor, type GuideSettings } from "./guides";
 
 const names = ["XSmall", "Small", "Smedium", "Medium", "Large", "Jumbo"];
 const guides: GuideSettings = {
@@ -21,6 +21,10 @@ describe("comparing sizes", () => {
     it("shows nothing while the guide is off or not loaded", () => {
         expect(comparedSizes(items("Small", "Large"), { ...guides, sizeGuideEnabled: false })).toEqual([]);
         expect(comparedSizes(items("Small", "Large"), null)).toEqual([]);
+    });
+    it("says about how many braids, and nothing for a size without a count", () => {
+        expect(braidCountLabel("large")).toBe("About 22 braids");
+        expect(braidCountLabel("jumbo")).toBeNull();
     });
     it("uses a size's own guide before its name", () => {
         expect(sizeGuideFor({ name: "Tiny", sizeGuideKey: "xsmall" }, guides)?.displayName).toBe("XSmall");

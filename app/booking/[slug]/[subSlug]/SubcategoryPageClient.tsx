@@ -127,7 +127,7 @@ export default function SubcategoryPageClient({ category, subcategory, choice = 
 
     const selectedItem = selectedItemIndex !== null ? items[selectedItemIndex] : null;
     const selectedSizeGuide = sizeGuideFor(selectedItem, guides);
-    const compared = comparedSizes(items, guides).map(size => ({ ...size, price: itemPriceRangeLabel(items[size.index]) }));
+    const compared = comparedSizes(items, guides);
     const lengthOptions = sortLengthOptionsByPrice(selectedItem?.lengthOptions);
     const selectedLengthOption = lengthOptions.find((option) => option.id?.toString() === selectedLength);
     const selectedAddOns = availableAddOns.filter(addOn => selectedAddOnIds.includes(addOn.id));

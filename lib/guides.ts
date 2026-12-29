@@ -18,7 +18,11 @@ export function sizeGuideFor(item: { name?: string; sizeGuideKey?: string } | nu
   return item ? guides?.sizes.find(size => size.guideKey === (item.sizeGuideKey || guideKeyForSize(item.name))) : undefined;
 }
 
-export type ComparedSize = { guideKey: string; name: string; imageUrl: string; price?: string | null };
+export type ComparedSize = { guideKey: string; name: string; imageUrl: string };
+
+/** About how many braids each size takes, as written on the guide pictures. Change both together. */
+const BRAID_COUNTS: Record<string, number> = { large: 22, medium: 48, smedium: 73, small: 96, xsmall: 113 };
+export const braidCountLabel = (guideKey: string) => BRAID_COUNTS[guideKey] ? `About ${BRAID_COUNTS[guideKey]} braids` : null;
 
 /** Guides run from the smallest braids to the biggest. Customers and the admin see the biggest first. */
 export const biggestFirst = (sizes: readonly SizeGuideProfile[]) => [...sizes].sort((a, b) => b.displayOrder - a.displayOrder);

@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ChevronLeft, X } from "lucide-react";
 import SmartImage from "@/components/SmartImage";
-import { darkButton, focus, priceText, serif } from "@/lib/booking-styles";
-import { guideImageUrl, type ComparedSize } from "@/lib/guides";
+import { darkButton, focus, serif } from "@/lib/booking-styles";
+import { braidCountLabel, guideImageUrl, type ComparedSize } from "@/lib/guides";
 
 const bookButton = `${darkButton} min-h-12 whitespace-nowrap px-4 text-base disabled:bg-[#F0EDEA] disabled:text-[#5F5854]`;
 
@@ -80,8 +80,8 @@ export default function CompareSizes<T extends ComparedSize>({ sizes, note, onBo
                                 <button type="button" data-size={size.guideKey} onClick={() => setBigKey(size.guideKey)} className={`${focus} block w-full cursor-zoom-in bg-[#F7F5F3]`} aria-label={`See the ${size.name} picture bigger`}>
                                     <SmartImage src={guideImageUrl(size.imageUrl)} alt="" width={720} height={900} sizes="(max-width: 639px) 46vw, 260px" className="aspect-[4/5] w-full object-contain" />
                                 </button>
-                                {size.price && <p className={`${priceText} mt-2 text-center text-base`}>{size.price}</p>}
-                                {book(size, "mt-2 w-full")}
+                                {braidCountLabel(size.guideKey) && <p className="mt-2 pb-2 text-center text-base font-semibold">{braidCountLabel(size.guideKey)}</p>}
+                                {book(size, "mt-auto w-full")}
                             </article>
                         ))}
                     </div>
@@ -95,10 +95,7 @@ export default function CompareSizes<T extends ComparedSize>({ sizes, note, onBo
                     <div className="min-h-0 flex-1 overflow-y-auto bg-[#F7F5F3]">
                         <SmartImage src={guideImageUrl(big.imageUrl)} alt={`${big.name} size guide`} width={1440} height={1800} sizes="(max-width: 639px) 100vw, 608px" className="aspect-[4/5] w-full object-contain" />
                     </div>
-                    <div className="flex shrink-0 items-center justify-between gap-4 px-4 py-3 sm:px-7 sm:py-4">
-                        <span className={priceText}>{big.price}</span>
-                        {book(big, "px-6")}
-                    </div>
+                    <div className="shrink-0 px-4 py-3 sm:px-7 sm:py-4">{book(big, "w-full")}</div>
                 </>}
             </div>
         </div>
