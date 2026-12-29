@@ -50,9 +50,9 @@ describe("priceTable", () => {
         });
     });
 
-    it("shows both prices when knotless costs more", () => {
+    it("shows only the regular price when a size still has an old knotless extra", () => {
         const table = priceTable([byLength("Small", { Waist: "300", Hip: "320" }, { foundationChoicesEnabled: true, knotlessPriceAdjustment: "20" })]);
-        expect(table?.rows[0].prices).toEqual(["$300 – $320"]);
+        expect(table?.rows[0].prices).toEqual(["$300"]);
     });
 
     it("knows what each row and price books", () => {

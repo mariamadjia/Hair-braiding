@@ -86,17 +86,16 @@ describe("size page", () => {
     expect(screen.queryByRole("img", { name: /Drawing/ })).toBeNull();
   });
 
-  it("asks for a foundation and hair texture when a size needs them", () => {
+  it("asks for a hair texture, but never for regular or knotless", () => {
     show([size("Medium", { foundationChoicesEnabled: true, knotlessPriceAdjustment: "30", hairTextures: ["Body wave", "Deep wave"] })]);
     book("Medium");
     const submit = within(screen.getByRole("dialog")).getByRole("button", { name: /^Book now/ });
     fireEvent.click(screen.getByRole("radio", { name: /Tailbone/ }));
-    expect(submit).toHaveProperty("disabled", true);
-    fireEvent.click(screen.getByRole("radio", { name: /Knotless/ }));
+    expect(screen.queryByRole("radio", { name: /Regular|Knotless/ })).toBeNull();
     fireEvent.change(screen.getByLabelText("Human hair texture"), { target: { value: "Deep wave" } });
-    expect(submit.textContent).toBe("Book now, $350");
+    expect(submit.textContent).toBe("Book now, $320");
     fireEvent.click(submit);
-    expect(Object.fromEntries(checkout())).toMatchObject({ foundation: "KNOTLESS", texture: "Deep wave", length: "Tailbone" });
+    expect(Object.fromEntries(checkout())).toMatchObject({ foundation: "REGULAR", texture: "Deep wave", length: "Tailbone" });
   });
 
   it("confirms the price and deposit of a fixed-price service", async () => {

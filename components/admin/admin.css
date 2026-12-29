@@ -305,3 +305,40 @@
   .admin-price-table td[data-label]::before { content: attr(data-label); color: var(--admin-soft); }
   .admin-price-table td[data-empty] { display: none; }
 }
+
+/* Services: one style beside the list, and its price table. */
+@layer components {
+  .admin-style-panel { position: sticky; top: 1rem; display: flex; min-width: 0; max-height: calc(100dvh - 15.25rem); flex-direction: column; overflow: hidden; }
+  .admin-style-panel > .admin-style-sections { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+  .admin-modal-body.admin-style-sections { padding: 0; }
+  .admin-style-sections > section { padding: 1rem 1.25rem; }
+  .admin-style-sections > section + section { border-top: 1px solid var(--admin-line); }
+  /* What went wrong stays in view, wherever the panel is scrolled to. */
+  .admin-style-sections > .admin-style-message { position: sticky; top: 0; z-index: 25; background: var(--admin-surface); padding-block: 0.75rem; }
+  .admin-style-sections > .admin-style-message + section { border-top: 0; }
+
+  .admin-size-table { margin-top: 0.5rem; }
+  .admin-size-row { min-width: 0; padding: 0.375rem 0; }
+  .admin-size-head { padding: 0; font-size: 0.75rem; line-height: 1rem; font-weight: 500; color: var(--admin-soft); }
+  .admin-size-link { min-height: 1.5rem; font-size: 0.75rem; line-height: 1rem; color: var(--admin-soft); text-decoration: underline; text-decoration-color: var(--admin-line-strong); text-underline-offset: 3px; }
+  .admin-size-link:hover { color: var(--admin-ink); }
+  .admin-size-table .admin-input { padding-inline: 0.4375rem; }
+
+  @media (min-width: 40rem) {
+    .admin-size-table { overflow-x: auto; margin-inline: -2px; padding: 0.25rem 2px; }
+    .admin-size-table > * { min-width: calc(10rem + var(--lengths) * 3.75rem); }
+    .admin-size-row { display: grid; grid-template-columns: 10rem repeat(var(--lengths), minmax(3.375rem, 1fr)); align-items: center; gap: 0.375rem; }
+    .admin-size-head { align-items: end; }
+    .admin-size-head > * { overflow-wrap: anywhere; }
+    .admin-size-fixed { display: flex; grid-column: 2 / -1; align-items: center; gap: 0.75rem; }
+    .admin-size-fixed > .admin-input { max-width: 7rem; }
+  }
+  @media (max-width: 39.99rem) {
+    .admin-size-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; padding: 0.75rem 0; border-top: 1px solid var(--admin-line); }
+    .admin-size-head { display: none; }
+    .admin-style-sections > section { padding-inline: 1rem; }
+    .admin-size-row > :first-child, .admin-size-fixed { grid-column: 1 / -1; }
+    .admin-size-row > [data-label]::before { content: attr(data-label); display: block; margin-bottom: 0.125rem; font-size: 0.75rem; line-height: 1rem; color: var(--admin-soft); }
+    .admin-size-fixed > .admin-input { margin-top: 0.125rem; }
+  }
+}

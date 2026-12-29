@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Download, Plus } from "lucide-react";
 import { AdminAlert, AdminBadge, AdminButton, AdminCard, AdminCardHeader, AdminDialog, AdminEmptyState, AdminField, AdminLoadError, AdminLoading, AdminMeter, AdminPage, AdminPageHeader, AdminRefresh, AdminSaveBar, AdminSearch, AdminStat, AdminTabs, confirmDiscard, notify } from "@/components/admin/AdminUI";
 import { formatCents, formatWholeCents, humanize, plural } from "@/lib/admin-format";
-import type { BookingCategory, BookingItem, CategoriesData } from "@/lib/booking-types";
+import type { BookingCategory, BookingItem, CategoriesData, LengthOption } from "@/lib/booking-types";
 import { formatServerTime } from "@/lib/server-time";
 
 type Tab = "overview" | "matrix" | "deposits" | "history";
@@ -64,10 +64,10 @@ const hasValidPrice = (value?: string) => {
   const amount = parsePrice(value);
   return Number.isFinite(amount) && amount > 0 && amount <= MAX_PRICE;
 };
-const hasValidAdjustment = (value?: string) => {
-  const trimmed = String(value ?? "").trim();
-  const amount = parsePrice(value);
-  return trimmed !== "" && Number.isFinite(amount) && amount >= 0 && amount <= MAX_PRICE;
+/** An older size can still hold a second price that nobody sees any more. The server wants one back, so it gets the same one, or the regular price. */
+const secondPriceCents = (item: BookingItem, regularCents: number, option?: LengthOption) => {
+  if (!item.foundationChoicesEnabled || item.knotlessPricingMode !== "SEPARATE") return undefined;
+  return hasValidPrice(option?.knotlessPrice) ? Math.round(parsePrice(option?.knotlessPrice) * 100) : regularCents;
 };
 
 /** "$120 to $300", or one price when they are all the same. */
@@ -108,7 +108,6 @@ export function PricingManagement({ token }: { token: string }) {
   const [addLengthTarget, setAddLengthTarget] = useState<{ groupKey: string; subcategoryName: string } | null>(null);
   const [newLengthName, setNewLengthName] = useState("");
   const [newLengthPrices, setNewLengthPrices] = useState<Record<number, string>>({});
-  const [newLengthKnotlessPrices, setNewLengthKnotlessPrices] = useState<Record<number, string>>({});
 
   const load = async () => {
     setLoading(true); setError("");
@@ -188,13 +187,6 @@ export function PricingManagement({ token }: { token: string }) {
       if (originalOptions.get(name) !== draftOptions.get(name)) changed += 1;
     });
 
-    const originalKnotless = new Map((original.lengthOptions ?? []).map(option => [option.name, String(option.knotlessPrice ?? "")]));
-    const draftKnotless = new Map((draft.lengthOptions ?? []).map(option => [option.name, String(option.knotlessPrice ?? "")]));
-    optionNames.forEach(name => {
-      if (originalKnotless.get(name) !== draftKnotless.get(name)) changed += 1;
-    });
-
-    if (String(original.knotlessPriceAdjustment ?? "") !== String(draft.knotlessPriceAdjustment ?? "")) changed += 1;
     return total + changed;
   }, 0), [data, drafts]);
   const depositInputsDirty = defaultDepositInput !== (initialDeposits.current.defaultDepositCents / 100).toFixed(2)
@@ -261,15 +253,6 @@ export function PricingManagement({ token }: { token: string }) {
     } else if (!hasValidPrice(item.price)) {
       issues.push({ category, subcategory, item });
     }
-    if (item.foundationChoicesEnabled && item.knotlessPricingMode === "SEPARATE") {
-      (item.lengthOptions ?? []).forEach(option => {
-        if (!hasValidPrice(option.knotlessPrice)) {
-          issues.push({ category, subcategory, item, option: `Knotless ${option.name || "Unnamed length"}` });
-        }
-      });
-    } else if (item.foundationChoicesEnabled && !hasValidAdjustment(item.knotlessPriceAdjustment)) {
-      issues.push({ category, subcategory, item, option: "Knotless adjustment" });
-    }
     return issues;
   });
 
@@ -288,21 +271,17 @@ export function PricingManagement({ token }: { token: string }) {
           serviceId: id,
           version: item.version ?? 0,
           basePriceCents: item.lengthOptions?.length ? undefined : Math.round(parsePrice(item.price) * 100),
-          knotlessAdjustmentCents: item.foundationChoicesEnabled && item.knotlessPricingMode !== "SEPARATE"
-            ? Math.round(parsePrice(item.knotlessPriceAdjustment) * 100) : undefined,
           lengths: (item.lengthOptions ?? []).map((option, displayOrder) => ({
             lengthOptionId: option.id,
             priceCents: Math.round(parsePrice(option.price) * 100),
-            knotlessPriceCents: item.foundationChoicesEnabled && item.knotlessPricingMode === "SEPARATE"
-              ? Math.round(parsePrice(option.knotlessPrice) * 100) : undefined,
+            knotlessPriceCents: secondPriceCents(item, Math.round(parsePrice(option.price) * 100), option),
             displayOrder,
           })),
         };
       });
       if (changes.some(change => ((!change.basePriceCents || change.basePriceCents > MAX_PRICE * 100) && !change.lengths.length)
         || change.lengths.some(length => !length.lengthOptionId || length.priceCents < 1
-          || length.priceCents > MAX_PRICE * 100
-          || (length.knotlessPriceCents != null && (length.knotlessPriceCents < 1 || length.knotlessPriceCents > MAX_PRICE * 100))))) {
+          || length.priceCents > MAX_PRICE * 100))) {
         throw new Error(`Every price must be from $0.01 to $${MAX_PRICE.toLocaleString()}.`);
       }
       const response = await fetch("/api/admin/pricing/prices", {
@@ -326,11 +305,7 @@ export function PricingManagement({ token }: { token: string }) {
     const targetRows = visibleRows;
     if (!targetRows.length) return setError("No sizes match your search.");
     const currentPrices = targetRows.flatMap(({ item }) => item.lengthOptions?.length
-      ? item.lengthOptions.flatMap(option => [
-          { service: item.name, option: option.name, value: parsePrice(option.price) },
-          ...(item.foundationChoicesEnabled && item.knotlessPricingMode === "SEPARATE"
-            ? [{ service: item.name, option: `Knotless ${option.name}`, value: parsePrice(option.knotlessPrice) }] : []),
-        ])
+      ? item.lengthOptions.map(option => ({ service: item.name, option: option.name, value: parsePrice(option.price) }))
       : [{ service: item.name, option: "Base price", value: parsePrice(item.price) }]);
     const invalidCurrent = currentPrices.find(price => !Number.isFinite(price.value) || price.value <= 0);
     if (invalidCurrent) {
@@ -350,12 +325,7 @@ export function PricingManagement({ token }: { token: string }) {
         return (Math.round(next * 100) / 100).toFixed(2);
       };
       return draft.lengthOptions?.length
-        ? { ...draft, lengthOptions: draft.lengthOptions.map(option => ({
-            ...option,
-            price: adjust(option.price),
-            ...(draft.foundationChoicesEnabled && draft.knotlessPricingMode === "SEPARATE"
-              ? { knotlessPrice: adjust(option.knotlessPrice) } : {}),
-          })) }
+        ? { ...draft, lengthOptions: draft.lengthOptions.map(option => ({ ...option, price: adjust(option.price) })) }
         : { ...draft, price: adjust(draft.price) };
     }));
     setError("");
@@ -371,9 +341,6 @@ export function PricingManagement({ token }: { token: string }) {
     const targets = rows.filter(row => row.groupKey === groupKey && row.item.id);
     setNewLengthName("");
     setNewLengthPrices(Object.fromEntries(targets.map(row => [row.item.id!, ""])));
-    setNewLengthKnotlessPrices(Object.fromEntries(targets
-      .filter(row => row.item.foundationChoicesEnabled && row.item.knotlessPricingMode === "SEPARATE")
-      .map(row => [row.item.id!, ""])));
     setAddLengthTarget({ groupKey, subcategoryName });
   };
 
@@ -391,10 +358,6 @@ export function PricingManagement({ token }: { token: string }) {
     }
     const missingPrice = targetRows.find(row => !hasValidPrice(newLengthPrices[row.item.id!]));
     if (missingPrice) return setError(`Enter a price above $0 for ${missingPrice.item.name}.`);
-    const missingKnotlessPrice = targetRows.find(row => row.item.foundationChoicesEnabled
-      && row.item.knotlessPricingMode === "SEPARATE"
-      && !hasValidPrice(newLengthKnotlessPrices[row.item.id!]));
-    if (missingKnotlessPrice) return setError(`Enter a knotless price above $0 for ${missingKnotlessPrice.item.name}.`);
     setSaving(true); setError("");
     try {
       const response = await fetch("/api/admin/pricing/lengths", {
@@ -406,8 +369,7 @@ export function PricingManagement({ token }: { token: string }) {
             serviceId: row.item.id,
             version: row.item.version ?? 0,
             priceCents: Math.round(parsePrice(newLengthPrices[row.item.id!]) * 100),
-            knotlessPriceCents: row.item.foundationChoicesEnabled && row.item.knotlessPricingMode === "SEPARATE"
-              ? Math.round(parsePrice(newLengthKnotlessPrices[row.item.id!]) * 100) : undefined,
+            knotlessPriceCents: secondPriceCents(row.item, Math.round(parsePrice(newLengthPrices[row.item.id!]) * 100)),
           })),
         }),
       });
@@ -475,7 +437,7 @@ export function PricingManagement({ token }: { token: string }) {
   };
 
   const exportPriceList = () => {
-    const lines = [["Category", "Style", "Size / Service", "Length", "Regular price", "Knotless price", "Knotless adjustment", "Deposit override"]];
+    const lines = [["Category", "Style", "Size / Service", "Length", "Price", "Deposit override"]];
     rows.forEach(({ category, subcategory, item }) => {
       const options = item.lengthOptions?.length ? item.lengthOptions : [{ name: "Base", price: item.price }];
       options.forEach(option => lines.push([
@@ -484,8 +446,6 @@ export function PricingManagement({ token }: { token: string }) {
         item.name,
         option.name || "Base",
         option.price || "",
-        item.foundationChoicesEnabled && item.knotlessPricingMode === "SEPARATE" ? option.knotlessPrice || "" : "",
-        item.foundationChoicesEnabled && item.knotlessPricingMode !== "SEPARATE" ? item.knotlessPriceAdjustment || "0" : "",
         depositOverrides[item.id!] == null ? "" : String(depositOverrides[item.id!]! / 100),
       ]));
     });
@@ -568,8 +528,6 @@ export function PricingManagement({ token }: { token: string }) {
               const lengthNames = Array.from(new Set(subRows.flatMap(row => row.item.lengthOptions?.map(option => option.name || "") ?? []))).filter(Boolean).sort(comparePriceMatrixLengths);
               const hasFixed = subRows.some(row => !row.item.lengthOptions?.length);
               const columns = hasFixed ? ["Base price", ...lengthNames] : lengthNames;
-              // Some sizes add one amount for knotless; others have a knotless price for each length, on a row of their own.
-              const hasExtra = subRows.some(({ item }) => item.foundationChoicesEnabled && item.knotlessPricingMode !== "SEPARATE");
               return <AdminCard key={subcategory.slug} className="overflow-hidden">
                 <div className="flex items-center gap-3 px-4 py-3 sm:px-5">
                   <button type="button" aria-expanded={!subClosed} onClick={() => setCollapsedSubcategories(previous => toggled(previous, subKey))} className="flex min-w-0 flex-1 items-center gap-2 text-left">
@@ -582,44 +540,29 @@ export function PricingManagement({ token }: { token: string }) {
                   <thead><tr>
                     <th className="sticky left-0 z-10 min-w-32">Size</th>
                     {columns.map(column => <th key={column} className="admin-num">{column === "Base price" ? "Fixed price" : column}</th>)}
-                    {hasExtra && <th className="admin-num">Extra for knotless</th>}
                   </tr></thead>
-                  <tbody>{subRows.map(({ item }) => {
-                    const separate = item.foundationChoicesEnabled && item.knotlessPricingMode === "SEPARATE" && Boolean(item.lengthOptions?.length);
-                    const extra = item.foundationChoicesEnabled && item.knotlessPricingMode !== "SEPARATE";
-                    const priceRow = (knotless: boolean) => <tr key={`${item.id}-${knotless}`} className={separate && !knotless ? "[&>td]:border-b-0" : undefined}>
-                      <td data-size className="sticky left-0 z-10 max-w-48 bg-surface">{knotless ? <span className="text-soft">{item.name}, knotless</span> : <span className="block font-medium">{item.name}{separate && <span className="font-normal text-soft">, regular</span>}</span>}{!knotless && drafts[item.id!] && <AdminBadge tone="warning">Changed</AdminBadge>}</td>
+                  <tbody>{subRows.map(({ item }) => <tr key={item.id}>
+                      <td data-size className="sticky left-0 z-10 max-w-48 bg-surface"><span className="block font-medium">{item.name}</span>{drafts[item.id!] && <AdminBadge tone="warning">Changed</AdminBadge>}</td>
                       {columns.map(column => {
                         const isBase = column === "Base price";
                         const option = isBase ? undefined : (item.lengthOptions ?? []).find(length => length.name === column);
-                        const offered = isBase ? !knotless && !item.lengthOptions?.length : Boolean(option);
-                        const value = isBase ? item.price : knotless ? option?.knotlessPrice : option?.price;
+                        const offered = isBase ? !item.lengthOptions?.length : Boolean(option);
+                        const value = isBase ? item.price : option?.price;
                         const columnLabel = isBase ? "Fixed price" : column;
                         return <td key={column} data-label={columnLabel} data-empty={!offered || undefined} className="admin-num">{!offered ? <span className="text-faint" title={`${item.name} is not offered in ${column}`}>—<span className="sr-only">Not offered</span></span> : <input
-                          aria-label={`${item.name}, ${knotless ? "knotless " : ""}${isBase ? "fixed price" : column}, in dollars`}
+                          aria-label={`${item.name}, ${isBase ? "fixed price" : column}, in dollars`}
                           aria-invalid={!hasValidPrice(value)}
                           inputMode="decimal"
                           value={value ?? ""}
                           onFocus={selectAll}
                           onChange={event => updateItem(item.id!, draft => isBase ? { ...draft, price: event.target.value } : {
                             ...draft,
-                            lengthOptions: (draft.lengthOptions ?? []).map(length => length.name !== column ? length : knotless ? { ...length, knotlessPrice: event.target.value } : { ...length, price: event.target.value }),
+                            lengthOptions: (draft.lengthOptions ?? []).map(length => length.name !== column ? length : { ...length, price: event.target.value }),
                           })}
                           className={priceInput}
                         />}</td>;
                       })}
-                      {hasExtra && <td data-label="Extra for knotless" data-empty={knotless || !extra || undefined} className="admin-num">{extra && !knotless ? <input
-                        aria-label={`${item.name}, extra for knotless, in dollars`}
-                        aria-invalid={!hasValidAdjustment(item.knotlessPriceAdjustment)}
-                        inputMode="decimal"
-                        value={item.knotlessPriceAdjustment ?? ""}
-                        onFocus={selectAll}
-                        onChange={event => updateItem(item.id!, draft => ({ ...draft, knotlessPriceAdjustment: event.target.value }))}
-                        className={priceInput}
-                      /> : <span className="text-faint">—</span>}</td>}
-                    </tr>;
-                    return [priceRow(false), separate && priceRow(true)];
-                  })}</tbody>
+                    </tr>)}</tbody>
                 </table></div>}
               </AdminCard>;
             })}
@@ -697,11 +640,9 @@ export function PricingManagement({ token }: { token: string }) {
         <fieldset>
           <legend className="admin-label">Price for each size, in dollars<span className="admin-required" aria-hidden="true"> *</span></legend>
           <div className="divide-y divide-line rounded-md border border-line">{rows.filter(row => row.groupKey === addLengthTarget.groupKey && row.item.id).map(({ item }) => {
-            const both = item.foundationChoicesEnabled && item.knotlessPricingMode === "SEPARATE";
             return <div key={item.id} className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:gap-3">
               <span className="min-w-0 flex-1 font-medium">{item.name}</span>
-              <label className="flex items-center justify-between gap-2 text-soft">{both ? "Regular" : <span className="sm:hidden">Price</span>}<input aria-label={`${item.name} price in dollars`} inputMode="decimal" value={newLengthPrices[item.id!] ?? ""} onFocus={selectAll} onChange={event => setNewLengthPrices(previous => ({ ...previous, [item.id!]: event.target.value }))} className={priceInput} /></label>
-              {both && <label className="flex items-center justify-between gap-2 text-soft">Knotless<input aria-label={`${item.name} knotless price in dollars`} inputMode="decimal" value={newLengthKnotlessPrices[item.id!] ?? ""} onFocus={selectAll} onChange={event => setNewLengthKnotlessPrices(previous => ({ ...previous, [item.id!]: event.target.value }))} className={priceInput} /></label>}
+              <label className="flex items-center justify-between gap-2 text-soft"><span className="sm:hidden">Price</span><input aria-label={`${item.name} price in dollars`} inputMode="decimal" value={newLengthPrices[item.id!] ?? ""} onFocus={selectAll} onChange={event => setNewLengthPrices(previous => ({ ...previous, [item.id!]: event.target.value }))} className={priceInput} /></label>
             </div>;
           })}</div>
         </fieldset>

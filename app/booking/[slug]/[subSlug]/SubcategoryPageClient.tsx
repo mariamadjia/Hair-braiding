@@ -21,6 +21,7 @@ import { choiceCount, choiceIntro, lengthLabel, sizeTitle, styleTitle } from "@/
 import { formatPrice, sortLengthOptionsByPrice } from "@/lib/utils/price";
 import { toProxyUrl } from "@/lib/utils/image";
 import { API_BASE_URL } from "@/lib/config/api";
+import { bookedFoundation } from "@/lib/foundation";
 
 const choiceRow = "flex cursor-pointer items-center border-b border-[#E6E2DF] text-[17px] transition-colors has-[:checked]:bg-[#F7F5F3] has-[:focus-visible]:outline-3 has-[:focus-visible]:-outline-offset-3 has-[:focus-visible]:outline-[#2C1810]";
 
@@ -40,13 +41,8 @@ function sortItemsBySize(items: BookingItem[]): BookingItem[] {
         - (b.displayOrder ?? Number.MAX_SAFE_INTEGER));
 }
 
-function optionPrice(item: BookingItem, option: NonNullable<BookingItem["lengthOptions"]>[number], foundation: "REGULAR" | "KNOTLESS" | null) {
-    const regular = Number((option.price || "0").replace(/[^0-9.]/g, "")) || 0;
-    if (foundation !== "KNOTLESS") return regular;
-    if (item.knotlessPricingMode === "SEPARATE") {
-        return Number((option.knotlessPrice || "0").replace(/[^0-9.]/g, "")) || 0;
-    }
-    return regular + (Number((item.knotlessPriceAdjustment || "0").replace(/[^0-9.]/g, "")) || 0);
+function optionPrice(option: NonNullable<BookingItem["lengthOptions"]>[number]) {
+    return Number((option.price || "0").replace(/[^0-9.]/g, "")) || 0;
 }
 
 /** Follows a visually hidden radio input marked "peer". */
@@ -101,7 +97,6 @@ export default function SubcategoryPageClient({ category, subcategory, choice = 
     const [photoItemIndex, setPhotoItemIndex] = useState<number | null>(null);
     const [photoImageIndex, setPhotoImageIndex] = useState(0);
     const [selectedTexture, setSelectedTexture] = useState<string | null>(chosenItem?.hairTextures?.[0] ?? null);
-    const [selectedFoundation, setSelectedFoundation] = useState<"REGULAR" | "KNOTLESS" | null>(null);
     const [showSizeGuide, setShowSizeGuide] = useState(false);
     const guides = useGuideSettings();
     const [availableAddOns, setAvailableAddOns] = useState<BookingAddOn[]>([]);
@@ -161,7 +156,6 @@ export default function SubcategoryPageClient({ category, subcategory, choice = 
         setSelectedItemIndex(index);
         setSelectedLength(firstLength(item, choice));
         setSelectedTexture(item?.hairTextures?.[0] ?? null);
-        setSelectedFoundation(null);
         setModalQuote(null);
         setQuoteError(null);
         setShowSizeGuide(false);
@@ -171,7 +165,6 @@ export default function SubcategoryPageClient({ category, subcategory, choice = 
         setSelectedItemIndex(null);
         setSelectedLength(null);
         setSelectedTexture(null);
-        setSelectedFoundation(null);
         setShowSizeGuide(false);
         setAvailableAddOns([]);
         setSelectedAddOnIds([]);
@@ -192,7 +185,7 @@ export default function SubcategoryPageClient({ category, subcategory, choice = 
     }, [selectedItem?.id, selectedLengthOption?.id]);
 
     useEffect(() => {
-        if (!selectedItem?.id || selectedItem.pricingMode !== "FIXED" || (selectedItem.foundationChoicesEnabled && !selectedFoundation)) return;
+        if (!selectedItem?.id || selectedItem.pricingMode !== "FIXED") return;
         const controller = new AbortController();
         setQuoteLoading(true);
         setQuoteError(null);
@@ -200,7 +193,7 @@ export default function SubcategoryPageClient({ category, subcategory, choice = 
         fetch("/api/booking/quote", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ serviceId: selectedItem.id, lengthOptionId: null, foundation: selectedFoundation, addOnIds: [] }),
+            body: JSON.stringify({ serviceId: selectedItem.id, lengthOptionId: null, foundation: bookedFoundation(selectedItem), addOnIds: [] }),
             signal: controller.signal,
         }).then(async response => {
             const payload = await response.json().catch(() => ({}));
@@ -210,7 +203,7 @@ export default function SubcategoryPageClient({ category, subcategory, choice = 
             if (!(error instanceof DOMException && error.name === "AbortError")) setQuoteError(error instanceof Error ? error.message : "Unable to confirm price.");
         }).finally(() => setQuoteLoading(false));
         return () => controller.abort();
-    }, [selectedItem?.id, selectedItem?.pricingMode, selectedItem?.foundationChoicesEnabled, selectedFoundation]);
+    }, [selectedItem?.id, selectedItem?.pricingMode, selectedItem?.foundationChoicesEnabled]);
 
     const openPhotoModal = (index: number) => {
         const item = items[index];
@@ -263,7 +256,6 @@ export default function SubcategoryPageClient({ category, subcategory, choice = 
 
     const handleModalSelect = () => {
         if (!selectedItem || !selectedLength) return;
-        if (selectedItem.foundationChoicesEnabled && !selectedFoundation) return;
         if (selectedItem.hairTextures?.length && !selectedTexture) return;
 
         const option = lengthOptions.find((opt) => opt.id?.toString() === selectedLength);
@@ -280,7 +272,7 @@ export default function SubcategoryPageClient({ category, subcategory, choice = 
             price: option?.price ?? selectedItem.price ?? "",
             description: selectedItem.description ?? "Professional braiding service",
             texture: selectedTexture ?? "",
-            foundation: selectedFoundation ?? "",
+            foundation: bookedFoundation(selectedItem) ?? "",
             image: selectedItem.image || subcategory.image || "",
         });
         if (selectedAddOnIds.length) params.set("addOns", selectedAddOnIds.join(","));
@@ -405,20 +397,6 @@ export default function SubcategoryPageClient({ category, subcategory, choice = 
                                 </div>
                             )}
 
-                            {selectedItem.foundationChoicesEnabled && (
-                                <fieldset className="border-b border-[#E6E2DF]">
-                                    <legend className="px-4 pb-2 pt-3 text-base text-[#5F5854] sm:px-7">Choose your braid foundation.</legend>
-                                    {([["REGULAR", "Regular"], ["KNOTLESS", "Knotless"]] as const).map(([value, label]) => (
-                                        <label key={value} className={`${choiceRow} min-h-12 gap-3.5 px-4 last:border-b-0 sm:px-7`}>
-                                            <input type="radio" name="foundation" value={value} checked={selectedFoundation === value} onChange={() => setSelectedFoundation(value)} className="peer sr-only" />
-                                            <RadioDot />
-                                            <span className="flex-1">{label}</span>
-                                            {value === "KNOTLESS" && <span className="text-[#5F5854]">{selectedItem.knotlessPricingMode === "SEPARATE" ? "Own prices" : `+${formatPrice(selectedItem.knotlessPriceAdjustment || "0")}`}</span>}
-                                        </label>
-                                    ))}
-                                </fieldset>
-                            )}
-
                             {lengthOptions.length > 0 && (
                                 <div className="flex">
                                     {drawnLength && (
@@ -454,7 +432,7 @@ export default function SubcategoryPageClient({ category, subcategory, choice = 
                                                     />
                                                     <RadioDot />
                                                     <span className="min-w-0 flex-1">{lengthLabel(option.name)}</span>
-                                                    {option.price && <span className="font-semibold">{formatPrice(optionPrice(selectedItem, option, selectedFoundation))}</span>}
+                                                    {option.price && <span className="font-semibold">{formatPrice(optionPrice(option))}</span>}
                                                 </label>
                                             );
                                         })}
@@ -498,13 +476,13 @@ export default function SubcategoryPageClient({ category, subcategory, choice = 
                         <div className="shrink-0 border-t border-[#E6E2DF] px-4 pb-4 pt-3 sm:px-7 sm:pb-6 sm:pt-[18px]">
                             <button
                                 type="button"
-                                disabled={!selectedLength || (selectedItem.foundationChoicesEnabled ? !selectedFoundation : false) || (selectedItem.hairTextures?.length ? !selectedTexture : false) || (selectedItem.pricingMode === "FIXED" && (!modalQuote || quoteLoading))}
+                                disabled={!selectedLength || (selectedItem.hairTextures?.length ? !selectedTexture : false) || (selectedItem.pricingMode === "FIXED" && (!modalQuote || quoteLoading))}
                                 onClick={handleModalSelect}
                                 className={`${darkButton} min-h-[52px] w-full text-[17px] disabled:cursor-not-allowed disabled:bg-[#F0EDEA] disabled:text-[#5F5854]`}
                             >
                                 Book now{selectedItem.pricingMode === "FIXED"
                                     ? modalQuote ? `, ${formatPrice(modalQuote.servicePriceCents / 100)}` : ""
-                                    : selectedLengthOption?.price ? `, ${totalPrefix}${formatPrice(optionPrice(selectedItem, selectedLengthOption, selectedFoundation) + addOnTotal)}` : ""}
+                                    : selectedLengthOption?.price ? `, ${totalPrefix}${formatPrice(optionPrice(selectedLengthOption) + addOnTotal)}` : ""}
                             </button>
                             <p className="mt-2 text-center text-[15px] leading-[1.4] text-[#5F5854]">
                                 {selectedItem.pricingMode !== "FIXED"

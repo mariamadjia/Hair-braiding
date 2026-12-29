@@ -12,20 +12,9 @@ export function itemPrices(item: BookingItem): number[] {
     const basePrice = configuredPrice(item.price);
     if ((item.pricingMode === "FIXED" || !item.lengthOptions?.length) && basePrice !== null) prices.push(basePrice);
 
-    const adjustment = configuredPrice(item.knotlessPriceAdjustment) ?? 0;
     for (const option of item.lengthOptions ?? []) {
-        const regularPrice = configuredPrice(option.price);
-        const knotlessPrice = configuredPrice(option.knotlessPrice);
-        if (regularPrice !== null) prices.push(regularPrice);
-        if (item.foundationChoicesEnabled && item.knotlessPricingMode === "SEPARATE" && knotlessPrice !== null) {
-            prices.push(knotlessPrice);
-        } else if (item.foundationChoicesEnabled && regularPrice !== null && adjustment > 0) {
-            prices.push(regularPrice + adjustment);
-        }
-    }
-
-    if (item.foundationChoicesEnabled && item.pricingMode === "FIXED" && basePrice !== null && adjustment > 0) {
-        prices.push(basePrice + adjustment);
+        const price = configuredPrice(option.price);
+        if (price !== null) prices.push(price);
     }
     return prices;
 }

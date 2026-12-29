@@ -1,4 +1,4 @@
-import type { BookingItem, LengthOption } from "@/lib/booking-types";
+import type { LengthOption } from "@/lib/booking-types";
 import { galleryApi } from "@/lib/api/gallery";
 import { getAuthToken } from "@/lib/utils/auth";
 import { API_BASE_URL } from "@/lib/config/api";
@@ -8,12 +8,8 @@ export function slugify(s: string) {
     return s.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
 }
 
-export function emptyItem(): BookingItem {
-    return { name: "", price: "", pricingMode: "BY_LENGTH", description: "", lengthOptions: [], foundationChoicesEnabled: false, knotlessPriceAdjustment: "0", knotlessPricingMode: "ADJUSTMENT" };
-}
-
 export function emptyLengthOption(): LengthOption {
-    return { name: "", price: "$", knotlessPrice: "", notes: "$50.00 deposit required" };
+    return { name: "", price: "$", notes: "$50.00 deposit required" };
 }
 
 export function formatPrice(price: number | string | undefined): string {

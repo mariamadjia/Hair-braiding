@@ -21,6 +21,7 @@ import { itemPriceRangeLabel, subcategoryPriceRangeLabel } from "@/lib/pricing-r
 import { serviceName } from "@/lib/service-cards";
 import { styleCount, styleDescription, styleTitle } from "@/lib/style-rows";
 import { toProxyUrl } from "@/lib/utils/image";
+import { bookedFoundation } from "@/lib/foundation";
 
 
 // These styles are about their curly ends, so the crop sits lower on the photo.
@@ -108,7 +109,6 @@ export default function CategoryPageClient({ category }: { category: BookingCate
     const [photoItemIndex, setPhotoItemIndex] = useState<number | null>(null);
     const [photoImageIndex, setPhotoImageIndex] = useState(0);
     const [selectedTexture, setSelectedTexture] = useState<string | null>(null);
-    const [selectedFoundation, setSelectedFoundation] = useState<"REGULAR" | "KNOTLESS" | null>(null);
     const [showLengthGuide, setShowLengthGuide] = useState(false);
     const [showSizeGuide, setShowSizeGuide] = useState(false);
     const [modalQuote, setModalQuote] = useState<ModalQuote | null>(null);
@@ -120,7 +120,6 @@ export default function CategoryPageClient({ category }: { category: BookingCate
         setSelectedItemIndex(index);
         setSelectedLength(item?.lengthOptions?.length ? null : "__fixed__");
         setSelectedTexture(item?.hairTextures?.[0] ?? null);
-        setSelectedFoundation(null);
         setModalQuote(null);
         setQuoteError(null);
         setShowLengthGuide(false);
@@ -145,7 +144,6 @@ export default function CategoryPageClient({ category }: { category: BookingCate
         setSelectedItemIndex(null);
         setSelectedLength(null);
         setSelectedTexture(null);
-        setSelectedFoundation(null);
         setShowLengthGuide(false);
         setShowSizeGuide(false);
         setModalQuote(null);
@@ -153,16 +151,16 @@ export default function CategoryPageClient({ category }: { category: BookingCate
     };
 
     useEffect(() => {
-        if (!selectedItem?.id || selectedItem.pricingMode !== "FIXED" || (selectedItem.foundationChoicesEnabled && !selectedFoundation)) return;
+        if (!selectedItem?.id || selectedItem.pricingMode !== "FIXED") return;
         const controller = new AbortController();
         setQuoteLoading(true); setQuoteError(null); setModalQuote(null);
-        fetch("/api/booking/quote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ serviceId: selectedItem.id, lengthOptionId: null, foundation: selectedFoundation, addOnIds: [] }), signal: controller.signal })
+        fetch("/api/booking/quote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ serviceId: selectedItem.id, lengthOptionId: null, foundation: bookedFoundation(selectedItem), addOnIds: [] }), signal: controller.signal })
             .then(async response => { const payload = await response.json().catch(() => ({})); if (!response.ok) throw new Error(payload.error || payload.message || "Unable to confirm price."); return payload; })
             .then(setModalQuote)
             .catch(error => { if (!(error instanceof DOMException && error.name === "AbortError")) setQuoteError(error instanceof Error ? error.message : "Unable to confirm price."); })
             .finally(() => setQuoteLoading(false));
         return () => controller.abort();
-    }, [selectedItem?.id, selectedItem?.pricingMode, selectedItem?.foundationChoicesEnabled, selectedFoundation]);
+    }, [selectedItem?.id, selectedItem?.pricingMode, selectedItem?.foundationChoicesEnabled]);
 
     const closePhotoModal = () => {
         setPhotoItemIndex(null);
@@ -208,7 +206,6 @@ export default function CategoryPageClient({ category }: { category: BookingCate
 
     const handleModalSelect = () => {
         if (!selectedItem || !selectedLength) return;
-        if (selectedItem.foundationChoicesEnabled && !selectedFoundation) return;
         if (selectedItem.hairTextures?.length && !selectedTexture) return;
 
         const option = lengthOptions.find((opt) => opt.id?.toString() === selectedLength);
@@ -222,7 +219,7 @@ export default function CategoryPageClient({ category }: { category: BookingCate
             price: option?.price ?? selectedItem.price ?? "",
             description: selectedItem.description ?? "Professional braiding service",
             texture: selectedTexture ?? "",
-            foundation: selectedFoundation ?? "",
+            foundation: bookedFoundation(selectedItem) ?? "",
             image: selectedItem.image ?? subcategories[0]?.image ?? "",
         });
         router.push(`/checkout?${params.toString()}`);
@@ -399,7 +396,6 @@ export default function CategoryPageClient({ category }: { category: BookingCate
                         </div>
 
                         <div className="relative flex-1 space-y-2 overflow-y-auto px-6 py-4 md:px-8">
-                            {selectedItem.foundationChoicesEnabled && <div className="mb-5 space-y-3 border-b border-neutral-200 pb-5"><p className="text-sm font-medium text-neutral-900">Choose your braid foundation.</p><div className="grid grid-cols-2 gap-3">{([['REGULAR', 'Regular'], ['KNOTLESS', 'Knotless']] as const).map(([value, label]) => { const selected = selectedFoundation === value; return <button key={value} type="button" onClick={() => setSelectedFoundation(value)} className={`min-h-16 rounded-lg border p-4 text-left transition ${selected ? 'border-[#2C1810] bg-[#FAF7F2]' : 'border-neutral-200 hover:border-neutral-400'}`}><span className="flex items-center gap-2 text-sm font-semibold"><span className={`flex h-4 w-4 items-center justify-center rounded-full border-2 ${selected ? 'border-[#2C1810] bg-[#2C1810] text-white' : 'border-neutral-300'}`}>{selected ? '✓' : ''}</span>{label}</span></button>; })}</div></div>}
                             {selectedItem.pricingMode === "FIXED" && <div className="rounded-xl border-2 border-[#2C1810] bg-[#FAF7F2] px-5 py-5"><div className="flex items-center justify-between gap-4"><div className="flex items-start gap-4"><span className="mt-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[#2C1810]"><span className="h-2.5 w-2.5 rounded-full bg-[#2C1810]" /></span><div><p className="font-medium text-neutral-900">{selectedItem.name}</p><p className="mt-1 text-sm text-neutral-500">{quoteLoading ? "Confirming deposit…" : modalQuote ? `${formatPrice(modalQuote.depositCents / 100)} deposit required` : "Deposit required"}</p></div></div><p className="text-xl font-medium text-neutral-900">{modalQuote ? formatPrice(modalQuote.servicePriceCents / 100) : formatPrice(selectedItem.price)}</p></div>{quoteError && <p role="alert" className="mt-4 text-sm text-red-600">{quoteError}</p>}</div>}
                             {lengthOptions.map((option, idx) => {
                                 const optionKey = option.id?.toString() || `option-${idx}`;
@@ -478,7 +474,7 @@ export default function CategoryPageClient({ category }: { category: BookingCate
 
                         <div className="relative shrink-0 border-t border-neutral-200 bg-white p-4 shadow-[0_-12px_24px_rgba(0,0,0,0.08)] md:px-8">
                             {selectedItem.pricingMode === "FIXED" && modalQuote && <p className="mb-3 text-center text-xs text-neutral-600">{formatPrice(modalQuote.depositCents / 100)} due today · {formatPrice(modalQuote.remainingBalanceCents / 100)} remaining</p>}
-                            <Button type="button" disabled={!selectedLength || (selectedItem.foundationChoicesEnabled ? !selectedFoundation : false) || (selectedItem.hairTextures?.length ? !selectedTexture : false) || (selectedItem.pricingMode === "FIXED" && (!modalQuote || quoteLoading))} onClick={handleModalSelect} className="w-full rounded-lg bg-[#2C1810] py-3 text-xs font-semibold uppercase tracking-wider text-white transition-colors hover:bg-[#1a0f0a] disabled:cursor-not-allowed disabled:bg-neutral-300 disabled:text-neutral-500 disabled:hover:bg-neutral-300">
+                            <Button type="button" disabled={!selectedLength || (selectedItem.hairTextures?.length ? !selectedTexture : false) || (selectedItem.pricingMode === "FIXED" && (!modalQuote || quoteLoading))} onClick={handleModalSelect} className="w-full rounded-lg bg-[#2C1810] py-3 text-xs font-semibold uppercase tracking-wider text-white transition-colors hover:bg-[#1a0f0a] disabled:cursor-not-allowed disabled:bg-neutral-300 disabled:text-neutral-500 disabled:hover:bg-neutral-300">
                                 Book Now{selectedItem.pricingMode === "FIXED" && modalQuote ? ` · ${formatPrice(modalQuote.servicePriceCents / 100)}` : selectedLengthOption?.price ? ` · ${formatPrice(selectedLengthOption.price)}` : ""}
                             </Button>
                         </div>

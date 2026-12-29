@@ -12,6 +12,7 @@ import Navbar from "@/components/Navbar";
 import FooterWrapper from "@/components/FooterWrapper";
 import { API_BASE_URL } from "@/lib/config/api";
 import { toProxyUrl } from "@/lib/utils/image";
+import { bookedFoundation } from "@/lib/foundation";
 
 // Larger screens use the same lettering as the photo viewer: capitals for titles, this plain font for prices and forms.
 const figtree = Figtree({ variable: "--font-figtree", subsets: ["latin"] });
@@ -27,9 +28,7 @@ type AuthoritativeService = {
     subcategoryName?: string;
     hairTextures?: string[];
     foundationChoicesEnabled?: boolean;
-    knotlessPriceAdjustment?: string;
-    knotlessPricingMode?: "ADJUSTMENT" | "SEPARATE";
-    lengthOptions?: Array<{ id: number; name?: string; price?: string; knotlessPrice?: string; imageUrl?: string }>;
+    lengthOptions?: Array<{ id: number; name?: string; price?: string; imageUrl?: string }>;
 };
 type BookingQuote = {
     servicePrice: string;
@@ -67,14 +66,8 @@ function CheckoutContent() {
     const styleName = authoritativeService?.subcategoryName || authoritativeService?.name || "Service";
     const serviceName = authoritativeService?.name || "";
     const lengthLabel = selectedOption?.name || "";
-    const foundation = searchParams.get("foundation") || "";
-    const basePrice = foundation === "KNOTLESS" && authoritativeService?.knotlessPricingMode === "SEPARATE"
-        ? selectedOption?.knotlessPrice || ""
-        : selectedOption?.price || authoritativeService?.price || "";
-    const fallbackPrice = foundation === "KNOTLESS" && authoritativeService?.knotlessPricingMode !== "SEPARATE"
-        ? String(Number(basePrice.replace(/[^0-9.]/g, "")) + Number((authoritativeService?.knotlessPriceAdjustment || "0").replace(/[^0-9.]/g, "")))
-        : basePrice;
-    const price = quote?.servicePrice ?? fallbackPrice;
+    const foundation = bookedFoundation(authoritativeService) ?? "";
+    const price = quote?.servicePrice ?? (selectedOption?.price || authoritativeService?.price || "");
     const texture = searchParams.get("texture") || "";
     const image = toProxyUrl(
         selectedOption?.imageUrl
@@ -134,8 +127,6 @@ function CheckoutContent() {
                 if (service.pricingMode === "BY_LENGTH" && !optionIsRequired) throw new Error("Choose a length before checking out.");
                 if (service.pricingMode === "FIXED" && optionIsRequired) throw new Error("This service does not use a length option.");
                 if (optionIsRequired && !optionExists) throw new Error("The selected length is no longer available.");
-                if (service.foundationChoicesEnabled && !["REGULAR", "KNOTLESS"].includes(foundation)) throw new Error("Choose a braid foundation before checking out.");
-                if (!service.foundationChoicesEnabled && foundation) throw new Error("This service does not offer braid foundation choices.");
                 setAuthoritativeService(service);
             })
             .catch(error => {
@@ -145,7 +136,7 @@ function CheckoutContent() {
             })
             .finally(() => setServiceLoading(false));
         return () => controller.abort();
-    }, [serviceId, lengthOptionId, foundation]);
+    }, [serviceId, lengthOptionId]);
 
     useEffect(() => {
         if (!authoritativeService || !serviceId) return;

@@ -3,10 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronRight } from "lucide-react";
 import { AdminAlert, AdminButton, AdminDetails, AdminDialog, AdminField, AdminSums, AdminSwitch, RequiredNote } from "@/components/admin/AdminUI";
-import { formatCents as money, formatSalonDateTime, humanize, plural } from "@/lib/admin-format";
+import { formatCents as money, formatSalonDateTime, plural } from "@/lib/admin-format";
 import { cn } from "@/lib/utils";
 import { API_BASE_URL } from "@/lib/config/api";
 import { getAuthToken } from "@/lib/utils/auth";
+import { bookedFoundation } from "@/lib/foundation";
 import ManageAvailabilityPicker, { ManageSlot } from "./ManageAvailabilityPicker";
 
 type Length = { id: number; name: string; price: string };
@@ -25,7 +26,6 @@ export default function OwnerAppointmentModal({ onClose, onCreated }: { onClose:
   const [subcategoryId, setSubcategoryId] = useState<number | "direct" | null>(null);
   const [serviceId, setServiceId] = useState<number | null>(null);
   const [lengthOptionId, setLengthOptionId] = useState<number | null>(null);
-  const [foundation, setFoundation] = useState("");
   const [texture, setTexture] = useState("");
   const [availableAddOns, setAvailableAddOns] = useState<AddOn[]>([]);
   const [addOnIds, setAddOnIds] = useState<number[]>([]);
@@ -43,6 +43,7 @@ export default function OwnerAppointmentModal({ onClose, onCreated }: { onClose:
   const selectedSubcategory = styleChoices.find(item => item.id === subcategoryId);
   const services = selectedSubcategory?.items || [];
   const selectedService = services.find(item => item.id === serviceId);
+  const foundation = bookedFoundation(selectedService);
   const selectedLength = selectedService?.lengthOptions?.find(item => item.id === lengthOptionId);
   const selectedStyleName = subcategoryId === "direct" ? null : selectedSubcategory?.name;
   const headers = () => { const token = getAuthToken(); return { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }; };
@@ -62,18 +63,18 @@ export default function OwnerAppointmentModal({ onClose, onCreated }: { onClose:
 
   useEffect(() => {
     setQuote(null);
-    if (!serviceId || (selectedService?.pricingMode === "BY_LENGTH" && !lengthOptionId) || (selectedService?.foundationChoicesEnabled && !foundation)) return;
+    if (!serviceId || (selectedService?.pricingMode === "BY_LENGTH" && !lengthOptionId)) return;
     const controller = new AbortController();
     void fetch(`${API_BASE_URL}/api/booking/quote`, { method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal,
-      body: JSON.stringify({ serviceId, lengthOptionId, foundation: foundation || null, addOnIds }) })
+      body: JSON.stringify({ serviceId, lengthOptionId, foundation, addOnIds }) })
       .then(read).then(value => { setQuote(value); if (value.depositCents === 0) setDepositRequired(false); }).catch(reason => { if (reason?.name !== "AbortError") setError(reason instanceof Error ? reason.message : "The price could not be worked out. Try again."); });
     return () => controller.abort();
-  }, [serviceId, lengthOptionId, foundation, addOnIds, selectedService?.foundationChoicesEnabled, selectedService?.pricingMode]);
+  }, [serviceId, lengthOptionId, foundation, addOnIds, selectedService?.pricingMode]);
 
   const detailsValid = details.firstName.trim() && details.lastName.trim()
     && (!details.email.trim() || details.email.includes("@")) && details.phoneNumber.trim();
   const serviceValid = Boolean(selectedService && quote);
-  const resetServiceOptions = () => { setServiceId(null); setLengthOptionId(null); setFoundation(""); setTexture(""); setAddOnIds([]); };
+  const resetServiceOptions = () => { setServiceId(null); setLengthOptionId(null); setTexture(""); setAddOnIds([]); };
   const chooseCategory = (category: Category) => {
     setCategoryId(category.id); setSubcategoryId(null); resetServiceOptions();
     if (!(category.subcategories?.length) && category.items?.length) setSubcategoryId("direct");
@@ -81,7 +82,7 @@ export default function OwnerAppointmentModal({ onClose, onCreated }: { onClose:
   const chooseStyle = (style: Subcategory) => { setSubcategoryId(style.id); resetServiceOptions(); };
   const chooseService = (service: Service, direct = false) => {
     if (direct) setSubcategoryId("direct");
-    setServiceId(service.id); setLengthOptionId(null); setFoundation(""); setTexture(""); setAddOnIds([]);
+    setServiceId(service.id); setLengthOptionId(null); setTexture(""); setAddOnIds([]);
   };
 
   const selectSlot = async (slot: ManageSlot) => { setAppointmentDateTime(slot.startTime); setStep(4); };
@@ -91,7 +92,7 @@ export default function OwnerAppointmentModal({ onClose, onCreated }: { onClose:
     try {
       await read(await fetch(`${API_BASE_URL}/api/admin/appointments`, { method: "POST", headers: headers(), credentials: "include", body: JSON.stringify({
         ...details, quoteToken: quote.quoteToken, serviceId: selectedService.id,
-        lengthOptionId, selectedLength: selectedLength?.name || null, selectedFoundation: foundation || null,
+        lengthOptionId, selectedLength: selectedLength?.name || null, selectedFoundation: foundation,
         selectedTexture: texture || null, appointmentDateTime, depositRequired: depositRequired && quote.depositCents > 0
       }) }));
       await onCreated(); onClose();
@@ -140,7 +141,6 @@ export default function OwnerAppointmentModal({ onClose, onCreated }: { onClose:
       {selectedSubcategory && !selectedService && choices("Choose a size or service", services.map(service => ({ key: service.id, name: service.name, note: priceNote(service), choose: () => chooseService(service) })))}
       {selectedService && <>
         {selectedService.lengthOptions?.length ? <fieldset><legend className="admin-label">Length</legend><div className="grid gap-2 sm:grid-cols-3">{selectedService.lengthOptions.map(option => <button key={option.id} type="button" aria-pressed={lengthOptionId === option.id} onClick={() => setLengthOptionId(option.id)} className="admin-choice"><span>{option.name}</span>{lengthOptionId === option.id && <Check className="size-4"/>}</button>)}</div></fieldset> : null}
-        {selectedService.foundationChoicesEnabled && <fieldset><legend className="admin-label">Foundation</legend><div className="grid grid-cols-2 gap-2">{["REGULAR", "KNOTLESS"].map(value => <button type="button" key={value} aria-pressed={foundation === value} onClick={() => setFoundation(value)} className="admin-choice"><span>{humanize(value)}</span>{foundation === value && <Check className="size-4"/>}</button>)}</div></fieldset>}
         {selectedService.hairTextures?.length ? <AdminField label="Hair texture" optional><select value={texture} onChange={event => setTexture(event.target.value)} className="admin-input"><option value="">Choose a texture</option>{selectedService.hairTextures.map(value => <option key={value}>{value}</option>)}</select></AdminField> : null}
         {availableAddOns.length > 0 && <fieldset><legend className="admin-label">Add-ons <span className="admin-optional">(optional)</span></legend><div className="grid gap-2 sm:grid-cols-2">{availableAddOns.map(addOn => <label key={addOn.id} className="admin-choice cursor-pointer"><span><span className="block">{addOn.name}</span><span className="block text-soft">{addOn.pricingMode === "STARTING_AT" ? "From " : "+"}{money(addOn.priceCents)}</span></span><input type="checkbox" checked={addOnIds.includes(addOn.id)} onChange={event => setAddOnIds(ids => event.target.checked ? [...ids, addOn.id] : ids.filter(id => id !== addOn.id))}/></label>)}</div></fieldset>}
         {quote && <AdminSums className="rounded-md bg-subtle p-4" rows={[["Service price", money(quote.servicePriceCents)], ["Deposit", money(quote.depositCents)]]}/>}

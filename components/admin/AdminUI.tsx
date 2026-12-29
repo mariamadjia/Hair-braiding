@@ -1,9 +1,9 @@
 "use client";
 
 /* The shared parts every admin page is built from. Their look is defined in admin.css. */
-import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type FormEvent, type HTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type FormEvent, type HTMLAttributes, type InputHTMLAttributes, type MouseEvent as MouseEventOf, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AlertCircle, AlertTriangle, ArrowLeft, CheckCircle2, ChevronRight, EllipsisVertical, Info, Loader2, Plus, RefreshCw, Search, TrendingDown, TrendingUp, X } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, EllipsisVertical, Info, Loader2, Plus, RefreshCw, Search, TrendingDown, TrendingUp, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { paymentStatus, statusLabel, statusTone, type Tone } from "@/lib/admin-format";
 
@@ -129,19 +129,19 @@ export function AdminIconButton({ label, ghost = false, danger = false, size = "
 
 export const AdminRefresh = ({ loading, onClick }: { loading: boolean; onClick: () => void }) => <AdminButton onClick={onClick} disabled={loading}><RefreshCw className={loading ? "animate-spin" : undefined} aria-hidden="true" />Refresh</AdminButton>;
 
-/** The three-dot menu. Its children are AdminMenuItem buttons. */
-export function AdminMenu({ label, disabled, children }: { label: string; disabled?: boolean; children: ReactNode }) {
-  const [place, setPlace] = useState<"below" | "above" | null>(null);
+/** The three-dot menu, or a named button when `text` is given. Its children are AdminMenuItem buttons. */
+export function AdminMenu({ label, text, disabled, children }: { label: string; text?: string; disabled?: boolean; children: ReactNode }) {
+  const [place, setPlace] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!place) return;
-    root.current?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus();
+    root.current?.querySelector<HTMLElement>('[role^="menuitem"]:not(:disabled)')?.focus();
     const onPointer = (event: MouseEvent) => { if (!root.current?.contains(event.target as Node)) setPlace(null); };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") { event.preventDefault(); setPlace(null); root.current?.querySelector("button")?.focus(); }
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
       event.preventDefault();
-      const items = Array.from(root.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? []);
+      const items = Array.from(root.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)') ?? []);
       const step = event.key === "ArrowDown" ? 1 : -1;
       items[(items.indexOf(document.activeElement as HTMLElement) + step + items.length) % items.length]?.focus();
     };
@@ -149,10 +149,15 @@ export function AdminMenu({ label, disabled, children }: { label: string; disabl
     document.addEventListener("keydown", onKey);
     return () => { document.removeEventListener("mousedown", onPointer); document.removeEventListener("keydown", onKey); };
   }, [place]);
+  const toggle = (event: MouseEventOf<HTMLButtonElement>) => {
+    const { bottom, right } = event.currentTarget.getBoundingClientRect();
+    setPlace(place ? null : cn(window.innerHeight - bottom < 260 ? "bottom-full mb-1" : "top-full mt-1", right < 248 ? "left-0" : "right-0"));
+  };
+  const trigger = { disabled, "aria-haspopup": "menu", "aria-expanded": Boolean(place), onClick: toggle } as const;
   return (
     <div ref={root} className={cn("relative", place && "z-30")}>
-      <AdminIconButton label={label} disabled={disabled} aria-haspopup="menu" aria-expanded={Boolean(place)} onClick={event => setPlace(place ? null : window.innerHeight - event.currentTarget.getBoundingClientRect().bottom < 260 ? "above" : "below")}><EllipsisVertical /></AdminIconButton>
-      {place && <div role="menu" aria-label={label} onClick={() => setPlace(null)} className={cn("admin-menu absolute right-0 w-60", place === "above" ? "bottom-full mb-1" : "top-full mt-1")}>{children}</div>}
+      {text ? <AdminButton type="button" title={label} {...trigger}>{text}<ChevronDown /></AdminButton> : <AdminIconButton label={label} {...trigger}><EllipsisVertical /></AdminIconButton>}
+      {place && <div role="menu" aria-label={label} onClick={() => setPlace(null)} className={cn("admin-menu absolute w-60", place)}>{children}</div>}
     </div>
   );
 }
@@ -340,11 +345,13 @@ export type AdminDialogProps = {
   onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
   role?: "dialog" | "alertdialog";
   footer?: ReactNode;
+  /** Buttons beside the title. */
+  actions?: ReactNode;
   bodyClassName?: string;
   children?: ReactNode;
 };
 
-export function AdminDialog({ title, description, onClose, busy = false, size = "md", drawer = false, onSubmit, role = "dialog", footer, bodyClassName, children }: AdminDialogProps) {
+export function AdminDialog({ title, description, onClose, busy = false, size = "md", drawer = false, onSubmit, role = "dialog", footer, actions, bodyClassName, children }: AdminDialogProps) {
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
   const latest = useRef({ onClose, busy });
@@ -382,7 +389,7 @@ export function AdminDialog({ title, description, onClose, busy = false, size = 
         <h2 id={`${id}-title`} className="admin-section-title">{title}</h2>
         {description && <p id={`${id}-description`}>{description}</p>}
       </div>
-      <AdminIconButton label="Close" ghost size="sm" disabled={busy} onClick={onClose}><X /></AdminIconButton>
+      <div className="flex shrink-0 items-center gap-1">{actions}<AdminIconButton label="Close" ghost size="sm" disabled={busy} onClick={onClose}><X /></AdminIconButton></div>
     </header>
     {children && <div className={cn("admin-modal-body", bodyClassName)}>{children}</div>}
     {footer && <footer className="admin-modal-footer">{footer}</footer>}

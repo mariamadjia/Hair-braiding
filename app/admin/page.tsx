@@ -1,14 +1,8 @@
 "use client";
 
 import { useEffect, useState, lazy, Suspense } from "react";
-import { Scissors } from "lucide-react";
-import { AdminButton, AdminCard, AdminEmptyState, AdminLoadError, AdminLoading, AdminPage, AdminPageHeader, confirmDiscard } from "@/components/admin/AdminUI";
-import type {
-  CategoriesData,
-  CategorySummary,
-  SubcategorySummary,
-} from "@/lib/booking-types";
-import { EditorPanel } from "./components/EditorPanel";
+import { AdminEmptyState, AdminLoading, AdminPage, AdminPageHeader, confirmDiscard } from "@/components/admin/AdminUI";
+import type { CategorySummary } from "@/lib/booking-types";
 import { AdminFrame } from "./components/AdminFrame";
 import { clearDashboardMemory } from "./dashboard-memory";
 import { sectionTrail } from "./navigation";
@@ -20,6 +14,11 @@ import { AdminSignIn } from "./components/AdminSignIn";
 const loadDashboardCode = () => import("./components/Dashboard");
 const Dashboard = lazy(() =>
   loadDashboardCode().then((m) => ({ default: m.Dashboard })),
+);
+const ServicesPage = lazy(() =>
+  import("./components/services/ServicesPage").then((m) => ({
+    default: m.ServicesPage,
+  })),
 );
 const GalleryAdminNew = lazy(() =>
   import("./components/GalleryAdminNew").then((m) => ({
@@ -78,11 +77,6 @@ const ServicesPageContentEditor = lazy(() =>
   })),
 );
 
-type Selection =
-  | { type: "root" }
-  | { type: "category"; catSlug: string }
-  | { type: "subcategory"; catSlug: string; subSlug: string };
-
 export default function AdminHome() {
   const [token, setToken] = useState("");
   const [adminUser, setAdminUser] = useState<{
@@ -95,11 +89,14 @@ export default function AdminHome() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
-  const [data, setData] = useState<CategoriesData | null>(null);
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isAuthChecking, setIsAuthChecking] = useState(true);
-  const [selection, setSelection] = useState<Selection>({ type: "root" });
+  // Each visit to Services starts fresh, sometimes with one category ready to edit.
+  const [servicesVisit, setServicesVisit] = useState<{
+    id: number;
+    category?: string;
+  }>({ id: 0 });
   const [currentSection, setCurrentSection] = useState("dashboard");
   const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(
     null,
@@ -120,99 +117,6 @@ export default function AdminHome() {
     [],
   );
   const [isLoadingSummaries, setIsLoadingSummaries] = useState(false);
-
-  // New state for subcategory lazy loading
-  const [subcategorySummariesCache, setSubcategorySummariesCache] = useState<
-    Map<string, SubcategorySummary[]>
-  >(new Map());
-  const [subcategoryDetailsCache, setSubcategoryDetailsCache] = useState<
-    Map<string, any>
-  >(new Map());
-  const [categoryDetailsCache, setCategoryDetailsCache] = useState<
-    Map<string, any>
-  >(new Map());
-  const [isLoadingSubcategorySummaries, setIsLoadingSubcategorySummaries] =
-    useState(false);
-  const [isLoadingSubcategoryDetail, setIsLoadingSubcategoryDetail] =
-    useState(false);
-  const [loadingSubcategorySlug, setLoadingSubcategorySlug] = useState<
-    string | null
-  >(null);
-  const [cacheVersion, setCacheVersion] = useState(0); // For cache invalidation
-
-  const loadCategories = async (jwtToken: string) => {
-    try {
-      if (!jwtToken) {
-        setToken("");
-        setError("You have been signed out. Sign in again.");
-        return;
-      }
-
-      const res = await fetch("/api/admin/categories", {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${jwtToken}`,
-          "Content-Type": "application/json",
-        },
-        cache: "no-store",
-        signal: AbortSignal.timeout(30000),
-      });
-
-      if (!res.ok) {
-        if (res.status === 401 || res.status === 403) {
-          localStorage.removeItem("auth_token");
-          sessionStorage.removeItem("auth_token");
-          setToken("");
-          setError("You have been signed out. Sign in again.");
-          throw new Error("Unauthorized");
-        }
-        throw new Error(`Failed to load categories: ${res.status}`);
-      }
-
-      const json = await res.json();
-      setData(json);
-      setError("");
-    } catch (err: any) {
-      if (err.message !== "Unauthorized") {
-        console.error("Failed to load categories:", err);
-        setError("The services could not be loaded. Try again.");
-      }
-    }
-  };
-
-  // Consolidated cache invalidation
-  const invalidateCaches = (
-    scope?: "all" | "category" | "subcategory",
-    slug?: string,
-  ) => {
-    if (scope === "all" || !scope) {
-      setCategorySummaries([]);
-      setSubcategorySummariesCache(new Map());
-      setSubcategoryDetailsCache(new Map());
-      setCategoryDetailsCache(new Map());
-      setCacheVersion((prev) => prev + 1);
-    } else if (scope === "category" && slug) {
-      setCategorySummaries((prev) => prev.filter((cat) => cat.slug !== slug));
-      setCategoryDetailsCache((prev) => {
-        const next = new Map(prev);
-        next.delete(slug);
-        return next;
-      });
-      setSubcategorySummariesCache((prev) => {
-        const next = new Map(prev);
-        next.delete(slug);
-        return next;
-      });
-      setCacheVersion((prev) => prev + 1);
-    } else if (scope === "subcategory" && slug) {
-      setSubcategoryDetailsCache((prev) => {
-        const next = new Map(prev);
-        next.delete(slug);
-        return next;
-      });
-      setCacheVersion((prev) => prev + 1);
-    }
-  };
 
   // Warm up the backend on page load (prevents cold start delay)
   const pingBackend = () => {
@@ -272,152 +176,6 @@ export default function AdminHome() {
       }
     } finally {
       setIsLoadingSummaries(false);
-    }
-  };
-
-  // New subcategory loading functions
-  const loadSubcategorySummaries = async (
-    categorySlug: string,
-    jwtToken: string,
-    forceRefresh = false,
-  ) => {
-    try {
-      if (!jwtToken) {
-        setToken("");
-        setError("You have been signed out. Sign in again.");
-        return [];
-      }
-
-      // Check cache first
-      if (!forceRefresh && subcategorySummariesCache.has(categorySlug)) {
-        return subcategorySummariesCache.get(categorySlug)!;
-      }
-
-      setIsLoadingSubcategorySummaries(true);
-      console.log(
-        "[ADMIN PAGE] Loading subcategory summaries for category:",
-        categorySlug,
-      );
-
-      const res = await fetch(
-        `/api/admin/categories/${categorySlug}/subcategories`,
-        {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${jwtToken}`,
-            "Content-Type": "application/json",
-          },
-          cache: "no-store",
-          signal: AbortSignal.timeout(10000),
-        },
-      );
-
-      console.log(
-        "[ADMIN PAGE] Subcategory summaries response status:",
-        res.status,
-      );
-
-      if (!res.ok) {
-        if (res.status === 401 || res.status === 403) {
-          localStorage.removeItem("auth_token");
-          sessionStorage.removeItem("auth_token");
-          setToken("");
-          setError("You have been signed out. Sign in again.");
-          throw new Error("Unauthorized");
-        }
-        throw new Error(`Failed to load subcategory summaries: ${res.status}`);
-      }
-
-      const summaries: SubcategorySummary[] = await res.json();
-      console.log(
-        "[ADMIN PAGE] Loaded subcategory summaries:",
-        summaries.length,
-      );
-
-      // Cache the result
-      setSubcategorySummariesCache((prev) =>
-        new Map(prev).set(categorySlug, summaries),
-      );
-
-      setError("");
-      return summaries;
-    } catch (err: any) {
-      if (err.message !== "Unauthorized") {
-        console.error("Failed to load subcategory summaries:", err);
-        setError(
-          "The styles could not be loaded. Try again.",
-        );
-      }
-      return [];
-    } finally {
-      setIsLoadingSubcategorySummaries(false);
-    }
-  };
-
-  const loadSubcategoryDetail = async (slug: string, jwtToken: string) => {
-    try {
-      if (!jwtToken) {
-        setToken("");
-        setError("You have been signed out. Sign in again.");
-        return null;
-      }
-
-      // Check cache first
-      if (subcategoryDetailsCache.has(slug)) {
-        return subcategoryDetailsCache.get(slug)!;
-      }
-
-      setIsLoadingSubcategoryDetail(true);
-      setLoadingSubcategorySlug(slug);
-      console.log("[ADMIN PAGE] Loading subcategory detail:", slug);
-
-      const res = await fetch(`/api/admin/subcategories/${slug}`, {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${jwtToken}`,
-          "Content-Type": "application/json",
-        },
-        cache: "no-store",
-        signal: AbortSignal.timeout(15000),
-      });
-
-      console.log(
-        "[ADMIN PAGE] Subcategory detail response status:",
-        res.status,
-      );
-
-      if (!res.ok) {
-        if (res.status === 401 || res.status === 403) {
-          localStorage.removeItem("auth_token");
-          sessionStorage.removeItem("auth_token");
-          setToken("");
-          setError("You have been signed out. Sign in again.");
-          throw new Error("Unauthorized");
-        }
-        throw new Error(`Failed to load subcategory detail: ${res.status}`);
-      }
-
-      const subcategoryDetail: any = await res.json();
-      console.log("[ADMIN PAGE] Loaded subcategory detail:", slug);
-
-      // Cache the result
-      setSubcategoryDetailsCache((prev) =>
-        new Map(prev).set(slug, subcategoryDetail),
-      );
-
-      setError("");
-      return subcategoryDetail;
-    } catch (err: any) {
-      if (err.message !== "Unauthorized") {
-        console.error("Failed to load subcategory detail:", err);
-        setError(
-          "The style could not be loaded. Try again.",
-        );
-      }
-      return null;
-    } finally {
-      setIsLoadingSubcategoryDetail(false);
-      setLoadingSubcategorySlug(null);
     }
   };
 
@@ -521,195 +279,9 @@ export default function AdminHome() {
     };
   }, [token]);
 
-  useEffect(() => {
-    if (token && currentSection === "categories" && !data)
-      void loadCategories(token);
-  }, [token, currentSection, data]);
-
-  const handleUpdate = (updated: CategoriesData | any) => {
-    // Some optimized mutation routes return { success: true } or a single saved item.
-    // Only replace the old full data state when a real category tree is returned.
-    if (updated && Array.isArray(updated.categories)) {
-      setData(updated as CategoriesData);
-    }
-  };
-
-  const upsertCategorySummary = (summary: CategorySummary) => {
-    setCategorySummaries((prev) => {
-      const existingIndex = prev.findIndex(
-        (cat) =>
-          cat.slug === summary.slug || (summary.id && cat.id === summary.id),
-      );
-      if (existingIndex === -1) {
-        return [...prev, summary].sort(
-          (a, b) => (a.displayOrder ?? 999) - (b.displayOrder ?? 999),
-        );
-      }
-
-      const next = [...prev];
-      next[existingIndex] = { ...next[existingIndex], ...summary };
-      return next.sort(
-        (a, b) => (a.displayOrder ?? 999) - (b.displayOrder ?? 999),
-      );
-    });
-  };
-
-  const removeCategorySummary = (slug: string) => {
-    setCategorySummaries((prev) => prev.filter((cat) => cat.slug !== slug));
-    setCategoryDetailsCache((prev) => {
-      const next = new Map(prev);
-      next.delete(slug);
-      return next;
-    });
-    setSubcategorySummariesCache((prev) => {
-      const next = new Map(prev);
-      next.delete(slug);
-      return next;
-    });
-    if (selection.type !== "root" && selection.catSlug === slug) {
-      setSelection({ type: "root" });
-    }
-  };
-
-  const upsertSubcategorySummary = (
-    categorySlug: string,
-    summary: SubcategorySummary,
-  ) => {
-    setSubcategorySummariesCache((prev) => {
-      const next = new Map(prev);
-      const current = next.get(categorySlug) ?? [];
-      const existingIndex = current.findIndex(
-        (sub) =>
-          sub.slug === summary.slug || (summary.id && sub.id === summary.id),
-      );
-
-      if (existingIndex === -1) {
-        next.set(
-          categorySlug,
-          [...current, summary].sort(
-            (a, b) => (a.displayOrder ?? 999) - (b.displayOrder ?? 999),
-          ),
-        );
-      } else {
-        const updated = [...current];
-        updated[existingIndex] = { ...updated[existingIndex], ...summary };
-        next.set(
-          categorySlug,
-          updated.sort(
-            (a, b) => (a.displayOrder ?? 999) - (b.displayOrder ?? 999),
-          ),
-        );
-      }
-
-      return next;
-    });
-
-    setCategoryDetailsCache((prev) => {
-      const cat = prev.get(categorySlug);
-      if (!cat) return prev;
-
-      const currentSubs = cat.subcategories ?? [];
-      const existingIndex = currentSubs.findIndex(
-        (sub: any) =>
-          sub.slug === summary.slug || (summary.id && sub.id === summary.id),
-      );
-      const nextSubs = [...currentSubs];
-
-      if (existingIndex === -1) {
-        nextSubs.push({ ...summary, items: [] } as any);
-      } else {
-        nextSubs[existingIndex] = { ...nextSubs[existingIndex], ...summary };
-      }
-
-      const next = new Map(prev);
-      next.set(categorySlug, { ...cat, subcategories: nextSubs });
-      return next;
-    });
-  };
-
-  const removeSubcategorySummary = (categorySlug: string, subSlug: string) => {
-    setSubcategorySummariesCache((prev) => {
-      const next = new Map(prev);
-      next.set(
-        categorySlug,
-        (next.get(categorySlug) ?? []).filter((sub) => sub.slug !== subSlug),
-      );
-      return next;
-    });
-
-    setSubcategoryDetailsCache((prev) => {
-      const next = new Map(prev);
-      next.delete(subSlug);
-      return next;
-    });
-
-    setCategoryDetailsCache((prev) => {
-      const cat = prev.get(categorySlug);
-      if (!cat) return prev;
-
-      const next = new Map(prev);
-      next.set(categorySlug, {
-        ...cat,
-        subcategories: (cat.subcategories ?? []).filter(
-          (sub: any) => sub.slug !== subSlug,
-        ),
-      });
-      return next;
-    });
-
-    if (
-      selection.type === "subcategory" &&
-      selection.catSlug === categorySlug &&
-      selection.subSlug === subSlug
-    ) {
-      setSelection({ type: "category", catSlug: categorySlug });
-    }
-  };
-
-  const refreshSubcategorySummaries = async (categorySlug: string) => {
-    setSubcategorySummariesCache((prev) => {
-      const next = new Map(prev);
-      next.delete(categorySlug);
-      return next;
-    });
-    setCategoryDetailsCache((prev) => {
-      const next = new Map(prev);
-      next.delete(categorySlug);
-      return next;
-    });
-    return loadSubcategorySummaries(categorySlug, token, true);
-  };
-
   const refreshCategorySummaries = async () => {
-    invalidateCaches("all");
+    setCategorySummaries([]);
     return loadCategorySummaries(token);
-  };
-
-  const refreshSubcategoryDetail = async (slug: string) => {
-    invalidateCaches("subcategory", slug);
-    try {
-      const res = await fetch(`/api/admin/subcategories/${slug}`, {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-        cache: "no-store",
-        signal: AbortSignal.timeout(15000),
-      });
-      if (res.ok) {
-        const fresh = await res.json();
-        setSubcategoryDetailsCache((prev) => new Map(prev).set(slug, fresh));
-        return fresh;
-      }
-    } catch (err) {
-      console.error("Failed to refresh subcategory detail:", err);
-    }
-    return null;
-  };
-
-  const handleSelectionChange = async (newSelection: Selection) => {
-    setSelection(newSelection);
   };
 
   const handleLogout = async () => {
@@ -718,36 +290,24 @@ export default function AdminHome() {
     setAdminUser(null);
   };
 
-  const handleSectionChange = async (section: string) => {
+  const handleSectionChange = async (section: string, category?: string) => {
     const unsaved = document.documentElement.dataset;
     if (section !== currentSection && unsaved.pricingDirty === "true" && !(await confirmDiscard("your price changes"))) return;
     if (section !== currentSection && unsaved.servicesContentDirty === "true" && !(await confirmDiscard("your Services page changes"))) return;
     if (section !== currentSection && unsaved.homepageDirty === "true" && !(await confirmDiscard("the braid book"))) return;
-    if (unsaved.servicesDirty === "true" && !(await confirmDiscard("your changes to this service"))) return;
+    if (unsaved.servicesDirty === "true" && !(await confirmDiscard("your changes to this style"))) return;
     setCurrentSection(section);
     const url = new URL(window.location.href);
     url.searchParams.set("section", section);
     if (section !== "pricing") url.searchParams.delete("pricingTab");
     window.history.pushState({}, "", url);
     if (section !== "customers") setSelectedCustomerId(null);
-    // Reset selection when changing sections
+    if (section === "categories") setServicesVisit((visit) => ({ id: visit.id + 1, category }));
     if (section === "categories" || section === "services-content") {
-      setSelection({ type: "root" });
       // Gallery and Services share category/subcategory displayOrder.
       // Refresh instead of reusing a cache that may predate a Gallery edit.
       void refreshCategorySummaries();
     }
-  };
-
-  const handleGalleryCategoryEdit = (item: {
-    slug?: string;
-    link?: string;
-  }) => {
-    const categorySlug = item.slug || item.link?.replace(/^\/+/, "");
-    if (!categorySlug) return;
-
-    setCurrentSection("categories");
-    setSelection({ type: "category", catSlug: categorySlug });
   };
 
   if (!token && !isAuthChecking) {
@@ -782,53 +342,21 @@ export default function AdminHome() {
   if (isAuthChecking) return <AdminLoading className="min-h-dvh" />;
 
   const adminName = adminUser ? `${adminUser.firstName} ${adminUser.lastName}` : "Admin";
-  const openCategory = selection.type === "root" ? null : categorySummaries.find((category) => category.slug === selection.catSlug);
-  const openStyle = selection.type === "subcategory" ? subcategoryDetailsCache.get(selection.subSlug)?.name : undefined;
-  const crumb = currentSection === "categories" && openCategory ? [openCategory.name, openStyle].filter(Boolean).join(" › ") : undefined;
-
-  const servicesPage = isLoadingSummaries ? (
-    <AdminLoading label="Loading services…" />
-  ) : categorySummaries.length === 0 ? (
-    <AdminPage>
-      <AdminPageHeader title="Services" />
-      {error ? <AdminLoadError onRetry={() => void loadCategorySummaries(token)}>{error}</AdminLoadError> : <AdminCard>
-        <AdminEmptyState
-          icon={<Scissors />}
-          title="No services found"
-          description="Nothing came back from the server. Try again in a moment."
-          action={<AdminButton onClick={() => loadCategorySummaries(token)}>Try again</AdminButton>}
-        />
-      </AdminCard>}
-    </AdminPage>
-  ) : (
-    <EditorPanel
-      data={data ?? { defaultBookingUrl: "", categories: [] }}
-      selection={selection}
-      setSelection={handleSelectionChange}
-      token={token}
-      onUpdate={handleUpdate}
-      categorySummaries={categorySummaries}
-      subcategoryDetailsCache={subcategoryDetailsCache}
-      onLoadSubcategorySummaries={loadSubcategorySummaries}
-      onLoadSubcategoryDetail={loadSubcategoryDetail}
-      isLoadingSubcategorySummaries={isLoadingSubcategorySummaries}
-      isLoadingSubcategoryDetail={isLoadingSubcategoryDetail}
-      loadingSubcategorySlug={loadingSubcategorySlug}
-      onCategoryCreated={upsertCategorySummary}
-      onCategoryDeleted={removeCategorySummary}
-      onCategoryUpdated={upsertCategorySummary}
-      onCategorySummariesRefresh={refreshCategorySummaries}
-      onSubcategoryCreated={upsertSubcategorySummary}
-      onSubcategoryDeleted={removeSubcategorySummary}
-      onSubcategoryUpdated={upsertSubcategorySummary}
-      onSubcategorySummariesRefresh={refreshSubcategorySummaries}
-      onSubcategoryUpdate={refreshSubcategoryDetail}
-    />
-  );
-
   const pages: Record<string, () => React.ReactNode> = {
-    dashboard: () => <Dashboard token={token} categorySummaries={categorySummaries} servicesLoading={isLoadingSummaries} onNavigate={handleSectionChange} />,
-    categories: () => servicesPage,
+    dashboard: () => <Dashboard token={token} categorySummaries={categorySummaries} servicesLoading={isLoadingSummaries} onNavigate={(section) => handleSectionChange(section)} />,
+    categories: () => (
+      <ServicesPage
+        key={servicesVisit.id}
+        token={token}
+        categorySummaries={categorySummaries}
+        openCategory={servicesVisit.category}
+        onChanged={() => void loadCategorySummaries(token)}
+        onSignedOut={() => {
+          setToken("");
+          setError("You have been signed out. Sign in again.");
+        }}
+      />
+    ),
     "services-content": () => (
       <ServicesPageContentEditor
         categorySummaries={categorySummaries}
@@ -836,10 +364,7 @@ export default function AdminHome() {
         onCategoriesRefresh={refreshCategorySummaries}
         loading={isLoadingSummaries}
         loadError={error}
-        onEditCategory={async (slug) => {
-          await handleSectionChange("categories");
-          setSelection({ type: "category", catSlug: slug });
-        }}
+        onEditCategory={(slug) => handleSectionChange("categories", slug)}
       />
     ),
     gallery: () => <GalleryAdminNew />,
@@ -878,7 +403,7 @@ export default function AdminHome() {
   );
 
   return (
-    <AdminFrame section={currentSection} crumb={crumb} token={token} adminName={adminName} unreadInboxCount={unreadInboxCount} onUnreadInboxCount={setUnreadInboxCount} onNavigate={handleSectionChange} onLogout={handleLogout}>
+    <AdminFrame section={currentSection} token={token} adminName={adminName} unreadInboxCount={unreadInboxCount} onUnreadInboxCount={setUnreadInboxCount} onNavigate={(section) => handleSectionChange(section)} onLogout={handleLogout}>
       <Suspense fallback={<AdminLoading />}>{(pages[currentSection] ?? comingSoon)()}</Suspense>
     </AdminFrame>
   );
