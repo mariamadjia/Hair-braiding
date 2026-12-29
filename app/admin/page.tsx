@@ -10,14 +10,16 @@ import type {
 } from "@/lib/booking-types";
 import { EditorPanel } from "./components/EditorPanel";
 import { AdminFrame } from "./components/AdminFrame";
+import { clearDashboardMemory } from "./dashboard-memory";
 import { sectionTrail } from "./navigation";
 import { authApi } from "@/lib/api/auth";
 import type { CustomerListState } from "@/components/CustomerTable";
 import { AdminSignIn } from "./components/AdminSignIn";
 
 // Lazy load heavy components
+const loadDashboardCode = () => import("./components/Dashboard");
 const Dashboard = lazy(() =>
-  import("./components/Dashboard").then((m) => ({ default: m.Dashboard })),
+  loadDashboardCode().then((m) => ({ default: m.Dashboard })),
 );
 const GalleryAdminNew = lazy(() =>
   import("./components/GalleryAdminNew").then((m) => ({
@@ -471,15 +473,16 @@ export default function AdminHome() {
 
   useEffect(() => {
     const checkAuthAndLoad = async () => {
+      const section = new URLSearchParams(window.location.search).get("section");
+      // Get the dashboard ready while the sign-in is being checked.
+      if (!section || section === "dashboard") void loadDashboardCode().then((m) => m.startDashboardEarly()).catch(() => undefined);
       try {
         const session = await authApi.session();
         setAdminUser(session.admin);
-        setIsAuthChecking(true);
+        if (section) setCurrentSection(section);
         setToken("cookie-session");
-        await Promise.all([
-          pingBackend(),
-          loadCategorySummaries("cookie-session"),
-        ]);
+        // The page opens now; the list of services arrives on its own.
+        void loadCategorySummaries("cookie-session");
       } catch {
         setToken("");
         setAdminUser(null);
@@ -488,13 +491,7 @@ export default function AdminHome() {
         setIsAuthChecking(false);
       }
 
-      const params = new URLSearchParams(window.location.search);
-      const section = params.get("section");
-      const categorySlug = params.get("category");
-
-      if (section) {
-        setCurrentSection(section);
-      }
+      if (section) setCurrentSection(section);
 
       // Note: do NOT auto-select a category from URL params; let the user click it.
       // Doing so before summaries load shows a broken loading state.
@@ -502,6 +499,11 @@ export default function AdminHome() {
 
     checkAuthAndLoad();
   }, []);
+
+  // Nothing from the dashboard is kept once nobody is signed in.
+  useEffect(() => {
+    if (!token && !isAuthChecking) clearDashboardMemory();
+  }, [token, isAuthChecking]);
 
   useEffect(() => {
     if (!token) return;
@@ -830,7 +832,7 @@ export default function AdminHome() {
   );
 
   const pages: Record<string, () => React.ReactNode> = {
-    dashboard: () => <Dashboard token={token} categorySummaries={categorySummaries} onNavigate={handleSectionChange} />,
+    dashboard: () => <Dashboard token={token} categorySummaries={categorySummaries} servicesLoading={isLoadingSummaries} onNavigate={handleSectionChange} />,
     categories: () => servicesPage,
     "services-content": () => (
       <ServicesPageContentEditor

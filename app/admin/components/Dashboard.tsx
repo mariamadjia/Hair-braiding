@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CategorySummary } from "@/lib/booking-types";
 import { capturedDeposit, depositsCapturedBetween } from "@/lib/dashboard-numbers";
+import { dashboardMemory, keepEarlyDashboard, rememberDashboard, takeEarlyDashboard, type DashboardData } from "../dashboard-memory";
 import { parseServerTime } from "@/lib/server-time";
 import { formatWholeCents, plural, statusLabel, updatedAt } from "@/lib/admin-format";
 import { AdminButton, AdminCard, AdminCardHeader, AdminEmptyState, AdminLoadError, AdminLoading, AdminMeter, AdminPage, AdminPageHeader, AdminRefresh, AdminStat, StatusBadge } from "@/components/admin/AdminUI";
@@ -29,6 +30,7 @@ type Appointment = {
 type DashboardProps = {
     token: string;
     categorySummaries: CategorySummary[];
+    servicesLoading?: boolean;
     onNavigate: (section: string) => void;
 };
 
@@ -64,46 +66,62 @@ const serviceName = (appointment: Appointment) =>
 const percentChange = (current: number, previous: number) =>
     previous === 0 ? (current > 0 ? 100 : 0) : Math.round(((current - previous) / previous) * 100);
 
-export function Dashboard({ token, categorySummaries, onNavigate }: DashboardProps) {
-    const [appointments, setAppointments] = useState<Appointment[]>([]);
-    const [recentRequests, setRecentRequests] = useState<Appointment[]>([]);
-    const [loading, setLoading] = useState(true);
+/** Appointments around this month, and the newest requests. */
+async function fetchDashboard(): Promise<DashboardData<Appointment>> {
+    const today = salonDateParts();
+    const anchor = new Date(today.year, today.month - 1, today.day);
+    const rangeStart = new Date(anchor.getFullYear(), anchor.getMonth() - 1, 1);
+    const rangeEnd = new Date(anchor.getFullYear(), anchor.getMonth() + 2, 1);
+    const params = new URLSearchParams({
+        dateRange: "true",
+        startDate: localDateTime(rangeStart),
+        endDate: localDateTime(rangeEnd),
+        size: "200",
+    });
+    const recentParams = new URLSearchParams({
+        page: "0",
+        size: "200",
+        sortBy: "createdAt",
+        sortDir: "desc",
+    });
+    const [scheduleResponse, recentResponse] = await Promise.all([
+        fetch(`/api/appointments?${params}`, { cache: "no-store" }),
+        fetch(`/api/appointments?${recentParams}`, { cache: "no-store" }),
+    ]);
+    const [scheduleBody, recentBody] = await Promise.all([
+        scheduleResponse.json().catch(() => null),
+        recentResponse.json().catch(() => null),
+    ]);
+    if (!scheduleResponse.ok) throw new Error(scheduleBody?.error || "Today’s schedule could not be loaded.");
+    if (!recentResponse.ok) throw new Error(recentBody?.error || "Recent appointments could not be loaded.");
+    return {
+        appointments: Array.isArray(scheduleBody) ? scheduleBody : scheduleBody?.content ?? [],
+        recentRequests: Array.isArray(recentBody) ? recentBody : recentBody?.content ?? [],
+        at: new Date(),
+    };
+}
+
+/** Asks for the numbers while the sign-in is still being checked, so the two do not wait for each other. */
+export const startDashboardEarly = () => keepEarlyDashboard(fetchDashboard());
+
+export function Dashboard({ token, categorySummaries, servicesLoading = false, onNavigate }: DashboardProps) {
+    const [appointments, setAppointments] = useState<Appointment[]>(() => (dashboardMemory()?.appointments ?? []) as Appointment[]);
+    const [recentRequests, setRecentRequests] = useState<Appointment[]>(() => (dashboardMemory()?.recentRequests ?? []) as Appointment[]);
+    const [loading, setLoading] = useState(() => !dashboardMemory());
     const [error, setError] = useState("");
-    const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+    const [lastUpdated, setLastUpdated] = useState<Date | null>(() => dashboardMemory()?.at ?? null);
 
     const loadDashboard = useCallback(async (quiet = false) => {
         if (!quiet) setLoading(true);
         if (!quiet) setError("");
         try {
-            const today = salonDateParts();
-            const anchor = new Date(today.year, today.month - 1, today.day);
-            const rangeStart = new Date(anchor.getFullYear(), anchor.getMonth() - 1, 1);
-            const rangeEnd = new Date(anchor.getFullYear(), anchor.getMonth() + 2, 1);
-            const params = new URLSearchParams({
-                dateRange: "true",
-                startDate: localDateTime(rangeStart),
-                endDate: localDateTime(rangeEnd),
-                size: "200",
-            });
-            const recentParams = new URLSearchParams({
-                page: "0",
-                size: "200",
-                sortBy: "createdAt",
-                sortDir: "desc",
-            });
-            const [scheduleResponse, recentResponse] = await Promise.all([
-                fetch(`/api/appointments?${params}`, { cache: "no-store" }),
-                fetch(`/api/appointments?${recentParams}`, { cache: "no-store" }),
-            ]);
-            const [scheduleBody, recentBody] = await Promise.all([
-                scheduleResponse.json().catch(() => null),
-                recentResponse.json().catch(() => null),
-            ]);
-            if (!scheduleResponse.ok) throw new Error(scheduleBody?.error || "Today’s schedule could not be loaded.");
-            if (!recentResponse.ok) throw new Error(recentBody?.error || "Recent appointments could not be loaded.");
-            setAppointments(Array.isArray(scheduleBody) ? scheduleBody : scheduleBody?.content ?? []);
-            setRecentRequests(Array.isArray(recentBody) ? recentBody : recentBody?.content ?? []);
-            setLastUpdated(new Date());
+            const early = takeEarlyDashboard<Appointment>();
+            // An early request can fail only because the sign-in was not ready yet, so ask again.
+            const next = await (early ? early.catch(fetchDashboard) : fetchDashboard());
+            rememberDashboard(next);
+            setAppointments(next.appointments);
+            setRecentRequests(next.recentRequests);
+            setLastUpdated(next.at);
         } catch (err) {
             if (!quiet) setError(err instanceof Error ? err.message : "The dashboard could not be loaded.");
         } finally {
@@ -112,7 +130,7 @@ export function Dashboard({ token, categorySummaries, onNavigate }: DashboardPro
     }, [token]);
 
     useEffect(() => {
-        void loadDashboard();
+        void loadDashboard(Boolean(dashboardMemory()));
         const refresh = () => { if (document.visibilityState === "visible") void loadDashboard(true); };
         const timer = window.setInterval(refresh, 15_000);
         window.addEventListener("focus", refresh);
@@ -234,7 +252,7 @@ export function Dashboard({ token, categorySummaries, onNavigate }: DashboardPro
                 <AdminStat label="New requests today" value={loading ? "—" : stats.todayBookings} trend={loading ? undefined : stats.trends.bookings} trendLabel="from yesterday" onClick={() => onNavigate("bookings")} />
                 <AdminStat label="Deposits paid, last 7 days" value={loading ? "—" : deposits(stats.weekRevenue)} trend={loading ? undefined : stats.trends.revenue} trendLabel="from the week before" onClick={() => onNavigate("pricing")} />
                 <AdminStat label="Customers this month" value={loading ? "—" : stats.monthCustomers} trend={loading ? undefined : stats.trends.customers} trendLabel="from last month" onClick={() => onNavigate("customers")} />
-                <AdminStat label="Services offered" value={stats.totalServices} onClick={() => onNavigate("categories")} />
+                <AdminStat label="Services offered" value={servicesLoading && !stats.totalServices ? "—" : stats.totalServices} onClick={() => onNavigate("categories")} />
             </section>
 
             <div className="grid gap-5 lg:grid-cols-3">
@@ -265,7 +283,7 @@ export function Dashboard({ token, categorySummaries, onNavigate }: DashboardPro
             <div className="grid gap-5 lg:grid-cols-2">
                 <AdminCard>
                     <AdminCardHeader title="Popular services" description="Most requested this month" />
-                    {dashboard.popularServices.length === 0 ? <AdminEmptyState title="No requests this month" description="The most requested services will appear here." />
+                    {loading ? <AdminLoading label="Loading services…" /> : dashboard.popularServices.length === 0 ? <AdminEmptyState title="No requests this month" description="The most requested services will appear here." />
                         : <ol className="divide-y divide-line">{dashboard.popularServices.map((service, index) => (
                             <li key={service.name} className="flex items-center gap-3 px-4 py-3 sm:px-5">
                                 <span className="w-4 shrink-0 text-faint tabular-nums">{index + 1}</span>
@@ -277,7 +295,7 @@ export function Dashboard({ token, categorySummaries, onNavigate }: DashboardPro
 
                 <AdminCard>
                     <AdminCardHeader title="Recent requests" description="Latest appointment requests" />
-                    {dashboard.recentActivity.length === 0 ? <AdminEmptyState title="No recent requests" description="New appointment requests will appear here." />
+                    {loading ? <AdminLoading label="Loading requests…" /> : dashboard.recentActivity.length === 0 ? <AdminEmptyState title="No recent requests" description="New appointment requests will appear here." />
                         : <ul className="divide-y divide-line">{dashboard.recentActivity.map((appointment) => (
                             <li key={appointment.id}>
                                 <button type="button" onClick={() => onNavigate("bookings")} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-subtle sm:px-5">
