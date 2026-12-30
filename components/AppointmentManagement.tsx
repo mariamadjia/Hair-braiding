@@ -581,11 +581,13 @@ function AppointmentManagement() {
         </>;
     };
 
+    // At checkout the hair is done, so the list leaves the note to the details.
+    const showNotes = viewMode === "calendar" || workflow !== "CHECKOUT";
     const appointmentRow = (appointment: Appointment, withDay = false) => {
         const { past, busy, checkoutReady, hasMenu, name } = factsOf(appointment);
         const options = [appointment.selectedSize, appointment.selectedLength, foundationOf(appointment), servicePrice(appointment.price)?.replace(/\.00$/, "")].filter(Boolean).join(" · ");
         const statuses = rowStatuses(appointment, { past, canApprove: canApprove(appointment) });
-        const note = appointment.notes?.trim();
+        const note = showNotes && appointment.notes?.trim();
 
         return <li key={appointment.id} className="@container">
             <div className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1.2fr)] items-center gap-x-5 gap-y-3 px-5 py-[0.9375rem] @min-[52rem]:grid-cols-[minmax(0,1.1fr)_minmax(0,1.2fr)_18.5rem]">
@@ -627,7 +629,7 @@ function AppointmentManagement() {
         if (full && canReschedule(appointment)) return <AdminButton className={className} disabled={busy} onClick={() => openReschedule(appointment)}>Reschedule</AdminButton>;
         return null;
     };
-    const phoneCard = (appointment: Appointment, withDay = false) => <PhoneAppointmentCard key={appointment.id} appointment={appointment} service={serviceOf(appointment)} statuses={rowStatuses(appointment, { past: isPast(appointment), canApprove: canApprove(appointment) })} day={withDay ? dayLabel(dayOf(appointment), today) : undefined} action={mainAction(appointment)} onOpen={() => setSelectedAppointment(appointment)} />;
+    const phoneCard = (appointment: Appointment, withDay = false) => <PhoneAppointmentCard key={appointment.id} appointment={appointment} service={serviceOf(appointment)} statuses={rowStatuses(appointment, { past: isPast(appointment), canApprove: canApprove(appointment) })} showNote={showNotes} day={withDay ? dayLabel(dayOf(appointment), today) : undefined} action={mainAction(appointment)} onOpen={() => setSelectedAppointment(appointment)} />;
     const closeDetails = () => { setSelectedAppointment(null); setActionsOpen(false); };
 
     const byDay = sort === "appointment-asc" || sort === "appointment-desc";

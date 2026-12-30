@@ -26,10 +26,11 @@ export const dayLabel = (day: string, today: string) => {
 
 export const StatusLines = ({ statuses }: { statuses: { label: string; tone: Tone }[] }) => <>{statuses.map(({ label, tone }) => <span key={label} className={cn("admin-status", tone !== "neutral" && `admin-status-${tone}`)}>{label}</span>)}</>;
 
-export function PhoneAppointmentCard({ appointment, service, statuses, day, action, onOpen }: {
+export function PhoneAppointmentCard({ appointment, service, statuses, showNote, day, action, onOpen }: {
     appointment: Appointment;
     service: string;
     statuses: { label: string; tone: Tone }[];
+    showNote: boolean;
     /** Written on the card when the list is not grouped by day. */
     day?: string;
     action?: ReactNode;
@@ -42,7 +43,7 @@ export function PhoneAppointmentCard({ appointment, service, statuses, day, acti
             {day && <span className="block font-medium">{day}</span>}
             <span className="block truncate text-soft">{[service, appointment.selectedSize, appointment.selectedLength].filter(Boolean).join(" · ")}</span>
         </button>
-        {(note || salonNote) && <RowNote appointment={appointment} note={(note || salonNote)!} salon={!note} />}
+        {showNote && (note || salonNote) && <RowNote appointment={appointment} note={(note || salonNote)!} salon={!note} />}
         {(statuses.length > 0 || action) && <div className="mt-1.5 flex items-center justify-between gap-3"><div className="min-w-0"><StatusLines statuses={statuses} /></div>{action && <div className="relative shrink-0">{action}</div>}</div>}
     </article>;
 }
