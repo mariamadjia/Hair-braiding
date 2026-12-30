@@ -17,6 +17,10 @@
   --admin-brand: #e5e5e5;
   --admin-brand-hover: #d9d9d9;
   --admin-on-brand: #191919;
+  /* The main button on a page, such as Approve or Save. */
+  --admin-action: #ddefe3;
+  --admin-action-hover: #cbe5d4;
+  --admin-on-action: #14532d;
   /* For thin parts (lines, focus rings, switches, chart bars), where the gray would be too pale to see. */
   --admin-strong: #191919;
   --admin-selected: #f3f3f3;
@@ -58,6 +62,9 @@
   --admin-brand: #3d3d3d;
   --admin-brand-hover: #4a4a4a;
   --admin-on-brand: #f5f5f5;
+  --admin-action: #234a33;
+  --admin-action-hover: #2c5b3f;
+  --admin-on-action: #d6f0df;
   --admin-strong: #f5f5f5;
   --admin-selected: #2b2b2b;
   --admin-success: #8fd3a8;
@@ -125,8 +132,8 @@
   .admin-button > svg, .admin-icon-button > svg { width: 1rem; height: 1rem; }
   .admin-button:disabled, .admin-icon-button:disabled { opacity: 0.5; }
   .admin-button-sm { min-height: calc(var(--admin-control) - 0.5rem); padding: 0.25rem 0.625rem; }
-  .admin-button-primary { background: var(--admin-brand); color: var(--admin-on-brand); }
-  .admin-button-primary:hover:not(:disabled) { background: var(--admin-brand-hover); }
+  .admin-button-primary { background: var(--admin-action); color: var(--admin-on-action); }
+  .admin-button-primary:hover:not(:disabled) { background: var(--admin-action-hover); }
   .admin-button-secondary, .admin-icon-button { border-color: var(--admin-line-strong); background: var(--admin-surface); color: var(--admin-ink); }
   .admin-button-secondary:hover:not(:disabled), .admin-icon-button:hover:not(:disabled) { background: var(--admin-fill); }
   .admin-button-ghost, .admin-icon-button-ghost { border-color: transparent; background: transparent; color: var(--admin-soft); }
