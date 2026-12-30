@@ -1,12 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import nodemailer, { type Transporter } from 'nodemailer';
+import { API_BASE_URL } from '@/lib/config/api';
 import { detectPhotoType } from '@/lib/utils/photo-type';
+import { applicationEmail } from '@/lib/application-email';
 
 export const runtime = 'nodejs';
+// The backend can need most of a minute to wake up.
+export const maxDuration = 60;
 
 const MAX_FILES = 3;
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 4 * 1024 * 1024;
+const SAVE_TIMEOUT_MS = 50_000;
 const ACCEPTED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 declare global {
@@ -34,8 +39,23 @@ function transporter() {
 const value = (form: FormData, key: string, max = 300) =>
   String(form.get(key) || '').trim().slice(0, max);
 
-const escapeHtml = (input: string) =>
-  input.replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' })[character] || character);
+type Photo = { filename: string; content: Buffer; contentType: string; contentDisposition: 'attachment' };
+
+/** Saves the application where the admin Inbox reads it from. */
+async function saveToInbox(application: Record<string, string>, photos: Photo[], visitorAddress: string | null) {
+  const form = new FormData();
+  Object.entries(application).forEach(([key, content]) => form.append(key, content));
+  photos.forEach((photo) => form.append('photos', new Blob([new Uint8Array(photo.content)], { type: photo.contentType }), photo.filename));
+  const response = await fetch(`${API_BASE_URL}/api/braider-applications`, {
+    method: 'POST',
+    body: form,
+    // The backend limits how often each visitor can send, so it needs the visitor's address instead of this server's.
+    headers: visitorAddress ? { 'X-Forwarded-For': visitorAddress } : undefined,
+    cache: 'no-store',
+    signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
+  });
+  if (!response.ok) throw new Error(`The backend answered ${response.status}.`);
+}
 
 const validEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
@@ -68,7 +88,7 @@ export async function POST(request: NextRequest) {
     if (photos.some((photo) => photo.size > MAX_FILE_BYTES)) return NextResponse.json({ error: 'Each photo must be 2 MB or smaller.' }, { status: 400 });
     if (photos.reduce((total, photo) => total + photo.size, 0) > MAX_TOTAL_BYTES) return NextResponse.json({ error: 'All photos together must be 4 MB or smaller.' }, { status: 400 });
 
-    const attachments = [];
+    const attachments: Photo[] = [];
     for (const [index, photo] of photos.entries()) {
       const content = Buffer.from(await photo.arrayBuffer());
       const actual = detectPhotoType(content);
@@ -78,56 +98,29 @@ export async function POST(request: NextRequest) {
         filename: `portfolio-${index + 1}-${name}${actual.extension}`,
         content,
         contentType: actual.contentType,
-        contentDisposition: 'attachment' as const,
+        contentDisposition: 'attachment',
       });
     }
 
     const fullName = `${application.firstName} ${application.lastName}`;
     const recipient = process.env.APPLICATION_RECIPIENT_EMAIL || process.env.CONTACT_RECIPIENT_EMAIL || 'adjiashairbraiding@gmail.com';
     const fromAddress = process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER;
-    await transporter().sendMail({
+    const sendEmail = async () => transporter().sendMail({
       from: { name: 'AH Braiding Careers', address: fromAddress! },
       replyTo: { name: fullName, address: application.email },
       to: recipient,
-      subject: `Braider application — ${fullName}`,
-      text: [
-        `Applicant: ${fullName}`,
-        `Email: ${application.email}`,
-        `Phone: ${application.phone}`,
-        `Experience: ${application.yearsOfExperience}`,
-        `Specialties: ${application.specialties}`,
-        `Availability: ${application.availability}`,
-        `Portfolio: ${application.portfolio || 'Not provided'}`,
-        `Photos attached: ${attachments.length}`,
-      ].join('\n'),
-      html: `
-        <div style="font-family:Arial,sans-serif;max-width:640px;margin:auto;color:#2C1810">
-          <h1 style="font-family:Georgia,serif;font-weight:normal">New Braider Application</h1>
-          <table style="width:100%;border-collapse:collapse">
-            ${Object.entries({
-              Applicant: fullName,
-              Email: application.email,
-              Phone: application.phone,
-              Experience: application.yearsOfExperience,
-              Specialties: application.specialties,
-              Availability: application.availability,
-              Portfolio: application.portfolio || 'Not provided',
-              'Photos attached': String(attachments.length),
-            }).map(([label, content]) => `<tr><th style="padding:10px;border-bottom:1px solid #eadfd5;text-align:left;vertical-align:top">${escapeHtml(label)}</th><td style="padding:10px;border-bottom:1px solid #eadfd5">${escapeHtml(content)}</td></tr>`).join('')}
-          </table>
-          ${attachments.length ? `
-            <div style="margin-top:24px">
-              <h2 style="font-family:Georgia,serif;font-weight:normal;font-size:22px;margin:0 0 12px">Attached work photos</h2>
-              <p style="margin:0 0 12px;color:#777">The applicant's portfolio photos are attached to this email:</p>
-              <ul style="margin:0;padding-left:20px">
-              ${attachments.map((attachment, index) => `
-                <li style="margin:0 0 6px">Photo ${index + 1}: ${escapeHtml(attachment.filename)}</li>`).join('')}
-              </ul>
-            </div>` : '<p style="margin-top:20px;color:#777">No work photos were uploaded.</p>'}
-          <p style="color:#777;font-size:12px">Reply to this email to contact the applicant.</p>
-        </div>`,
+      ...applicationEmail(application, attachments.length),
       attachments,
     });
+
+    // One working copy is enough: asking for another try would send the other copy twice.
+    const [saved, emailed] = await Promise.allSettled([
+      saveToInbox(application, attachments, request.headers.get('x-forwarded-for')?.split(',')[0].trim() || null),
+      sendEmail(),
+    ]);
+    if (saved.status === 'rejected') console.error('Braider application was not saved to the Inbox:', saved.reason);
+    if (emailed.status === 'rejected') console.error('Braider application was not emailed:', emailed.reason);
+    if (saved.status === 'rejected' && emailed.status === 'rejected') throw emailed.reason;
 
     return NextResponse.json({ success: true, message: 'Application delivered.', photosDelivered: attachments.length });
   } catch (error) {
