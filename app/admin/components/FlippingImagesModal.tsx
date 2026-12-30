@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { EllipsisVertical, X, Plus } from "lucide-react";
+import { X } from "lucide-react";
+import { AdminAlert, AdminDialog, notify } from "@/components/admin/AdminUI";
 import { GalleryImage } from "@/lib/api/gallery";
 import { toProxyUrl } from "@/lib/utils/image";
 import { ImageUploader } from "./ImageUploader";
-import { SortableHandle, SortableList } from "@/components/sortable/SortableList";
+import { confirmClose, GalleryFooter, GalleryHandle, galleryRoundButton } from "./gallery-ui";
+import { SortableList } from "@/components/sortable/SortableList";
 
 interface FlippingImagesModalProps {
     category: {
@@ -16,7 +18,8 @@ interface FlippingImagesModalProps {
     allCategoryImages: GalleryImage[];
     fallbackImageUrls?: string[];
     onClose: () => void;
-    onSave: (imageUrls: string[]) => void;
+    /** Rejects when the photos could not be saved. */
+    onSave: (imageUrls: string[]) => void | Promise<void>;
 }
 
 export function FlippingImagesModal({
@@ -26,48 +29,59 @@ export function FlippingImagesModal({
   onClose,
   onSave,
 }: FlippingImagesModalProps) {
-    const [selectedImages, setSelectedImages] = useState<string[]>(category.images || []);
-    const [showImagePicker, setShowImagePicker] = useState(false);
+    const [savedImages] = useState<string[]>(category.images || []);
+    const [selectedImages, setSelectedImages] = useState<string[]>(savedImages);
+    const [uploading, setUploading] = useState(false);
     const [saving, setSaving] = useState(false);
     const [uploadedImageUrls, setUploadedImageUrls] = useState<string[]>([]);
     const [message, setMessage] = useState("");
+    const [saveError, setSaveError] = useState("");
 
     const MIN_IMAGES = 2;
     const MAX_IMAGES = 5;
+    const dirty = selectedImages.join("\n") !== savedImages.join("\n");
 
+    const handleClose = async () => {
+        if (dirty && !(await confirmClose())) return;
+        onClose();
+    };
 
     const handleRemove = (index: number) => {
         if (selectedImages.length <= MIN_IMAGES) {
-            setMessage(`You need at least ${MIN_IMAGES} images for the flipping effect.`);
+            setMessage(`Keep at least ${MIN_IMAGES} photos so they can take turns.`);
             return;
         }
         const newImages = selectedImages.filter((_, i) => i !== index);
         setSelectedImages(newImages);
+        setMessage("");
     };
 
     const handleAddImage = (imageUrl: string) => {
         if (selectedImages.length >= MAX_IMAGES) {
-            setMessage(`Maximum ${MAX_IMAGES} images allowed.`);
+            setMessage(`You can have up to ${MAX_IMAGES} photos.`);
             return;
         }
 
         if (selectedImages.includes(imageUrl)) {
-            setMessage("This image is already selected.");
+            setMessage("This photo is already showing.");
             return;
         }
 
         setSelectedImages([...selectedImages, imageUrl]);
-        setShowImagePicker(false);
+        setMessage("");
     };
 
     const handleSave = async () => {
         if (selectedImages.length < MIN_IMAGES) {
-            setMessage(`Please select at least ${MIN_IMAGES} images.`);
+            setMessage(`Choose at least ${MIN_IMAGES} photos.`);
             return;
         }
         setSaving(true);
+        setSaveError("");
         try {
             await onSave(selectedImages);
+        } catch {
+            setSaveError("The rotating photos could not be saved. Try again.");
         } finally {
             setSaving(false);
         }
@@ -78,6 +92,8 @@ export function FlippingImagesModal({
             ...fallbackImageUrls,
             ...allCategoryImages.map((image) => image.imageUrl),
             ...uploadedImageUrls,
+            // So a photo that was taken out can be put back.
+            ...savedImages,
         ])
     );
 
@@ -85,177 +101,80 @@ export function FlippingImagesModal({
         (imageUrl) => !selectedImages.includes(imageUrl)
     );
 
+    const tooFew = selectedImages.length < MIN_IMAGES;
+    const full = selectedImages.length >= MAX_IMAGES;
+
     return (
-        <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/50 p-2 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="flipping-images-title">
-            <div className="flex max-h-[calc(100dvh-1rem)] w-full max-w-4xl flex-col rounded-t-2xl bg-white sm:my-8 sm:max-h-[90vh] sm:rounded-lg">
-                {/* Header */}
-                <div className="p-6 border-b border-neutral-200 flex items-center justify-between shrink-0 bg-white">
-                    <div>
-                        <h3 id="flipping-images-title" className="text-lg font-semibold text-neutral-900">
-                            {category.name} - Flipping Images
-                        </h3>
-                        <p className="text-sm text-neutral-500 mt-1">
-                            Drag to reorder • Min {MIN_IMAGES}, Max {MAX_IMAGES} images • Currently: {selectedImages.length}/{MAX_IMAGES}
-                        </p>
-                    </div>
-                    <button
-                        onClick={onClose}
-                        className="p-2 hover:bg-neutral-100 rounded-full transition-colors"
-                        aria-label="Close rotating images editor"
-                    >
-                        <X className="h-5 w-5 text-neutral-600" />
-                    </button>
-                </div>
+        <AdminDialog size="lg" title={`${category.name}: rotating photos`} description={`These take turns on the category's card. Choose ${MIN_IMAGES} to ${MAX_IMAGES}.`} busy={saving || uploading} onClose={() => void handleClose()} bodyClassName="space-y-5" footer={
+            <GalleryFooter
+                status={tooFew ? `Choose at least ${MIN_IMAGES} photos` : dirty ? "Changes not saved yet" : "No unsaved changes"}
+                error={saveError}
+                attention={tooFew || dirty}
+                saving={saving}
+                saveDisabled={tooFew || uploading}
+                onCancel={() => void handleClose()}
+                onSave={() => void handleSave()}
+            />
+        }>
+            {message && <AdminAlert tone="warning" onDismiss={() => setMessage("")}>{message}</AdminAlert>}
+            <section>
+                <h3 className="mb-3 font-semibold">Showing now ({selectedImages.length} of {MAX_IMAGES})</h3>
+                {selectedImages.length === 0 ? (
+                    <p className="rounded-lg border-2 border-dashed border-line-strong py-8 text-center text-soft">No photos yet. Add some below.</p>
+                ) : (
+                    <SortableList items={selectedImages} getId={imageUrl => imageUrl} getLabel={imageUrl => `photo ${selectedImages.indexOf(imageUrl) + 1}`} onReorder={setSelectedImages} disabled={saving} strategy="grid" ariaLabel="Rotating photos order" className="grid grid-cols-2 gap-3 sm:grid-cols-3" itemClassName={(_, __, dragging) => `relative aspect-square overflow-hidden rounded-md bg-fill ${dragging ? "opacity-60" : ""}`}>
+                        {(imageUrl, index) => (<>
+                            <img src={toProxyUrl(imageUrl)} alt={`Rotating photo ${index + 1}`} className="size-full object-cover" />
+                            <GalleryHandle className="absolute left-2 top-2" />
+                            <button
+                                type="button"
+                                onClick={() => handleRemove(index)}
+                                disabled={saving || selectedImages.length <= MIN_IMAGES}
+                                title={selectedImages.length <= MIN_IMAGES ? `Keep at least ${MIN_IMAGES} photos` : "Take out of rotation"}
+                                aria-label={`Take photo ${index + 1} out of rotation`}
+                                className={`absolute right-2 top-2 ${galleryRoundButton}`}
+                            >
+                                <X className="size-4" aria-hidden="true" />
+                            </button>
+                            <span className="absolute bottom-2 left-2 rounded-full bg-neutral-900 px-2.5 py-0.5 text-xs font-semibold text-white">{index + 1}</span>
+                        </>)}
+                    </SortableList>
+                )}
+                {selectedImages.length === MIN_IMAGES && <p className="mt-2 text-soft">Keep at least {MIN_IMAGES} photos. Add another before taking one out.</p>}
+            </section>
 
-                {/* Selected Images Grid */}
-                <div className="p-6 overflow-y-auto flex-1">
-                    <p aria-live="polite" className="mb-3 min-h-5 text-sm text-amber-800">{message}</p>
-                    <div className="mb-6">
-                        <h4 className="text-sm font-medium text-neutral-700 mb-4">
-                            Selected Images ({selectedImages.length})
-                        </h4>
-                        
-                        {selectedImages.length === 0 ? (
-                            <div className="text-center py-12 border-2 border-dashed border-neutral-300 rounded-lg">
-                                <p className="text-neutral-500 mb-4">No images selected</p>
-                                <button
-                                    onClick={() => setShowImagePicker(true)}
-                                    className="px-4 py-2 bg-neutral-900 text-white rounded-sm hover:bg-neutral-800"
-                                >
-                                    Add Images
-                                </button>
+            <section className="space-y-4 border-t border-line pt-5">
+                <h3 className="font-semibold">{full ? `You have ${MAX_IMAGES}, the most allowed. Take one out to add another.` : "Add photos"}</h3>
+                {!full && <>
+                    <ImageUploader
+                        categoryId={category.id}
+                        onBusyChange={setUploading}
+                        onChange={(imageUrl) => {
+                            setUploadedImageUrls((current) => [...current, imageUrl]);
+                            if (selectedImages.length < MAX_IMAGES) {
+                                setSelectedImages((current) => [...current, imageUrl]);
+                                notify("Photo added. Save to show it.");
+                            } else {
+                                setMessage("Photo uploaded. Take one out before adding it.");
+                            }
+                        }}
+                    />
+                    {availableImages.length === 0 ? (
+                        <p className="text-soft">All photos from this category are already showing.</p>
+                    ) : (
+                        <div>
+                            <p className="mb-2 text-soft">Or tap one of this category&apos;s photos</p>
+                            <div className="grid grid-cols-3 gap-2 p-0.5 sm:grid-cols-6">
+                                {availableImages.map((imageUrl, index) => (
+                                    <button key={imageUrl} type="button" disabled={saving || uploading} onClick={() => handleAddImage(imageUrl)} aria-label={`Add category photo ${index + 1}`} className="aspect-square overflow-hidden rounded-md bg-fill hover:ring-2 hover:ring-ink disabled:opacity-50">
+                                        <img src={toProxyUrl(imageUrl)} alt="" loading="lazy" className="size-full object-cover" />
+                                    </button>
+                                ))}
                             </div>
-                        ) : (
-                            <SortableList items={selectedImages} getId={imageUrl => imageUrl} getLabel={() => "Image"} onReorder={setSelectedImages} strategy="grid" ariaLabel="Flipping images order" className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 lg:gap-4" itemClassName={(_, __, dragging) => `relative group border-2 rounded-lg overflow-hidden transition-all ${dragging ? 'border-neutral-900 opacity-50' : 'border-neutral-200 hover:border-neutral-400'}`}>
-                                {(imageUrl, index) => (<>
-                                        {/* Drag Handle */}
-                                        <SortableHandle className="absolute left-2 top-2 z-10 flex h-10 w-10 items-center justify-center bg-white shadow-sm" />
-
-                                        {/* Order Badge */}
-                                        <div className="absolute top-2 right-2 z-10 bg-neutral-900 text-white text-xs font-semibold rounded-full h-6 w-6 flex items-center justify-center">
-                                            {index + 1}
-                                        </div>
-
-                                        {/* Image */}
-                                        <div className="aspect-square bg-neutral-100">
-                                            <img
-                                                src={toProxyUrl(imageUrl)}
-                                                alt={`Image ${index + 1}`}
-                                                className="w-full h-full object-cover"
-                                            />
-                                        </div>
-
-                                        {/* Delete Button */}
-                                        <button
-                                            onClick={() => handleRemove(index)}
-                                            disabled={selectedImages.length <= MIN_IMAGES}
-                                            className={`absolute bottom-2 right-2 p-2 rounded-full transition-all opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 ${
-                                                selectedImages.length <= MIN_IMAGES
-                                                    ? 'bg-neutral-300 cursor-not-allowed'
-                                                    : 'bg-red-600 hover:bg-red-700 text-white'
-                                            }`}
-                                            title={selectedImages.length <= MIN_IMAGES ? `Minimum ${MIN_IMAGES} images required` : 'Remove'}
-                                            aria-label={`Remove image ${index + 1}`}
-                                        >
-                                            <EllipsisVertical className="h-4 w-4" />
-                                        </button>
-                                </>)}
-                            </SortableList>
-                        )}
-                    </div>
-
-                    {/* Add Image Button */}
-                    {selectedImages.length < MAX_IMAGES && (
-                        <button
-                            onClick={() => setShowImagePicker(true)}
-                            className="w-full py-3 border-2 border-dashed border-neutral-300 rounded-lg hover:border-neutral-400 transition-colors flex items-center justify-center gap-2 text-neutral-600 hover:text-neutral-900"
-                        >
-                            <Plus className="h-5 w-5" />
-                            Add Image ({selectedImages.length}/{MAX_IMAGES})
-                        </button>
-                    )}
-
-                    {/* Image Picker */}
-                    {showImagePicker && (
-                        <div className="mt-6 border-t border-neutral-200 pt-6">
-                            <div className="flex items-center justify-between mb-4">
-                                <h4 className="text-sm font-medium text-neutral-700">
-                                    Select from Category Photos ({availableImages.length} available)
-                                </h4>
-                                <button
-                                    onClick={() => setShowImagePicker(false)}
-                                    className="text-sm text-neutral-600 hover:text-neutral-900"
-                                >
-                                    Cancel
-                                </button>
-                            </div>
-                            <div className="mb-5">
-                                <ImageUploader
-                                    categoryId={category.id}
-                                    onChange={(imageUrl) => {
-                                        setUploadedImageUrls((current) => [...current, imageUrl]);
-                                        if (selectedImages.length < MAX_IMAGES) {
-                                            setSelectedImages((current) => [...current, imageUrl]);
-                                            setShowImagePicker(false);
-                                            setMessage("Image uploaded and added.");
-                                        } else {
-                                            setMessage("Image uploaded. Remove a selected image before adding it.");
-                                        }
-                                    }}
-                                />
-                            </div>
-                            
-                            {availableImages.length === 0 ? (
-                                <p className="text-center py-8 text-neutral-500">
-                                    All images from this category are already selected
-                                </p>
-                            ) : (
-                                <div className="grid max-h-64 grid-cols-2 gap-3 overflow-y-auto min-[420px]:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-                                    {availableImages.map((imageUrl) => (
-                                        <button
-                                            key={imageUrl}
-                                            onClick={() => handleAddImage(imageUrl)}
-                                            className="aspect-square bg-neutral-100 rounded-lg overflow-hidden hover:ring-2 hover:ring-neutral-900 transition-all"
-                                        >
-                                            <img
-                                                src={toProxyUrl(imageUrl)}
-                                                alt="Category image"
-                                                className="w-full h-full object-cover"
-                                            />
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
                         </div>
                     )}
-                </div>
-
-                {/* Gallery keeps its original local footer behavior. */}
-                <div className="p-6 border-t border-neutral-200 flex items-center justify-between bg-neutral-50 shrink-0">
-                    <div className="text-sm text-neutral-600">
-                        {selectedImages.length < MIN_IMAGES && (
-                            <span className="text-red-600 font-medium">
-                                ⚠️ Select at least {MIN_IMAGES} images
-                            </span>
-                        )}
-                    </div>
-                    <div className="flex gap-3">
-                        <button
-                            onClick={onClose}
-                            className="px-4 py-2 border border-neutral-300 text-neutral-700 rounded-sm hover:bg-neutral-100 transition-colors"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            onClick={handleSave}
-                            disabled={selectedImages.length < MIN_IMAGES || saving}
-                            className="px-4 py-2 bg-neutral-900 text-white rounded-sm hover:bg-neutral-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                        >
-                            {saving ? 'Saving...' : 'Save Changes'}
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
+                </>}
+            </section>
+        </AdminDialog>
     );
 }

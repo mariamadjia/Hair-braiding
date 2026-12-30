@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { Edit } from "lucide-react";
 import { useReducedMotion } from "framer-motion";
 import { galleryApi, GalleryImage } from '@/lib/api/gallery';
 import { API_BASE_URL } from '@/lib/config/api';
@@ -13,8 +12,9 @@ import {
   getDisplayImages,
   saveCategoryFlippingImages,
 } from "@/lib/api/categoryDisplayPhotos";
-import { SortableHandle, SortableList } from "@/components/sortable/SortableList";
-import { AdminAlert, AdminEmptyState, AdminPage, AdminPageHeader } from "@/components/admin/AdminUI";
+import { SortableList } from "@/components/sortable/SortableList";
+import { AdminButton, AdminEmptyState, AdminLoadError, AdminLoading, AdminPage, AdminPageHeader, notify } from "@/components/admin/AdminUI";
+import { galleryDarkButton, GalleryHandle } from "./gallery-ui";
 
 interface Category {
     id: number;
@@ -42,7 +42,6 @@ export function GalleryAdminNew() {
     const [selectedCategoryImages, setSelectedCategoryImages] = useState<GalleryImage[]>([]);
     const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
     const [loadError, setLoadError] = useState("");
-    const [statusMessage, setStatusMessage] = useState("");
     const orderBeforeDrag = useRef<Category[]>([]);
     const rotationTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
     const reduceMotion = useReducedMotion();
@@ -94,7 +93,7 @@ export function GalleryAdminNew() {
         } catch (error) {
             console.error("Failed to load Admin Gallery:", error);
             setCategories([]);
-            setLoadError("Gallery data could not be loaded. Nothing has been deleted.");
+            setLoadError("The gallery could not be loaded. Nothing has been deleted.");
         } finally {
             setLoading(false);
         }
@@ -146,9 +145,10 @@ export function GalleryAdminNew() {
 
             setFlippingModalOpen(false);
             setSelectedCategoryForFlipping(null);
+            notify("Saved");
         } catch (error) {
             console.error("Failed to save flipping images:", error);
-            alert("Failed to save flipping images. Please try again.");
+            throw error;
         }
     };
 
@@ -177,11 +177,11 @@ export function GalleryAdminNew() {
 
         try {
             await saveCategoryOrder(categories);
-            setStatusMessage("Gallery order saved.");
+            notify("Order saved.");
         } catch (error) {
             console.error('Failed to update order:', error);
             setCategories(orderBeforeDrag.current);
-            setStatusMessage("Gallery order could not be saved. The previous order was restored.");
+            notify("The order could not be saved, so the old order is back.", "error");
         }
     };
 
@@ -204,11 +204,11 @@ export function GalleryAdminNew() {
         setCategories(next);
         try {
             await saveCategoryOrder(next);
-            setStatusMessage("Gallery order saved.");
+            notify("Order saved.");
         } catch (error) {
             console.error("Failed to update order:", error);
             setCategories(previous);
-            setStatusMessage("Gallery order could not be saved. The previous order was restored.");
+            notify("The order could not be saved, so the old order is back.", "error");
         }
     };
 
@@ -221,10 +221,10 @@ export function GalleryAdminNew() {
         setCategories(next);
         try {
             await saveCategoryOrder(next);
-            setStatusMessage(`${next[target].name} moved ${direction < 0 ? 'up' : 'down'}.`);
+            notify(`${next[target].name} moved ${direction < 0 ? 'up' : 'down'}.`);
         } catch {
             setCategories(previous);
-            setStatusMessage("The order could not be saved. The previous order was restored.");
+            notify("The order could not be saved, so the old order is back.", "error");
         }
     };
 
@@ -262,107 +262,62 @@ export function GalleryAdminNew() {
         };
     }, [categories, reduceMotion]);
 
-    if (loading) {
-        return (
-            <div className="flex min-h-64 items-center justify-center bg-neutral-50 dark:bg-neutral-900">
-                <div className="text-neutral-500 dark:text-neutral-400">Loading gallery...</div>
-            </div>
-        );
-    }
+    // Reloading after a save keeps the page and its open window in place.
+    if (loading && categories.length === 0) return <AdminLoading label="Loading gallery…" />;
 
     return (
-        <div className="h-full overflow-y-auto bg-neutral-50 dark:bg-neutral-900">
+        <>
             <AdminPage>
-                <AdminPageHeader title="Gallery" description={`${categories.length} ${categories.length === 1 ? "category" : "categories"}. Choose rotating images and arrange how categories appear publicly.`} />
-                <div aria-live="polite" className="mb-5">
-                    {loadError && <AdminAlert tone="error" action={<button type="button" onClick={loadData} className="font-semibold underline">Retry</button>}>{loadError}</AdminAlert>}
-                    {statusMessage && <p className="mt-2 text-sm text-neutral-600">{statusMessage}</p>}
-                </div>
-                <SortableList items={categories} getId={category => category.id} getLabel={category => category.name} onReorder={reorderCategories} strategy="grid" ariaLabel="Gallery category order" className="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-2 xl:grid-cols-3 xl:gap-8" itemClassName="group relative">
+                <AdminPageHeader title="Gallery" description={`${categories.length} ${categories.length === 1 ? "category" : "categories"}, in the order customers see them.`} />
+                {loadError && <AdminLoadError onRetry={() => void loadData()}>{loadError}</AdminLoadError>}
+                <SortableList items={categories} getId={category => category.id} getLabel={category => category.name} onReorder={reorderCategories} strategy="grid" ariaLabel="Gallery category order" className="grid grid-cols-2 gap-x-3 gap-y-7 md:gap-x-7 md:gap-y-9 xl:grid-cols-3" itemClassName={(_, __, dragging) => `group relative flex min-w-0 flex-col ${dragging ? "opacity-60" : ""}`}>
                     {(category) => {
-                        const categoryImages = getCategoryImages(category.id);
-                        const isEditing = editingCategory === category.id;
-                        
                         // Get current rotating image
-                        const cardImageIndex = Math.min(cardImageIndexes[category.id] || 0, Math.max(0, (category.images?.length || 1) - 1));
-                        const currentImage = category.images && category.images.length > 0 
-                            ? category.images[cardImageIndex] 
-                            : category.image;
+                        const photoCount = category.images?.length ?? 0;
+                        const cardImageIndex = Math.min(cardImageIndexes[category.id] || 0, Math.max(0, (photoCount || 1) - 1));
+                        const currentImage = photoCount > 0 ? category.images![cardImageIndex] : category.image;
+                        const openStyles = () => router.push(`/admin/gallery/${category.slug}`);
 
-                        return (
-                            <div className="contents">
-                                {/* Edit Button */}
-                                <div className="absolute top-4 right-4 z-10 flex gap-1">
-                                    <SortableHandle className="flex h-10 w-10 items-center justify-center bg-white shadow" />
-                                    <button
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            handleOpenFlippingModal(category);
+                        return (<>
+                            <GalleryHandle className="absolute right-3 top-3 z-10 md:right-6 md:top-6" />
+
+                            {/* Framed like the public gallery */}
+                            <button type="button" aria-label={`Open ${category.name} styles`} onClick={openStyles} className="block w-full border-2 border-black bg-surface p-1.5 transition-colors hover:border-neutral-600 md:p-3.5 dark:border-neutral-600 dark:hover:border-neutral-400">
+                                <span className="block aspect-[4/5] overflow-hidden bg-fill" style={{ perspective: '1000px' }}>
+                                    <span
+                                        className="block size-full transition-transform duration-600"
+                                        style={{
+                                            transformStyle: 'preserve-3d',
+                                            transform: isFlipping[category.id] ? 'rotateY(90deg)' : 'rotateY(0deg)',
                                         }}
-                                        className="p-2 rounded-full shadow-lg transition-colors bg-white dark:bg-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-600"
-                                        title="Edit flipping images"
-                                        aria-label={`Edit ${category.name} rotating images`}
                                     >
-                                        <Edit className="h-4 w-4" />
-                                    </button>
-                                </div>
+                                        {currentImage ? (
+                                            <img
+                                                src={currentImage}
+                                                alt=""
+                                                loading="lazy"
+                                                decoding="async"
+                                                className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
+                                                style={{ backfaceVisibility: 'hidden' }}
+                                            />
+                                        ) : (
+                                            <span className="grid size-full place-items-center text-soft">No photos</span>
+                                        )}
+                                    </span>
+                                </span>
+                            </button>
 
-                                {/* Image Container with Border (Same as Public Gallery) */}
-                                <div 
-                                    className="border-2 border-black dark:border-neutral-600 p-4 mb-3 hover:border-neutral-600 dark:hover:border-neutral-400 transition-colors relative overflow-hidden"
-                                    onClick={() => router.push(`/admin/gallery/${category.slug}`)}
-                                >
-                                    <div 
-                                        className="aspect-[4/5] bg-neutral-200 overflow-hidden relative"
-                                        style={{ perspective: '1000px' }}
-                                    >
-                                        <div
-                                            className="w-full h-full transition-transform duration-600"
-                                            style={{
-                                                transformStyle: 'preserve-3d',
-                                                transform: isFlipping[category.id] ? 'rotateY(90deg)' : 'rotateY(0deg)',
-                                            }}
-                                        >
-                                            {currentImage ? (
-                                                <img
-                                                    src={currentImage}
-                                                    alt={category.name}
-                                                    loading="lazy"
-                                                    decoding="async"
-                                                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                                                    style={{ backfaceVisibility: 'hidden' }}
-                                                />
-                                            ) : (
-                                                <div className="w-full h-full flex items-center justify-center text-neutral-400">
-                                                    No images
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Category Info (Same as Public Gallery) */}
-                                <div className="text-center">
-                                    <h3 className="text-sm font-bold uppercase tracking-[0.2em] mb-4 text-neutral-900 dark:text-white">
-                                        {category.name}
-                                    </h3>
-                                    
-                                    <button
-                                        onMouseEnter={() => {
-                                            router.prefetch(`/admin/gallery/${category.slug}`);
-                                        }}
-                                        onClick={() => router.push(`/admin/gallery/${category.slug}`)}
-                                        className="inline-block px-6 py-2.5 bg-neutral-900 text-white text-xs uppercase tracking-[0.15em] font-semibold hover:bg-neutral-800 transition-all"
-                                    >
-                                        Explore
-                                    </button>
-                                </div>
+                            <h2 className="mt-3 text-center text-xs font-bold uppercase tracking-[0.08em] [overflow-wrap:anywhere] md:text-sm md:tracking-[0.2em]">{category.name}</h2>
+                            <p className={`mb-3 mt-0.5 text-center ${photoCount < 2 ? "font-medium text-warning" : "text-soft"}`}>{photoCount < 2 ? "Needs 2 rotating photos" : `${photoCount} rotating photos`}</p>
+                            <div className="mt-auto grid gap-2">
+                                <AdminButton type="button" onMouseEnter={() => router.prefetch(`/admin/gallery/${category.slug}`)} onClick={openStyles} className={galleryDarkButton}>Open styles</AdminButton>
+                                <AdminButton type="button" aria-label={`Edit rotating photos for ${category.name}`} onClick={() => void handleOpenFlippingModal(category)} className="px-1">Edit rotating photos</AdminButton>
                             </div>
-                        );
+                        </>);
                     }}
                 </SortableList>
                 {!loadError && categories.length === 0 && (
-                    <AdminEmptyState title="No gallery categories yet" description="Create a service category first, then return here to choose its gallery photos." />
+                    <AdminEmptyState title="No gallery categories yet" description="Add a category in Services first, then come back to choose its photos." />
                 )}
             </AdminPage>
 
@@ -388,7 +343,7 @@ export function GalleryAdminNew() {
                     onSave={handleSaveFlippingImages}
                 />
             )}
-        </div>
+        </>
     );
 }
 
