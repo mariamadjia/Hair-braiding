@@ -1,15 +1,15 @@
 "use client";
-import {FormEvent,useEffect,useMemo,useState} from "react";
+import {FormEvent,useEffect,useState} from "react";
 import {authApi} from "@/lib/api/auth";import {API_BASE_URL} from "@/lib/config/api";import {getAuthToken} from "@/lib/utils/auth";
 import StaffMonthlyCalendar from "@/components/StaffMonthlyCalendar";
 import {CalendarDays,LogOut,Plus,Repeat2,Trash2} from "lucide-react";
 import {AuthLayout} from "@/app/admin/components/AuthLayout";
 import {AdminAlert,AdminButton,AdminCard,AdminCardHeader,AdminDialog,AdminEmptyState,AdminField,AdminIconButton,AdminLoading,AdminPage,AdminPageHeader,AdminPasswordInput,AdminStat,AdminTabs,RequiredNote,StatusBadge,confirmAction} from "@/components/admin/AdminUI";
-import {formatSalonDate,formatSalonDateTime,formatSalonTime} from "@/lib/admin-format";
-type Window={dayOfWeek:number;startTime:string;endTime:string};type Off={id:number;startsAt:string;endsAt:string;note?:string};type Override={id:number;date:string;available:boolean;startTime?:string;endTime?:string;note?:string};type Profile={firstName:string;lastName:string;email:string;availability:Window[];timeOff:Off[];dateOverrides:Override[]};type Appt={id:number;appointmentDateTime:string;customer:{firstName:string;lastName:string};service?:{name:string};selectedService?:string;status:string};
+import {formatSalonDate,formatSalonDateTime,formatSalonTime,salonNow} from "@/lib/admin-format";
+import {summarize} from "@/lib/staff-appointments";
+type Window={dayOfWeek:number;startTime:string;endTime:string};type Off={id:number;startsAt:string;endsAt:string;note?:string};type Override={id:number;date:string;available:boolean;startTime?:string;endTime?:string;note?:string};type Profile={firstName:string;lastName:string;email:string;availability:Window[];timeOff:Off[];dateOverrides:Override[]};type Appt={id:number;appointmentDateTime:string;appointmentEndDateTime?:string|null;durationMinutes?:number|null;customer:{firstName:string;lastName:string};service?:{name:string};selectedService?:string;status:string};
 const DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
 const call=async<T,>(path:string,options:RequestInit={})=>{const token=getAuthToken(),res=await fetch(`${API_BASE_URL}${path}`,{...options,headers:{"Content-Type":"application/json",...(token?{Authorization:`Bearer ${token}`}:{ }),...options.headers}}),body=await res.json().catch(()=>null);if(!res.ok)throw new Error(body?.error||body?.message||"Something went wrong. Try again.");return body as T};
-const date=(v:string)=>new Date(v.endsWith("Z")?v:`${v}Z`);
 export default function StaffPage(){
  const[checking,setChecking]=useState(true),[signedIn,setSignedIn]=useState(false),[email,setEmail]=useState(""),[password,setPassword]=useState(""),[error,setError]=useState(""),[notice,setNotice]=useState(""),[saving,setSaving]=useState(false),[offOpen,setOffOpen]=useState(false),[view,setView]=useState<"weekly"|"monthly">("weekly");const[profile,setProfile]=useState<Profile|null>(null),[appointments,setAppointments]=useState<Appt[]>([]),[windows,setWindows]=useState<Window[]>([]),[absence,setAbsence]=useState({startsAt:"",endsAt:"",note:""});
  const load=async()=>{const[p,a]=await Promise.all([call<Profile>("/api/staff/me"),call<Appt[]>("/api/staff/me/appointments")]);setProfile(p);setWindows(p.availability);setAppointments(a)};
@@ -21,7 +21,7 @@ export default function StaffPage(){
  const save=async()=>{setSaving(true);setError("");setNotice("");try{const p=await call<Profile>("/api/staff/me/availability",{method:"PUT",body:JSON.stringify({windows})});setProfile(p);setWindows(p.availability);setNotice("Availability saved.")}catch(e){setError(e instanceof Error?e.message:"Your changes could not be saved. Try again.") }finally{setSaving(false)}};
  const addOff=async(e:FormEvent)=>{e.preventDefault();setSaving(true);try{setProfile(await call<Profile>("/api/staff/me/time-off",{method:"POST",body:JSON.stringify(absence)}));setAbsence({startsAt:"",endsAt:"",note:""});setOffOpen(false);setNotice("Time off added.")}catch(e){setError(e instanceof Error?e.message:"Your changes could not be saved. Try again.") }finally{setSaving(false)}};
  const deleteOff=async(id:number)=>{if(!(await confirmAction({title:"Remove this time off?",description:"You will be available again on these dates.",confirmLabel:"Remove",danger:true})))return;setError("");setNotice("");try{setProfile(await call<Profile>(`/api/staff/me/time-off/${id}`,{method:"DELETE"}));setNotice("Time off removed.")}catch(e){setError(e instanceof Error?e.message:"Time off could not be removed.")}};
- const summary=useMemo(()=>{const now=new Date(),end=new Date(now);end.setDate(now.getDate()+7);const list=appointments.filter(a=>date(a.appointmentDateTime)>=now);return{today:list.filter(a=>date(a.appointmentDateTime).toDateString()===now.toDateString()).length,week:list.filter(a=>date(a.appointmentDateTime)<=end).length,next:list[0],list:list.slice(0,4)}},[appointments]);
+ const summary=summarize(appointments,salonNow());
  if(checking)return <AdminLoading className="min-h-dvh"/>;
  if(!signedIn)return <AuthLayout title="Employee sign in" description="See your appointments and set your hours.">
   {error&&<AdminAlert tone="error">{error}</AdminAlert>}
@@ -55,7 +55,7 @@ export default function StaffPage(){
     <div className="space-y-5">
      <AdminCard>
       <AdminCardHeader title="Upcoming appointments"/>
-      {summary.list.length?<ul className="divide-y divide-line">{summary.list.map(a=><li key={a.id} className="flex items-start justify-between gap-3 px-4 py-3 sm:px-5"><div className="min-w-0"><p className="truncate font-medium">{a.service?.name||a.selectedService||"Appointment"}</p><p className="text-soft">{a.customer.firstName} {a.customer.lastName}</p><p className="admin-meta mt-0.5">{formatSalonDateTime(a.appointmentDateTime)}</p></div><StatusBadge status={a.status}/></li>)}</ul>:<AdminEmptyState title="No upcoming appointments" description="Appointments assigned to you will appear here."/>}
+      {summary.list.length?<ul className="divide-y divide-line">{summary.list.slice(0,4).map(a=><li key={a.id} className="flex items-start justify-between gap-3 px-4 py-3 sm:px-5"><div className="min-w-0"><p className="truncate font-medium">{a.service?.name||a.selectedService||"Appointment"}</p><p className="text-soft">{a.customer.firstName} {a.customer.lastName}</p><p className="admin-meta mt-0.5">{formatSalonDateTime(a.appointmentDateTime)}</p></div><StatusBadge status={a.status}/></li>)}</ul>:<AdminEmptyState title="No upcoming appointments" description="Appointments assigned to you will appear here."/>}
      </AdminCard>
      <AdminCard>
       <AdminCardHeader title="Time off" description="Dates when you cannot work." actions={<AdminButton onClick={()=>{setError("");setOffOpen(true)}}><Plus/>Add time off</AdminButton>}/>

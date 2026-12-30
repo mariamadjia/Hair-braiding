@@ -68,6 +68,9 @@ export const smsLink = (phone: string) => `sms:${phone.replace(/[^+\d]/g, "")}`;
 /** Today at the salon, written like the start of a salon time: "2026-12-31". */
 export const salonToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
 
+/** The time at the salon right now, written like a salon time: "2026-12-31T09:00". */
+export const salonNow = () => new Date().toLocaleString("sv-SE", { timeZone: "America/Chicago", dateStyle: "short", timeStyle: "short" }).replace(" ", "T");
+
 /** "Dec 31, 2026" */
 export const formatSalonDate = (value?: string | null) => show(value, { month: "short", day: "numeric", year: "numeric" });
 /** "9:00 AM" */
