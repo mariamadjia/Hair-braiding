@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent, type InputHTMLAttributes } from "react";
 import { Check, ChevronLeft } from "lucide-react";
-import { AdminAlert, AdminButton, AdminDialog, AdminField, AdminLoadError, AdminLoading, AdminMenu, AdminMenuItem, AdminSegmented, AdminSums, RequiredNote, confirmAction } from "@/components/admin/AdminUI";
+import { AdminAlert, AdminButton, AdminDialog, AdminField, AdminLoadError, AdminLoading, AdminMenu, AdminMenuItem, AdminSegmented, AdminSums, RequiredMark, RequiredNote, confirmAction } from "@/components/admin/AdminUI";
 import { formatCents as money, formatSalonDateTime, statusLabel } from "@/lib/admin-format";
 import { braiderToSend, toCents, type BraiderAnswer } from "@/lib/checkout";
 import { formatServerTime } from "@/lib/server-time";
@@ -168,6 +168,8 @@ export default function AppointmentCheckoutDialog({ appointmentId, onClose, onCh
     {open && <AdminMenuItem danger onClick={onCancel}>Cancel appointment</AdminMenuItem>}
   </AdminMenu>;
 
+  // Visits finished before these were asked for have neither.
+  const notFilled = <span className="text-error">Not filled in</span>;
   const part = "min-w-0 space-y-4 rounded-lg border border-line p-4";
   return <AdminDialog size={open && view === "CHECKOUT" ? "lg" : "md"} busy={busy} onClose={onClose} actions={menu} footer={footer} bodyClassName="space-y-4"
     title={view === "REFUND" ? "Record refund" : view === "POLICY" ? "Policy they accepted" : checkout?.customerName ?? "Checkout"}
@@ -192,8 +194,8 @@ export default function AppointmentCheckoutDialog({ appointmentId, onClose, onCh
 
           <section className={part} aria-label="Braider gets">
             <h3 className="font-semibold">Braider gets</h3>
-            {choosing ? <AdminField label="Who braided the hair?" error={braider.choice !== "other" && problems.who}>
-              <select className="admin-input" aria-invalid={Boolean(problems.who) && braider.choice !== "other"} value={braider.choice} onChange={event => setBraider({ ...braider, choice: event.target.value })}>
+            {choosing ? <AdminField label="Who braided the hair?" required error={braider.choice !== "other" && problems.who}>
+              <select className="admin-input" aria-required aria-invalid={Boolean(problems.who) && braider.choice !== "other"} value={braider.choice} onChange={event => setBraider({ ...braider, choice: event.target.value })}>
                 <option value="">Choose</option>
                 {checkout.assignedStaffId && !braiders?.some(({ choice }) => choice === choiceOf(checkout)) && <option value={choiceOf(checkout)}>{doneBy({ assignedStaffName: checkout.braiderName ?? undefined })}</option>}
                 {braiders?.map(({ choice, name }) => <option key={choice} value={choice}>{name}</option>)}
@@ -204,8 +206,8 @@ export default function AppointmentCheckoutDialog({ appointmentId, onClose, onCh
               <button type="button" onClick={() => setChoosing(true)} aria-label="Change who braided the hair" className="admin-text-action -my-2 text-sm">Change</button>
             </div>}
             {choosing && !braiders && <p className="admin-helper">Employees could not be loaded. Choose “Someone else” and type the name, or close and try again.</p>}
-            {choosing && braider.choice === "other" && <AdminField label="Their name" error={problems.who}><input className="admin-input" maxLength={100} aria-invalid={Boolean(problems.who)} value={braider.name} onChange={event => setBraider({ ...braider, name: event.target.value })} /></AdminField>}
-            <MoneyLine label="Braider’s pay" value={braider.pay} error={problems.pay} onChange={event => setBraider({ ...braider, pay: digits(event.target.value) })} />
+            {choosing && braider.choice === "other" && <AdminField label="Their name" required error={problems.who}><input className="admin-input" maxLength={100} aria-required aria-invalid={Boolean(problems.who)} value={braider.name} onChange={event => setBraider({ ...braider, name: event.target.value })} /></AdminField>}
+            <MoneyLine label="Braider’s pay" aria-required value={braider.pay} error={problems.pay} onChange={event => setBraider({ ...braider, pay: digits(event.target.value) })} />
           </section>
         </div>
 
@@ -237,11 +239,11 @@ export default function AppointmentCheckoutDialog({ appointmentId, onClose, onCh
           checkout.depositCreditCents > 0 && ["Deposit paid", `−${short(checkout.depositCreditCents)}`],
           checkout.tipCents > 0 && ["Tip", short(checkout.tipCents)],
         ]} total={payment && ["Paid at checkout", short(checkout.amountPaidCents)]} />
-        {(checkout.amountRefundedCents > 0 || checkout.braiderName || checkout.braiderPayCents != null) && <AdminSums className="border-t border-line pt-3" rows={[
+        <AdminSums className="border-t border-line pt-3" rows={[
           checkout.amountRefundedCents > 0 && ["Refunded", short(checkout.amountRefundedCents)],
-          Boolean(checkout.braiderName) && ["Braided by", doneBy({ assignedStaffName: checkout.braiderName ?? undefined })],
-          checkout.braiderPayCents != null && ["Braider’s pay", short(checkout.braiderPayCents)],
-        ]} />}
+          ["Braided by", doneBy({ assignedStaffName: checkout.braiderName ?? undefined }) || notFilled],
+          ["Braider’s pay", checkout.braiderPayCents != null ? short(checkout.braiderPayCents) : notFilled],
+        ]} />
         {payment && <div className="flex flex-wrap justify-center gap-2">
           <AdminButton type="button" disabled={busy} onClick={() => void sendReceipt()}>Send receipt</AdminButton>
           {refundable > 0 && <AdminButton type="button" disabled={busy} onClick={() => { setRefundAmount((refundable / 100).toFixed(2)); setRefundReason(""); setError(""); setNotice(""); setView("REFUND"); }}>Record refund</AdminButton>}
@@ -272,7 +274,7 @@ export default function AppointmentCheckoutDialog({ appointmentId, onClose, onCh
 /** A dollar amount on one line, with its label on the left. */
 function MoneyLine({ label, error, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string }) {
   return <div>
-    <label className="flex items-center justify-between gap-3"><span className="font-medium">{label}</span>
+    <label className="flex items-center justify-between gap-3"><span className="font-medium">{label}{props["aria-required"] && <RequiredMark />}</span>
       <span className="relative w-28 shrink-0"><span aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-soft">$</span><input inputMode="decimal" aria-invalid={Boolean(error)} className="admin-input pl-6 tabular-nums" {...props} /></span>
     </label>
     {error && <p role="alert" className="admin-field-error">{error}</p>}
