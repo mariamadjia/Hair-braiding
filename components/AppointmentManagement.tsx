@@ -6,7 +6,7 @@ import {
     AdminAlert, AdminBadge, AdminButton, AdminCard, AdminDetails, AdminDialog, AdminEmptyState, AdminField, AdminIconButton, AdminLine, AdminLoading, AdminMenu, AdminMenuItem, AdminPage, AdminPageHeader,
     AdminPagination, AdminRefresh, AdminSearch, AdminSegmented, AdminSums, AdminTabs, adminUi
 } from "@/components/admin/AdminUI";
-import { formatCents, formatMoney, formatSalonDateTime, formatSalonTime, humanize, paymentStatus, plural, statusLabel, updatedAt, type Tone } from "@/lib/admin-format";
+import { formatCents, formatMoney, formatSalonDateTime, formatSalonTime, humanize, paymentStatus, plural, salonNow as salonClock, statusLabel, updatedAt, type Tone } from "@/lib/admin-format";
 import { cardStatuses, hasNotificationIssue, hasPaymentIssue, rowStatuses } from "@/lib/appointment-status";
 import { usePhone } from "@/lib/use-phone";
 import { cn } from "@/lib/utils";
@@ -871,8 +871,9 @@ function AppointmentDialog({ appointment, statuses, today, waitingNote, onClose,
             const token=getAuthToken();
             const response=await fetch(`${API_BASE_URL}/api/admin/staff/appointments/${appointment.id}/assignment`, {method:"PUT",headers:{"Content-Type":"application/json",...(token?{Authorization:`Bearer ${token}`}:{})},body:JSON.stringify({staffId:assignedStaffId?Number(assignedStaffId):null})});
             const body=await response.json().catch(()=>null); if(!response.ok) throw new Error(body?.error||body?.message||"The employee could not be saved. Try again.");
+            const isNews=(appointment.assignedStaffId??null)!==(body.assignedStaffId??null)&&appointment.appointmentDateTime.slice(0,16)>salonClock();
             appointment.assignedStaffId=body.assignedStaffId; appointment.assignedStaffName=body.assignedStaffName;
-            setAssignmentMessage({ tone: "success", text: body.assignedStaffName ? `Assigned to ${body.assignedStaffName}.` : "No employee is assigned now." });
+            setAssignmentMessage({ tone: "success", text: body.assignedStaffName ? `Assigned to ${body.assignedStaffName}.${!isNews ? "" : appointment.status === "APPROVED" ? " They will get a message in a minute or two." : appointment.status === "PENDING" ? " They will get a message once it is approved." : ""}` : "No employee is assigned now." });
         } catch(reason) { setAssignmentMessage({ tone: "error", text: reason instanceof Error ? reason.message : "The employee could not be saved. Try again." }); }
         finally { setAssignmentLoading(false); }
     };

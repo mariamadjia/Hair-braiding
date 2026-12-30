@@ -17,6 +17,9 @@ const FEW_CHANGES = 8;
 const NEW_EMPLOYEE = { firstName: "", lastName: "", email: "", phone: "" };
 const time = (value: string) => formatSalonTime(`2000-01-01T${value}`);
 const hoursText = (hours: Hours[]) => hours.map(({ start, end }) => `${time(start)}–${time(end)}`).join(", ");
+const TEXTS_HINT = "They get a text and an email about their appointments. Ask them first if texts are OK.";
+/** The same numbers the salon can text: 10 digits, or with a country code. */
+const validPhone = (value: string) => { const digits = value.replace(/\D/g, ""); return digits.length === 10 || (digits.length === 11 && digits.startsWith("1")) || (value.trim().startsWith("+") && digits.length > 7); };
 const message = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
 
 /** What someone is doing today, in two short lines. */
@@ -53,6 +56,8 @@ function StaffDetails({ person, today, phone, onChanged, onClose }: { person: St
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [allChanges, setAllChanges] = useState(false);
+  const [newPhone, setNewPhone] = useState<string | null>(null);
+  const [phoneError, setPhoneError] = useState("");
   const name = `${person.firstName} ${person.lastName}`;
   const now = todayText(person, today);
   const changes = comingChanges(person, today);
@@ -67,6 +72,18 @@ function StaffDetails({ person, today, phone, onChanged, onClose }: { person: St
     } catch (e) { setError(message(e, "The employee could not be updated.")); } finally { setSaving(false); }
   };
 
+  const savePhone = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!validPhone(newPhone ?? "")) { setPhoneError("Enter a 10-digit phone number."); return; }
+    setSaving(true); setPhoneError("");
+    try {
+      await request(`/api/admin/staff/${person.id}`, { method: "PUT", body: JSON.stringify({ phone: newPhone?.trim() }) });
+      await onChanged();
+      setNewPhone(null);
+    } catch (e) { setPhoneError(message(e, "The phone number could not be saved.")); } finally { setSaving(false); }
+  };
+  const editPhone = () => { setPhoneError(""); setNewPhone(person.phone ?? ""); };
+
   return <AdminDialog drawer={!phone} size="md" title={name} busy={saving} onClose={onClose}>
     {person.status === "PENDING" || !person.active ? <p className="mb-1"><StaffBadge person={person} /></p> : null}
     <AdminLine icon={<Clock className="text-soft" aria-hidden="true" />}>
@@ -78,9 +95,17 @@ function StaffDetails({ person, today, phone, onChanged, onClose }: { person: St
         <p className="font-medium">
           <a href={`tel:${person.phone}`} className="inline-block hover:underline max-sm:-my-3 max-sm:py-3">{person.phone}</a>
           <a href={smsLink(person.phone)} aria-label={`Text ${name}`} className="admin-text-action -my-1.5 ml-2.5 text-sm font-normal max-sm:-my-3">Text</a>
+          {newPhone === null && <button type="button" onClick={editPhone} aria-label={`Change ${name}’s phone number`} className="admin-text-action -my-1.5 ml-2.5 text-sm font-normal max-sm:-my-3">Change</button>}
         </p>
         <p className="text-soft">{email}</p>
-      </> : <p className="font-medium">{email}</p>}
+      </> : <>
+        <p className="font-medium">{email}</p>
+        {newPhone === null && <p className="text-soft">No phone number, so they only get emails. <button type="button" onClick={editPhone} className="admin-text-action -my-1.5 text-sm font-normal max-sm:-my-3">Add one</button></p>}
+      </>}
+      {newPhone !== null && <form onSubmit={savePhone} className="mt-2 space-y-2">
+        <AdminField label="Phone" hint={TEXTS_HINT} error={phoneError || undefined}><input type="tel" autoComplete="off" autoFocus value={newPhone} onChange={event => setNewPhone(event.target.value)} className="admin-input" /></AdminField>
+        <div className="flex gap-2"><AdminButton type="button" disabled={saving} onClick={() => setNewPhone(null)}>Cancel</AdminButton><AdminButton type="submit" variant="primary" loading={saving}>Save</AdminButton></div>
+      </form>}
     </AdminLine>
 
     <section className="mt-2 border-t border-line pt-4">
@@ -175,7 +200,7 @@ export default function StaffManagement() {
       <AdminField label="First name" required><input required {...text("firstName")} /></AdminField>
       <AdminField label="Last name" required><input required {...text("lastName")} /></AdminField>
       <AdminField label="Email" required className="sm:col-span-2"><input required type="email" {...text("email")} /></AdminField>
-      <AdminField label="Phone" optional className="sm:col-span-2"><input type="tel" {...text("phone")} /></AdminField>
+      <AdminField label="Phone" optional hint={TEXTS_HINT} className="sm:col-span-2"><input type="tel" {...text("phone")} /></AdminField>
       <RequiredNote />
     </AdminDialog>}
   </AdminPage>;
