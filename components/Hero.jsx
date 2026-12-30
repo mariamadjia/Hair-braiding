@@ -14,7 +14,7 @@ const normalizeHeroImages = (images) => images.map((image) =>
     : { imageUrl: image.imageUrl, focalPosition: image.focalPosition || "center" }
 );
 
-export default function Hero({ videoSrc, useVideo, previewImages = /** @type {any} */ (null), initialImages = /** @type {any[]} */ (DEFAULT_HERO_IMAGES) }) {
+export default function Hero({ videoSrc, useVideo, previewImages = /** @type {any} */ (null), initialImages = /** @type {any[]} */ (DEFAULT_HERO_IMAGES), editButton = /** @type {any} */ (null) }) {
   const [images, setImages] = useState(normalizeHeroImages(previewImages || initialImages));
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [videoReady, setVideoReady] = useState(false);
@@ -160,6 +160,7 @@ export default function Hero({ videoSrc, useVideo, previewImages = /** @type {an
               <p className="text-neutral-500 text-sm">Loading...</p>
             </div>
           )}
+          {editButton && <div className="absolute inset-x-0 bottom-3 z-10 flex justify-center md:bottom-auto md:right-4 md:top-4 md:justify-end">{editButton}</div>}
         </div>
       </div>
       

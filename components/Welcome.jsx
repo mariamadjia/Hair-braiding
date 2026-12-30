@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Edit } from 'lucide-react';
 import LazyVideo from './LazyVideo';
 
 const defaultItems = [
@@ -33,7 +32,7 @@ const defaultItems = [
   }
 ];
 
-export default function Welcome({ items: propItems = defaultItems, editMode = false, onEditItem } = {}) {
+export default function Welcome({ items: propItems = /** @type {any[]} */ (defaultItems), editButton = /** @type {any} */ (null) } = {}) {
   const items = propItems;
   const reduceMotion = useReducedMotion();
 
@@ -63,14 +62,10 @@ export default function Welcome({ items: propItems = defaultItems, editMode = fa
                 viewport={{ once: true, amount: 0.3 }}
                 transition={{ duration: 0.8, delay: index * 0.35, ease: "easeOut" }}
               >
-                {editMode && (
-                  <button
-                    onClick={() => onEditItem && onEditItem(index)}
-                    className="absolute top-2 right-2 z-10 p-2 bg-neutral-900 text-white rounded-full shadow-lg hover:bg-neutral-800 transition-colors"
-                    title={`Edit ${item.label}`}
-                  >
-                    <Edit className="h-4 w-4" />
-                  </button>
+                {editButton && (
+                  <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex aspect-[3/5] items-end justify-center pb-3">
+                    <div className="pointer-events-auto">{editButton(index)}</div>
+                  </div>
                 )}
                 {item.link ? (
                   <Link href={item.link}>
@@ -146,18 +141,8 @@ export default function Welcome({ items: propItems = defaultItems, editMode = fa
           {items.map((item, index) => {
             const media = (
               <div className="relative aspect-[4/5] overflow-hidden bg-neutral-200">
-                {editMode && (
-                  <button
-                    onClick={(event) => {
-                      event.preventDefault();
-                      onEditItem && onEditItem(index);
-                    }}
-                    className="absolute right-2 top-2 z-10 rounded-full bg-neutral-900 p-2 text-white shadow-lg transition-colors hover:bg-neutral-800"
-                    title={`Edit ${item.label}`}
-                    aria-label={`Edit ${item.label}`}
-                  >
-                    <Edit className="h-4 w-4" />
-                  </button>
+                {editButton && (
+                  <div className="absolute inset-x-0 bottom-3 z-10 flex justify-center" onClick={(event) => event.preventDefault()}>{editButton(index)}</div>
                 )}
                 {item.type === 'video' ? (
                   <LazyVideo

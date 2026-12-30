@@ -457,15 +457,15 @@ export function AdminMessages() {
 
 /* ---------- Unsaved changes ---------- */
 
-export function AdminSaveBar({ saving, disabled = false, onSave, onDiscard, saveLabel = "Save changes", status = "Unsaved changes", error, className }: {
-  saving: boolean; disabled?: boolean; onSave: () => void; onDiscard?: () => void; saveLabel?: string; status?: ReactNode; error?: ReactNode; className?: string;
+export function AdminSaveBar({ saving, disabled = false, onSave, onDiscard, discardLabel = "Discard", saveLabel = "Save changes", status = "Unsaved changes", error, className }: {
+  saving: boolean; disabled?: boolean; onSave: () => void; onDiscard?: () => void; discardLabel?: string; saveLabel?: string; status?: ReactNode; error?: ReactNode; className?: string;
 }) {
   return (
     <div className={cn("admin-savebar", className)}>
       <div className="mx-auto flex max-w-7xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         {error ? <p role="alert" className="text-error">{error}</p> : <p className="font-medium">{status}</p>}
         <div className="flex gap-2 max-sm:*:flex-1">
-          {onDiscard && <AdminButton onClick={onDiscard} disabled={saving}>Discard</AdminButton>}
+          {onDiscard && <AdminButton onClick={onDiscard} disabled={saving}>{discardLabel}</AdminButton>}
           <AdminButton variant="primary" onClick={onSave} disabled={disabled} loading={saving}>{saving ? "Saving…" : saveLabel}</AdminButton>
         </div>
       </div>

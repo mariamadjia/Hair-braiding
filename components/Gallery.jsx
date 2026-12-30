@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useReducedMotion } from 'framer-motion';
 
-export default function Gallery({ previewCollections = /** @type {any} */ (null), interactive = true }) {
+export default function Gallery({ previewCollections = /** @type {any} */ (null), interactive = true, actions = /** @type {any} */ (null), editButton = /** @type {any} */ (null) }) {
   const router = useRouter();
   const [currentImageIndex, setCurrentImageIndex] = useState({});
   const [isFlipping, setIsFlipping] = useState({});
@@ -170,6 +170,8 @@ export default function Gallery({ previewCollections = /** @type {any} */ (null)
           </div>
         )}
 
+        {actions && <div className="-mt-6 mb-4 flex justify-center md:-mt-8 md:justify-end">{actions}</div>}
+
         {/* Gallery Grid */}
         <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-4 md:gap-6">
           {collections.map((item, index) => {
@@ -259,6 +261,7 @@ export default function Gallery({ previewCollections = /** @type {any} */ (null)
                         
                       </>
                     )}
+                    {editButton && <div className="absolute inset-x-0 bottom-3 z-10 flex justify-center">{editButton(index)}</div>}
                   </div>
                 </div>
 

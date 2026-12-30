@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import LazyVideo from './LazyVideo';
 
@@ -7,9 +8,11 @@ const FOOTER_VIDEO_POSTER = '/Footer/footer-poster.jpg';
 
 interface FooterProps {
   videoSrc?: string | null;
+  /** Admin preview: shown on top of the video. */
+  editButton?: ReactNode;
 }
 
-export default function Footer({ videoSrc = null }: FooterProps = {}) {
+export default function Footer({ videoSrc = null, editButton }: FooterProps = {}) {
   const reduceMotion = useReducedMotion();
   return (
     <footer className="bg-[#2C1810] text-white w-full">
@@ -21,7 +24,8 @@ export default function Footer({ videoSrc = null }: FooterProps = {}) {
             AH BRAIDING
           </h2>
 
-          <div className="aspect-[4/5] w-full overflow-hidden bg-[#21110b]">
+          <div className="relative aspect-[4/5] w-full overflow-hidden bg-[#21110b]">
+            {editButton && <div className="absolute inset-x-0 bottom-3 z-10 flex justify-center">{editButton}</div>}
             {videoSrc && (
               <LazyVideo
                 className="h-full w-full object-cover"
@@ -56,7 +60,8 @@ export default function Footer({ videoSrc = null }: FooterProps = {}) {
             </div>
           </div>
 
-          <div className="aspect-[6/5] w-[450px] max-w-none overflow-hidden bg-[#21110b]">
+          <div className="relative aspect-[6/5] w-[450px] max-w-none overflow-hidden bg-[#21110b]">
+            {editButton && <div className="absolute inset-x-0 top-3 z-10 flex justify-end pr-3">{editButton}</div>}
             {videoSrc && (
               <LazyVideo
                 className="h-full w-full object-cover"

@@ -221,6 +221,8 @@
   .admin-empty-state > div { margin-top: 1rem; display: flex; justify-content: center; }
   .admin-loading { display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 3rem 1.25rem; color: var(--admin-soft); }
   .admin-toast { position: fixed; z-index: 130; right: 1rem; bottom: 1rem; left: 1rem; box-shadow: var(--admin-shadow-pop); }
+  /* Stays above the Save bar, so it never covers its buttons. */
+  body:has(.admin-savebar) .admin-toast { bottom: 8.5rem; }
 
   /* The customer's note in the appointment list. */
   .admin-note { display: flex; align-items: flex-start; gap: 0.4375rem; font-weight: 500; color: var(--admin-note); }
@@ -330,6 +332,7 @@
     .admin-modal-header, .admin-modal-body { padding-inline: 1.25rem; }
     .admin-modal-footer { flex-direction: row; justify-content: flex-end; padding: 0.75rem 1.25rem; }
     .admin-toast { left: auto; width: 24rem; }
+    body:has(.admin-savebar) .admin-toast { bottom: 5.5rem; }
   }
   @media (min-width: 64rem) {
     .admin-page { padding: 2rem 2rem 4rem; }
