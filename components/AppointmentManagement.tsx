@@ -140,8 +140,8 @@ const foundationOf = (appointment: Appointment) => appointment.selectedFoundatio
 const textLink = (appointment: Appointment) => `sms:${appointment.customer.phoneNumber.replace(/[^+\d]/g, "")}`;
 
 /** Opens a text to the customer. A note on an appointment the salon created was typed by the salon, so there is no one to reply to. */
-const ReplyButton = ({ appointment, className }: { appointment: Appointment; className?: string }) => appointment.bookingSource !== "OWNER" && appointment.customer.phoneNumber
-    ? <a href={textLink(appointment)} aria-label={`Reply to ${appointment.customer.firstName} ${appointment.customer.lastName} by text`} className={cn(adminUi.secondaryButton, "admin-button-sm shrink-0", className)}>Reply</a> : null;
+const ReplyLink = ({ appointment, className }: { appointment: Appointment; className?: string }) => appointment.bookingSource !== "OWNER" && appointment.customer.phoneNumber
+    ? <a href={textLink(appointment)} aria-label={`Reply to ${appointment.customer.firstName} ${appointment.customer.lastName} by text`} className={cn("admin-text-action shrink-0", className)}>Reply</a> : null;
 
 const ACTION_TEXT: Record<ActionKind, { title: string; confirm: string; note: string }> = {
     approve: { title: "Approve appointment", confirm: "Approve", note: "Note" },
@@ -609,7 +609,7 @@ function AppointmentManagement() {
                 <div className="min-w-0 self-start">
                     <p className="font-medium leading-[1.375rem]">{serviceOf(appointment)}</p>
                     {options && <p className="mt-px text-soft">{options}</p>}
-                    {note && <div className="admin-note mt-[0.4375rem]"><MessageSquare aria-hidden="true" /><p className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]"><span className="sr-only">Note: </span>{note}</p><ReplyButton appointment={appointment} className="-my-1.5 ml-1.5" /></div>}
+                    {note && <div className="admin-note mt-[0.4375rem]"><MessageSquare aria-hidden="true" /><p className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]"><span className="sr-only">Note: </span>{note}</p><ReplyLink appointment={appointment} className="-my-1.5 ml-1.5 text-sm font-normal" /></div>}
                 </div>
                 <div className="col-span-2 flex flex-wrap items-center justify-end gap-2 @min-[52rem]:col-span-1">
                     {canApprove(appointment) && <AdminButton variant="primary" disabled={busy} onClick={() => start("approve", appointment)}>Approve</AdminButton>}
@@ -908,7 +908,7 @@ function AppointmentDialog({ appointment, status, paymentNotes, onClose, onAppro
     // Phones have a Text button right above the notes.
     const notes = ([[appointment.bookingSource !== "OWNER" ? "Customer’s note" : "Note", appointment.notes, !phone], ["Salon note", appointment.adminNotes, false]] as const).map(([label, text, reply]) => text?.trim() && <div key={label} className="rounded-md bg-fill px-3 py-2.5">
         <p className="admin-meta">{label}</p><p className="mt-0.5 whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</p>
-        {reply && <ReplyButton appointment={appointment} className="mt-2" />}
+        {reply && <ReplyLink appointment={appointment} />}
     </div>);
     const changes = <>
         {appointment.rescheduledFromDateTime && <AdminAlert>Moved from {formatSalonDateTime(appointment.rescheduledFromDateTime)}.</AdminAlert>}
