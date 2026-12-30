@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { Images } from "lucide-react";
+import { Edit } from "lucide-react";
 import { useReducedMotion } from "framer-motion";
 import { galleryApi, GalleryImage } from '@/lib/api/gallery';
 import { API_BASE_URL } from '@/lib/config/api';
@@ -14,8 +14,7 @@ import {
   saveCategoryFlippingImages,
 } from "@/lib/api/categoryDisplayPhotos";
 import { SortableHandle, SortableList } from "@/components/sortable/SortableList";
-import { AdminCard, AdminEmptyState, AdminIconButton, AdminLoadError, AdminLoading, AdminPage, AdminPageHeader, notify } from "@/components/admin/AdminUI";
-import { plural } from "@/lib/admin-format";
+import { AdminAlert, AdminEmptyState, AdminPage, AdminPageHeader } from "@/components/admin/AdminUI";
 
 interface Category {
     id: number;
@@ -33,12 +32,19 @@ interface Category {
 export function GalleryAdminNew() {
     const router = useRouter();
     const [categories, setCategories] = useState<Category[]>([]);
+    const [images, setImages] = useState<GalleryImage[]>([]);
     const [loading, setLoading] = useState(true);
+    const [editingCategory, setEditingCategory] = useState<number | null>(null);
     const [cardImageIndexes, setCardImageIndexes] = useState<{ [key: number]: number }>({});
+    const [isFlipping, setIsFlipping] = useState<{ [key: number]: boolean }>({});
     const [flippingModalOpen, setFlippingModalOpen] = useState(false);
     const [selectedCategoryForFlipping, setSelectedCategoryForFlipping] = useState<Category | null>(null);
     const [selectedCategoryImages, setSelectedCategoryImages] = useState<GalleryImage[]>([]);
+    const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
     const [loadError, setLoadError] = useState("");
+    const [statusMessage, setStatusMessage] = useState("");
+    const orderBeforeDrag = useRef<Category[]>([]);
+    const rotationTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
     const reduceMotion = useReducedMotion();
 
     useEffect(() => {
@@ -50,7 +56,12 @@ export function GalleryAdminNew() {
             setLoading(true);
             setLoadError("");
 
-            const categoriesData = await fetchCategoryDisplayPhotos();
+            const [imagesData, categoriesData] = await Promise.all([
+                galleryApi.getAllImages(),
+                fetchCategoryDisplayPhotos(),
+            ]);
+
+            setImages(imagesData);
 
             const transformedCategories = categoriesData
                 .map((cat: any) => {
@@ -83,10 +94,30 @@ export function GalleryAdminNew() {
         } catch (error) {
             console.error("Failed to load Admin Gallery:", error);
             setCategories([]);
-            setLoadError("The gallery could not be loaded. Your photos are safe.");
+            setLoadError("Gallery data could not be loaded. Nothing has been deleted.");
         } finally {
             setLoading(false);
         }
+    };
+
+    const getCategoryImages = (categoryId: number) => {
+        return images.filter(img => img.categoryId === categoryId);
+    };
+
+    const handleDeleteImage = async (imageId: number) => {
+        if (!confirm("Are you sure you want to delete this image?")) return;
+        
+        try {
+            await galleryApi.deleteImage(imageId);
+            setImages(images.filter(img => img.id !== imageId));
+        } catch (error) {
+            console.error("Delete failed:", error);
+            alert("Failed to delete image");
+        }
+    };
+
+    const handleEditCategory = (categoryId: number) => {
+        setEditingCategory(editingCategory === categoryId ? null : categoryId);
     };
 
     const handleOpenFlippingModal = async (category: Category) => {
@@ -117,7 +148,40 @@ export function GalleryAdminNew() {
             setSelectedCategoryForFlipping(null);
         } catch (error) {
             console.error("Failed to save flipping images:", error);
-            throw error;
+            alert("Failed to save flipping images. Please try again.");
+        }
+    };
+
+    const handleDragStart = (index: number) => {
+        orderBeforeDrag.current = [...categories];
+        setDraggedIndex(index);
+    };
+
+    const handleDragOver = (e: React.DragEvent, index: number) => {
+        e.preventDefault();
+        if (draggedIndex === null || draggedIndex === index) return;
+
+        const newCategories = [...categories];
+        const draggedItem = newCategories[draggedIndex];
+        newCategories.splice(draggedIndex, 1);
+        newCategories.splice(index, 0, draggedItem);
+        
+        setCategories(newCategories);
+        setDraggedIndex(index);
+    };
+
+    const handleDragEnd = async () => {
+        if (draggedIndex === null) return;
+
+        setDraggedIndex(null);
+
+        try {
+            await saveCategoryOrder(categories);
+            setStatusMessage("Gallery order saved.");
+        } catch (error) {
+            console.error('Failed to update order:', error);
+            setCategories(orderBeforeDrag.current);
+            setStatusMessage("Gallery order could not be saved. The previous order was restored.");
         }
     };
 
@@ -140,47 +204,167 @@ export function GalleryAdminNew() {
         setCategories(next);
         try {
             await saveCategoryOrder(next);
-            notify("Order saved.");
+            setStatusMessage("Gallery order saved.");
         } catch (error) {
             console.error("Failed to update order:", error);
             setCategories(previous);
-            notify("The new order could not be saved, so the old order is back.", "error");
+            setStatusMessage("Gallery order could not be saved. The previous order was restored.");
         }
     };
 
-    // Show each category's rotating photos, as the public gallery does.
+    const moveCategory = async (index: number, direction: -1 | 1) => {
+        const target = index + direction;
+        if (target < 0 || target >= categories.length) return;
+        const previous = [...categories];
+        const next = [...categories];
+        [next[index], next[target]] = [next[target], next[index]];
+        setCategories(next);
+        try {
+            await saveCategoryOrder(next);
+            setStatusMessage(`${next[target].name} moved ${direction < 0 ? 'up' : 'down'}.`);
+        } catch {
+            setCategories(previous);
+            setStatusMessage("The order could not be saved. The previous order was restored.");
+        }
+    };
+
+    // Auto-rotate images for category cards (same as public gallery)
     useEffect(() => {
         if (reduceMotion) return;
-        const interval = setInterval(() => setCardImageIndexes(previous => Object.fromEntries(categories.map(({ id, images = [] }) => [id, images.length > 1 ? ((previous[id] || 0) + 1) % images.length : 0]))), 3000);
-        return () => clearInterval(interval);
+        const interval = setInterval(() => {
+            categories.forEach((category) => {
+                const key = category.id;
+                // Only rotate if category has multiple images
+                if (category.images && category.images.length > 1) {
+                    setIsFlipping(prev => ({ ...prev, [key]: true }));
+                    
+                    const changeTimer = setTimeout(() => {
+                        setCardImageIndexes(prev => {
+                            const currentIndex = Math.min(prev[key] || 0, category.images!.length - 1);
+                            const newIndex = currentIndex === category.images!.length - 1 ? 0 : currentIndex + 1;
+                            return { ...prev, [key]: newIndex };
+                        });
+                        
+                        const finishTimer = setTimeout(() => {
+                            setIsFlipping(prev => ({ ...prev, [key]: false }));
+                        }, 300);
+                        rotationTimers.current.push(finishTimer);
+                    }, 300);
+                    rotationTimers.current.push(changeTimer);
+                }
+            });
+        }, 3000); // Flip every 3 seconds
+
+        return () => {
+            clearInterval(interval);
+            rotationTimers.current.forEach(clearTimeout);
+            rotationTimers.current = [];
+        };
     }, [categories, reduceMotion]);
 
-    if (loading) return <AdminLoading label="Loading gallery…" />;
+    if (loading) {
+        return (
+            <div className="flex min-h-64 items-center justify-center bg-neutral-50 dark:bg-neutral-900">
+                <div className="text-neutral-500 dark:text-neutral-400">Loading gallery...</div>
+            </div>
+        );
+    }
 
     return (
-        <AdminPage>
-            <AdminPageHeader title="Gallery" description="The photos and order of categories in your public gallery." />
-            {loadError ? <AdminLoadError onRetry={() => void loadData()}>{loadError}</AdminLoadError> : categories.length === 0 ? (
-                <AdminCard><AdminEmptyState icon={<Images />} title="No categories yet" description="Add a category in Services, then choose its photos here." /></AdminCard>
-            ) : (
-                <SortableList items={categories} getId={category => category.id} getLabel={category => category.name} onReorder={reorderCategories} strategy="grid" ariaLabel="Gallery category order" className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4" itemClassName="admin-card relative overflow-hidden">
+        <div className="h-full overflow-y-auto bg-neutral-50 dark:bg-neutral-900">
+            <AdminPage>
+                <AdminPageHeader title="Gallery" description={`${categories.length} ${categories.length === 1 ? "category" : "categories"}. Choose rotating images and arrange how categories appear publicly.`} />
+                <div aria-live="polite" className="mb-5">
+                    {loadError && <AdminAlert tone="error" action={<button type="button" onClick={loadData} className="font-semibold underline">Retry</button>}>{loadError}</AdminAlert>}
+                    {statusMessage && <p className="mt-2 text-sm text-neutral-600">{statusMessage}</p>}
+                </div>
+                <SortableList items={categories} getId={category => category.id} getLabel={category => category.name} onReorder={reorderCategories} strategy="grid" ariaLabel="Gallery category order" className="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-2 xl:grid-cols-3 xl:gap-8" itemClassName="group relative">
                     {(category) => {
-                        const photos = category.images ?? [];
-                        const photo = photos[Math.min(cardImageIndexes[category.id] || 0, Math.max(0, photos.length - 1))] ?? category.image;
-                        const open = () => router.push(`/admin/gallery/${category.slug}`);
-                        return <>
-                            <SortableHandle className="absolute left-2 top-2 z-10 flex size-9 items-center justify-center rounded-md bg-surface" />
-                            <button type="button" onClick={open} onMouseEnter={() => router.prefetch(`/admin/gallery/${category.slug}`)} aria-label={`Open ${category.name}`} className="block aspect-[4/5] w-full bg-fill">
-                                {photo ? <img src={photo} alt="" loading="lazy" decoding="async" className="size-full object-cover" /> : <span className="text-soft">No photos yet</span>}
-                            </button>
-                            <div className="flex items-center gap-2 p-3">
-                                <div className="min-w-0 flex-1"><h2 className="truncate font-medium" title={category.name}>{category.name}</h2><p className="text-soft">{plural(photos.length, "photo")}</p></div>
-                                <AdminIconButton label={`Choose rotating photos for ${category.name}`} onClick={() => void handleOpenFlippingModal(category)}><Images /></AdminIconButton>
+                        const categoryImages = getCategoryImages(category.id);
+                        const isEditing = editingCategory === category.id;
+                        
+                        // Get current rotating image
+                        const cardImageIndex = Math.min(cardImageIndexes[category.id] || 0, Math.max(0, (category.images?.length || 1) - 1));
+                        const currentImage = category.images && category.images.length > 0 
+                            ? category.images[cardImageIndex] 
+                            : category.image;
+
+                        return (
+                            <div className="contents">
+                                {/* Edit Button */}
+                                <div className="absolute top-4 right-4 z-10 flex gap-1">
+                                    <SortableHandle className="flex h-10 w-10 items-center justify-center bg-white shadow" />
+                                    <button
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleOpenFlippingModal(category);
+                                        }}
+                                        className="p-2 rounded-full shadow-lg transition-colors bg-white dark:bg-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-600"
+                                        title="Edit flipping images"
+                                        aria-label={`Edit ${category.name} rotating images`}
+                                    >
+                                        <Edit className="h-4 w-4" />
+                                    </button>
+                                </div>
+
+                                {/* Image Container with Border (Same as Public Gallery) */}
+                                <div 
+                                    className="border-2 border-black dark:border-neutral-600 p-4 mb-3 hover:border-neutral-600 dark:hover:border-neutral-400 transition-colors relative overflow-hidden"
+                                    onClick={() => router.push(`/admin/gallery/${category.slug}`)}
+                                >
+                                    <div 
+                                        className="aspect-[4/5] bg-neutral-200 overflow-hidden relative"
+                                        style={{ perspective: '1000px' }}
+                                    >
+                                        <div
+                                            className="w-full h-full transition-transform duration-600"
+                                            style={{
+                                                transformStyle: 'preserve-3d',
+                                                transform: isFlipping[category.id] ? 'rotateY(90deg)' : 'rotateY(0deg)',
+                                            }}
+                                        >
+                                            {currentImage ? (
+                                                <img
+                                                    src={currentImage}
+                                                    alt={category.name}
+                                                    loading="lazy"
+                                                    decoding="async"
+                                                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                                                    style={{ backfaceVisibility: 'hidden' }}
+                                                />
+                                            ) : (
+                                                <div className="w-full h-full flex items-center justify-center text-neutral-400">
+                                                    No images
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Category Info (Same as Public Gallery) */}
+                                <div className="text-center">
+                                    <h3 className="text-sm font-bold uppercase tracking-[0.2em] mb-4 text-neutral-900 dark:text-white">
+                                        {category.name}
+                                    </h3>
+                                    
+                                    <button
+                                        onMouseEnter={() => {
+                                            router.prefetch(`/admin/gallery/${category.slug}`);
+                                        }}
+                                        onClick={() => router.push(`/admin/gallery/${category.slug}`)}
+                                        className="inline-block px-6 py-2.5 bg-neutral-900 text-white text-xs uppercase tracking-[0.15em] font-semibold hover:bg-neutral-800 transition-all"
+                                    >
+                                        Explore
+                                    </button>
+                                </div>
                             </div>
-                        </>;
+                        );
                     }}
                 </SortableList>
-            )}
+                {!loadError && categories.length === 0 && (
+                    <AdminEmptyState title="No gallery categories yet" description="Create a service category first, then return here to choose its gallery photos." />
+                )}
+            </AdminPage>
 
             {/* Flipping Images Modal */}
             {flippingModalOpen && selectedCategoryForFlipping && (
@@ -204,6 +388,14 @@ export function GalleryAdminNew() {
                     onSave={handleSaveFlippingImages}
                 />
             )}
-        </AdminPage>
+        </div>
+    );
+}
+
+function X({ className }: { className?: string }) {
+    return (
+        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+        </svg>
     );
 }

@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { AdminAddPhoto, AdminAlert, AdminButton, AdminDialog, AdminField, AdminLoading, AdminPhoto, confirmDiscard } from "@/components/admin/AdminUI";
+import { EllipsisVertical, X, Plus, Upload, AlertCircle, CheckCircle } from "lucide-react";
 import { API_BASE_URL } from '@/lib/config/api';
 import { GalleryImage } from "@/lib/api/gallery";
-import { validateFile } from "../utils/fileValidation";
+import { validateFile, formatFileSize } from "../utils/fileValidation";
 import { compressImages } from "../utils/imageCompression";
 import { SortableHandle, SortableList } from "@/components/sortable/SortableList";
 
@@ -50,8 +50,20 @@ export function EditSubcategoryModal({ subcategory, categoryId, onClose, onSave 
         return () => window.removeEventListener('beforeunload', handleBeforeUnload);
     }, [dirty]);
 
-    const handleClose = async () => {
-        if (dirty && !(await confirmDiscard("your changes to this style"))) {
+    // Keyboard navigation
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                handleClose();
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    });
+
+    const handleClose = () => {
+        if (dirty && !confirm('You have unsaved changes. Are you sure you want to close?')) {
             return;
         }
         onClose();
@@ -129,18 +141,22 @@ export function EditSubcategoryModal({ subcategory, categoryId, onClose, onSave 
 
     const handleDelete = (index: number) => {
         if (images.length <= 1) {
-            setError("Keep at least one photo.");
+            setError("Subcategory must have at least 1 image");
             return;
         }
-        const imageToDelete = images[index];
-        setDeletedImageIds(prev => [...prev, imageToDelete.id]);
-        const newImages = images.filter((_, i) => i !== index);
-        setImages(newImages);
-        setDirty(true);
+        
+        if (confirm('Are you sure you want to delete this image?')) {
+            const imageToDelete = images[index];
+            setDeletedImageIds(prev => [...prev, imageToDelete.id]);
+            const newImages = images.filter((_, i) => i !== index);
+            setImages(newImages);
+            setDirty(true);
+        }
     };
 
-    const handleFileUpload = async (chosen: FileList) => {
-        const files = Array.from(chosen);
+    const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const files = e.target.files;
+        if (!files || files.length === 0) return;
 
         // Validate all files before uploading
         const validationErrors: string[] = [];
@@ -157,7 +173,7 @@ export function EditSubcategoryModal({ subcategory, categoryId, onClose, onSave 
         }
 
         if (validationErrors.length > 0) {
-            setError(validationErrors.join(' '));
+            setError(validationErrors.join('; '));
             return;
         }
 
@@ -193,18 +209,18 @@ export function EditSubcategoryModal({ subcategory, categoryId, onClose, onSave 
                 });
 
                 if (!response.ok) {
-                    throw new Error(`${compressedFiles[i].name} could not be uploaded. Try again.`);
+                    throw new Error(`Failed to upload ${compressedFiles[i].name}`);
                 }
 
                 const uploadedImage = await response.json();
                 setImages(prev => [...prev, uploadedImage]);
                 setUploadProgress(50 + ((i + 1) / compressedFiles.length) * 50);
             }
-            setSuccess(`${compressedFiles.length === 1 ? 'Photo' : `${compressedFiles.length} photos`} added.`);
+            setSuccess(`${compressedFiles.length} image${compressedFiles.length > 1 ? 's' : ''} uploaded successfully`);
             setTimeout(() => setSuccess(null), 3000);
         } catch (error) {
             console.error('Upload failed:', error);
-            setError(error instanceof Error ? error.message : "The photos could not be uploaded. Try again.");
+            setError(error instanceof Error ? error.message : "Failed to upload images. Please try again.");
         } finally {
             setUploading(false);
             setUploadProgress(0);
@@ -215,12 +231,12 @@ export function EditSubcategoryModal({ subcategory, categoryId, onClose, onSave 
         if (saving) return;
 
         if (!name.trim()) {
-            setError("Enter a name.");
+            setError("Subcategory name is required");
             return;
         }
 
         if (images.length < 1) {
-            setError("Add at least one photo.");
+            setError("Subcategory must have at least 1 image");
             return;
         }
 
@@ -236,7 +252,7 @@ export function EditSubcategoryModal({ subcategory, categoryId, onClose, onSave 
                 deletedImageIds
             );
             
-            setSuccess("Style saved.");
+            setSuccess("Subcategory updated successfully!");
             setTimeout(() => setSuccess(null), 3000);
             setDirty(false);
         } catch (error) {
@@ -244,7 +260,7 @@ export function EditSubcategoryModal({ subcategory, categoryId, onClose, onSave 
             setError(
                 error instanceof Error
                     ? error.message
-                    : "The style could not be saved. Try again."
+                    : "Failed to save changes. Please try again."
             );
         } finally {
             setSaving(false);
@@ -252,26 +268,195 @@ export function EditSubcategoryModal({ subcategory, categoryId, onClose, onSave 
     };
 
     return (
-        <AdminDialog size="lg" title={`Edit ${subcategory.name}`} description="The name and photos of this style." busy={saving} onClose={() => void handleClose()} onSubmit={event => { event.preventDefault(); void handleSave(); }} bodyClassName="space-y-5" footer={<>
-            <AdminButton type="button" onClick={() => void handleClose()} disabled={saving}>Cancel</AdminButton>
-            <AdminButton type="submit" variant="primary" loading={saving} disabled={!name.trim() || images.length < 1 || uploading || loadingImages}>Save changes</AdminButton>
-        </>}>
-            {error && <AdminAlert tone="error" onDismiss={() => setError(null)}>{error}</AdminAlert>}
-            {success && <AdminAlert tone="success">{success}</AdminAlert>}
-            <AdminField label="Name" required className="max-w-md"><input className="admin-input" required value={name} onChange={(e) => { setName(e.target.value); setDirty(true); setError(null); }} /></AdminField>
-            <section>
-                <h3 className="admin-label">Photos<span className="admin-required" aria-hidden="true"> *</span></h3>
-                {loadingImages ? <AdminLoading label="Loading photos…" /> : <>
-                    <p className="admin-helper mb-3 !mt-0">{images.length > 1 ? "Drag to change the order. " : ""}Use JPG, PNG, WebP or HEIC photos under 10 MB. Removed photos are deleted when you save.</p>
-                    <SortableList items={images} getId={image => image.id} getLabel={image => image.title || "Photo"} onReorder={(next) => { setImages(next); setDirty(true); }} strategy="grid" ariaLabel="Photo order" className="grid grid-cols-3 gap-3 sm:grid-cols-5" itemClassName="relative">
-                        {(image, index) => <>
-                            <AdminPhoto src={image.imageUrl} alt={image.title || `photo ${index + 1}`} className="aspect-square h-auto w-full" onRemove={() => handleDelete(index)} />
-                            <SortableHandle className="absolute left-1 top-1 z-10 flex size-9 items-center justify-center rounded-md bg-surface" />
-                        </>}
-                    </SortableList>
-                    <AdminAddPhoto label="Add photos" multiple busy={uploading} busyLabel={`${Math.round(uploadProgress)}%`} disabled={saving} accept=".jpg,.jpeg,.png,.webp,.heic,.heif,image/jpeg,image/png,image/webp,image/heic,image/heif" onFiles={files => void handleFileUpload(files)} className="mt-3 h-20 w-full" />
-                </>}
-            </section>
-        </AdminDialog>
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 overflow-y-auto">
+            <div className="bg-white dark:bg-neutral-900 rounded-lg max-w-4xl w-full my-8 flex flex-col max-h-[90vh]">
+                {/* Header */}
+                <div className="p-6 border-b border-neutral-200 dark:border-neutral-700 flex items-center justify-between shrink-0 bg-white dark:bg-neutral-900">
+                    <div>
+                        <h3 className="text-lg font-semibold text-neutral-900 dark:text-white">
+                            Edit Subcategory - {subcategory.name}
+                        </h3>
+                        <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">
+                            Update subcategory name and manage images
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={handleClose}
+                        disabled={saving}
+                        className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-full transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                        <X className="h-5 w-5 text-neutral-600 dark:text-neutral-400" />
+                    </button>
+                </div>
+
+                {/* Error Banner */}
+                {error && (
+                    <div className="flex items-center gap-2 px-4 py-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-sm text-red-700 dark:text-red-300 text-sm mx-6 mt-4">
+                        <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                        <span className="flex-1">{error}</span>
+                        <button type="button" onClick={() => setError(null)} className="text-red-400 hover:text-red-600">×</button>
+                    </div>
+                )}
+
+                {/* Success Banner */}
+                {success && (
+                    <div className="flex items-center gap-2 px-4 py-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-sm text-green-700 dark:text-green-300 text-sm mx-6 mt-4">
+                        <CheckCircle className="w-4 h-4 flex-shrink-0" />
+                        <span className="flex-1">{success}</span>
+                        <button type="button" onClick={() => setSuccess(null)} className="text-green-400 hover:text-green-600">×</button>
+                    </div>
+                )}
+
+                {/* Content */}
+                <div className="p-6 overflow-y-auto flex-1">
+                    {/* Subcategory Name */}
+                    <div className="mb-8">
+                        <h4 className="text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
+                            Subcategory Name *
+                        </h4>
+                        <input
+                            type="text"
+                            value={name}
+                            onChange={(e) => { setName(e.target.value); setDirty(true); setError(null); }}
+                            onKeyDown={(e) => {
+                                if (e.key !== 'Enter' || images.length < 1 || uploading || loadingImages) return;
+                                e.preventDefault();
+                                void handleSave();
+                            }}
+                            className="w-full px-4 py-2 border border-neutral-300 dark:border-neutral-700 rounded-sm focus:outline-none focus:ring-2 focus:ring-neutral-900 dark:bg-neutral-800 dark:text-white"
+                            placeholder="Enter subcategory name"
+                        />
+                        <p className="mt-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+                            Choose a clear, descriptive name for your subcategory (e.g., "Small", "Medium", "Large")
+                        </p>
+                    </div>
+
+                    {/* Divider */}
+                    <div className="border-t border-neutral-200 dark:border-neutral-700 mb-6"></div>
+
+                    {/* Images Section */}
+                    <div>
+                        <h4 className="text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-4">
+                            Images ({loadingImages ? "..." : images.length})
+                        </h4>
+
+                        {/* Images Grid */}
+                        {loadingImages ? (
+                            <div className="mb-6 flex min-h-48 items-center justify-center border-2 border-dashed border-neutral-300 dark:border-neutral-600 rounded-lg">
+                                <p className="text-neutral-500 dark:text-neutral-400">Loading images...</p>
+                            </div>
+                        ) : images.length > 0 ? (
+                            <SortableList items={images} getId={image => image.id} getLabel={image => image.title || "Image"} onReorder={(next) => { setImages(next); setDirty(true); }} strategy="grid" ariaLabel="Style images order" className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 mb-6" itemClassName={(_, __, dragging) => `relative group border-2 rounded-sm overflow-hidden ${dragging ? 'border-neutral-900 dark:border-neutral-400 opacity-50' : 'border-neutral-200 dark:border-neutral-700'}`}>
+                                {(image, index) => (<>
+                                        {/* Drag Handle */}
+                                        <SortableHandle className="absolute left-2 top-2 z-10 flex h-10 w-10 items-center justify-center bg-white/90 shadow-sm dark:bg-neutral-800/90" />
+
+                                        {/* Image */}
+                                        <div className="aspect-square bg-neutral-100 dark:bg-neutral-800">
+                                            <img
+                                                src={image.imageUrl}
+                                                alt={image.title}
+                                                className="w-full h-full object-cover"
+                                            />
+                                        </div>
+
+                                        {/* Delete Button */}
+                                        <button
+                                            type="button"
+                                            onClick={() => handleDelete(index)}
+                                            disabled={saving}
+                                            className="absolute bottom-2 right-2 p-2 bg-red-600 text-white rounded-full shadow-lg opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 transition-opacity hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
+                                        >
+                                            <EllipsisVertical className="h-4 w-4" />
+                                        </button>
+                                </>)}
+                            </SortableList>
+                        ) : (
+                            <div className="text-center py-12 border-2 border-dashed border-neutral-300 dark:border-neutral-600 rounded-lg mb-6">
+                                <p className="text-neutral-500 dark:text-neutral-400">No images yet</p>
+                            </div>
+                        )}
+
+                        {/* Upload Section */}
+                        <div className="border-2 border-dashed border-neutral-300 dark:border-neutral-600 rounded-lg p-6 text-center hover:border-neutral-400 dark:hover:border-neutral-500 transition-colors relative">
+                            {uploading && (
+                                <div className="absolute inset-0 bg-white/90 dark:bg-neutral-900/90 flex flex-col items-center justify-center rounded-lg z-10">
+                                    <div className="w-12 h-12 border-2 border-violet-500 border-t-transparent rounded-full animate-spin mb-3"></div>
+                                    <p className="text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
+                                        {uploadProgress < 50 ? 'Compressing...' : 'Uploading...'}
+                                    </p>
+                                    <p className="text-xs text-neutral-500 dark:text-neutral-400">{uploadProgress}%</p>
+                                </div>
+                            )}
+                            <input
+                                type="file"
+                                id="image-upload"
+                                multiple
+                                accept=".jpg,.jpeg,.png,.webp,.heic,.heif,image/jpeg,image/png,image/webp,image/heic,image/heif"
+                                onChange={handleFileUpload}
+                                className="hidden"
+                                disabled={uploading || saving}
+                            />
+                            <label
+                                htmlFor="image-upload"
+                                className={`cursor-pointer flex flex-col items-center ${uploading ? 'opacity-50 pointer-events-none' : ''}`}
+                            >
+                                <Upload className="h-8 w-8 text-neutral-400 dark:text-neutral-500 mb-2" />
+                                <p className="text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
+                                    {uploading ? 'Processing...' : '+ Upload New Images'}
+                                </p>
+                                <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                                    Drag & drop or click to browse
+                                </p>
+                                <p className="text-xs text-neutral-400 dark:text-neutral-500 mt-1">
+                                    Max 10MB per file • JPG, PNG, WebP
+                                </p>
+                            </label>
+                        </div>
+
+                        {/* Info */}
+                        <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-4 flex items-center gap-2">
+                            <span className="inline-block w-4 h-4 rounded-full bg-neutral-200 dark:bg-neutral-700 text-center text-[10px] leading-4">ⓘ</span>
+                            Drag images to reorder • Use the action button to delete
+                        </p>
+                    </div>
+                </div>
+
+                {/* Gallery keeps its original local footer behavior. */}
+                <div className="p-6 border-t border-neutral-200 dark:border-neutral-700 flex items-center justify-between bg-neutral-50 dark:bg-neutral-800/50 shrink-0">
+                    <div className="text-sm text-neutral-600 dark:text-neutral-400">
+                        {!name.trim() && (
+                            <span className="text-red-600 dark:text-red-400 font-medium">
+                                ⚠️ Subcategory name is required
+                            </span>
+                        )}
+                        {images.length < 1 && (
+                            <span className="text-red-600 dark:text-red-400 font-medium">
+                                ⚠️ At least 1 image is required
+                            </span>
+                        )}
+                    </div>
+                    <div className="flex gap-3">
+                        <button
+                            type="button"
+                            onClick={handleClose}
+                            disabled={saving}
+                            className="px-4 py-2 border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 rounded-sm hover:bg-neutral-50 dark:hover:bg-neutral-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleSave}
+                            disabled={!name.trim() || images.length < 1 || uploading || saving || loadingImages}
+                            className="px-4 py-2 bg-neutral-900 dark:bg-neutral-700 text-white rounded-sm hover:bg-neutral-800 dark:hover:bg-neutral-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            {saving ? "Saving..." : "Save Changes"}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
     );
 }

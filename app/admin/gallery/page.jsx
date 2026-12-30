@@ -2,7 +2,6 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { AdminLoading } from "@/components/admin/AdminUI";
 
 export default function AdminGalleryPage() {
   const router = useRouter();
@@ -11,5 +10,11 @@ export default function AdminGalleryPage() {
     router.replace("/admin?section=gallery");
   }, [router]);
 
-  return <AdminLoading label="Opening the gallery…" />;
+  return (
+    <div className="flex h-screen items-center justify-center bg-neutral-50 dark:bg-neutral-900">
+      <p className="text-neutral-500 dark:text-neutral-400">
+        Opening Gallery Manager...
+      </p>
+    </div>
+  );
 }
