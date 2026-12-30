@@ -101,8 +101,6 @@ export default function AdminHome() {
   const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(
     null,
   );
-  // The appointment to show when Appointments is opened from another page.
-  const [appointmentToOpen, setAppointmentToOpen] = useState<number | null>(null);
   const [customerListState, setCustomerListState] = useState<CustomerListState>(
     {
       query: "",
@@ -292,14 +290,12 @@ export default function AdminHome() {
     setAdminUser(null);
   };
 
-  const handleSectionChange = async (section: string, category?: string, appointmentId?: number) => {
+  const handleSectionChange = async (section: string, category?: string) => {
     const unsaved = document.documentElement.dataset;
     if (section !== currentSection && unsaved.pricingDirty === "true" && !(await confirmDiscard("your price changes"))) return;
     if (section !== currentSection && unsaved.servicesContentDirty === "true" && !(await confirmDiscard("your Services page changes"))) return;
     if (section !== currentSection && unsaved.homepageDirty === "true" && !(await confirmDiscard("the braid book"))) return;
     if (unsaved.servicesDirty === "true" && !(await confirmDiscard("your changes to this style"))) return;
-    if (section !== currentSection && unsaved.messagesDirty === "true" && !(await confirmDiscard("your changes to the message wording"))) return;
-    setAppointmentToOpen(appointmentId ?? null);
     setCurrentSection(section);
     const url = new URL(window.location.href);
     url.searchParams.set("section", section);
@@ -380,7 +376,7 @@ export default function AdminHome() {
         lastLogin={adminUser?.lastLogin}
       />
     ),
-    bookings: () => <AppointmentManagement openAppointmentId={appointmentToOpen} />,
+    bookings: () => <AppointmentManagement />,
     inbox: () => <AdminInbox onUnreadCountChange={setUnreadInboxCount} />,
     availability: () => <AvailabilitySettings />,
     customers: () => (
@@ -393,7 +389,7 @@ export default function AdminHome() {
     pricing: () => <PricingManagement token={token} />,
     reports: () => <BookingReports />,
     administrators: () => <AdministratorsSettings />,
-    notifications: () => <NotificationsWorkspace onOpenAppointment={(id) => void handleSectionChange("bookings", undefined, id)} />,
+    notifications: () => <NotificationsWorkspace />,
   };
 
   const comingSoon = () => (
