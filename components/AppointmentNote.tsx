@@ -3,10 +3,11 @@
 /* The customer's note in the Appointments list, and the ways to answer it. */
 import { useEffect, useRef, useState } from "react";
 import { MessageSquare } from "lucide-react";
+import { smsLink } from "@/lib/admin-format";
 import { cn } from "@/lib/utils";
 import type { Appointment } from "./AppointmentManagement";
 
-export const textLink = (appointment: Appointment) => `sms:${appointment.customer.phoneNumber.replace(/[^+\d]/g, "")}`;
+export const textLink = (appointment: Appointment) => smsLink(appointment.customer.phoneNumber);
 
 /** Opens a text to the customer. A note on an appointment the salon created was typed by the salon, so there is no one to reply to. */
 export const ReplyLink = ({ appointment, className }: { appointment: Appointment; className?: string }) => appointment.bookingSource !== "OWNER" && appointment.customer.phoneNumber

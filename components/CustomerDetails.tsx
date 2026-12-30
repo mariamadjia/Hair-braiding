@@ -1,10 +1,13 @@
 "use client";
 
 import { memo, useCallback, useEffect, useState } from "react";
-import { ArrowLeft } from "lucide-react";
-import { AdminAlert, AdminButton, AdminCard, AdminCardHeader, AdminDetails, AdminEmptyState, AdminLoadError, AdminLoading, AdminPage, AdminPageHeader, AdminPagination, AdminRefresh, StatusBadge } from "@/components/admin/AdminUI";
-import { formatMoney as money, formatSalonDate, formatSalonDateTime, plural } from "@/lib/admin-format";
+import { Calendar, Clock, DollarSign, Mail, MessageSquare, Phone } from "lucide-react";
+import { AdminDialog, AdminEmptyState, AdminLine, AdminLoadError, AdminLoading, AdminPagination, StatusBadge, adminUi } from "@/components/admin/AdminUI";
+import { formatMoney, formatSalonTime, paymentStatus, plural, salonToday, smsLink } from "@/lib/admin-format";
 import { API_BASE_URL } from "@/lib/config/api";
+import { usePhone } from "@/lib/use-phone";
+import { cn } from "@/lib/utils";
+import { dayLabel } from "./AppointmentPhone";
 
 interface Appointment {
     id: number; serviceName: string; selectedSize: string | null; selectedLength: string | null; appointmentDateTime: string; appointmentEndDateTime: string | null;
@@ -19,7 +22,12 @@ interface CustomerDetail {
     appointmentPage: number; appointmentTotalPages: number; appointmentTotalElements: number; notes: string | null;
 }
 
-function CustomerDetails({ customerId, onBack }: { customerId: number; onBack: () => void }) {
+/** "$50", and cents only when there are some. */
+const money = (amount: number) => formatMoney(amount).replace(/\.00$/, "");
+
+/** One customer, in a panel beside the list. On phones it opens from the bottom. */
+function CustomerDetails({ customerId, onClose }: { customerId: number; onClose: () => void }) {
+    const phone = usePhone();
     const [customer, setCustomer] = useState<CustomerDetail | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -45,63 +53,61 @@ function CustomerDetails({ customerId, onBack }: { customerId: number; onBack: (
 
     const paymentLabel = (appointment: Appointment) => {
         switch (appointment.paymentOutcome) {
-            case "DEPOSIT_RETAINED": return `Deposit kept: ${money(appointment.amountPaid)}`;
+            case "DEPOSIT_RETAINED": return `${money(appointment.amountPaid)} deposit kept`;
             case "AUTHORIZATION_RELEASED": return "Hold released, nothing charged";
             case "RELEASE_FAILED": return "Deposit hold could not be released";
-            case "DEPOSIT_CAPTURED": return `Deposit paid: ${money(appointment.amountPaid)}`;
+            case "DEPOSIT_CAPTURED": return `${money(appointment.amountPaid)} deposit paid`;
             case "AUTHORIZED_NOT_CHARGED": return "Deposit on hold, not charged yet";
-            default: return `Paid: ${money(appointment.amountPaid)}`;
+            default: return appointment.paymentStatus ? paymentStatus(appointment.paymentStatus).label : "No deposit recorded";
         }
     };
-    const back = <AdminButton variant="ghost" size="sm" onClick={onBack} className="-ml-2.5"><ArrowLeft />All customers</AdminButton>;
+    const today = salonToday();
+    const day = (value: string) => dayLabel(value.slice(0, 10), today);
+    const when = (value: string) => `${day(value)} at ${formatSalonTime(value)}`;
 
-    if (loading && !customer) return <AdminLoading label="Loading customer…" />;
-    if (!customer) return <AdminPage>{back}{error && <AdminLoadError onRetry={() => void fetchDetails()}>{error}</AdminLoadError>}</AdminPage>;
+    if (!customer) return <AdminDialog drawer={!phone} size="md" title="Customer" onClose={onClose}>{loading ? <AdminLoading label="Loading customer…" /> : <AdminLoadError onRetry={() => void fetchDetails()}>{error}</AdminLoadError>}</AdminDialog>;
 
-    return <AdminPage>
-        {back}
-        <AdminPageHeader className="!mt-2" title={`${customer.firstName} ${customer.lastName}`} meta={`Customer ${customer.id}`} actions={<AdminRefresh loading={loading} onClick={() => void fetchDetails()} />} />
-        {error && <AdminLoadError onRetry={() => void fetchDetails()}>These details may be out of date. {error}</AdminLoadError>}
-        {customer.nextAppointmentDate && <AdminAlert>Next appointment: {formatSalonDateTime(customer.nextAppointmentDate)}</AdminAlert>}
-
-        <div className="grid gap-5 lg:grid-cols-[1fr_2fr]">
-            <AdminCard>
-                <AdminCardHeader title="Contact" />
-                <AdminDetails className="admin-card-body grid-cols-1" items={[
-                    ["Email", <a key="email" href={`mailto:${customer.email}`} className="hover:underline">{customer.email}</a>],
-                    ["Phone", <a key="phone" href={`tel:${customer.phoneNumber}`} className="hover:underline">{customer.phoneNumber}</a>],
-                ]} />
-            </AdminCard>
-            <AdminCard>
-                <AdminCardHeader title="Summary" />
-                <AdminDetails className="admin-card-body md:grid-cols-3" items={[
-                    ["Appointments", customer.totalAppointments],
-                    ["Completed visits", customer.completedVisits],
-                    ["Upcoming", customer.upcomingAppointments],
-                    ["Deposits paid", money(customer.totalSpent)],
-                    ["Average deposit", money(customer.averageAppointmentValue)],
-                    ["Last visit", formatSalonDate(customer.lastAppointmentDate)],
-                ]} />
-            </AdminCard>
+    return <AdminDialog drawer={!phone} size="md" title={`${customer.firstName} ${customer.lastName}`} onClose={onClose}>
+        {error && <div className="mb-3"><AdminLoadError onRetry={() => void fetchDetails()}>These details may be out of date. {error}</AdminLoadError></div>}
+        <div className="mb-2 flex gap-2 *:flex-1">
+            {customer.phoneNumber && <><a href={`tel:${customer.phoneNumber}`} className={adminUi.secondaryButton}><Phone aria-hidden="true" />Call</a>
+            <a href={smsLink(customer.phoneNumber)} className={adminUi.secondaryButton}><MessageSquare aria-hidden="true" />Text</a></>}
+            {customer.email && <a href={`mailto:${customer.email}`} className={adminUi.secondaryButton}><Mail aria-hidden="true" />Email</a>}
         </div>
 
-        <AdminCard>
-            <AdminCardHeader title="Appointment history" description={plural(customer.appointmentTotalElements, "appointment")} actions={
-                <select aria-label="Show appointments" value={status} onChange={event => { setStatus(event.target.value); setPage(0); }} className="admin-input"><option value="ALL">All statuses</option><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="COMPLETED">Completed</option><option value="NO_SHOW">No-show</option><option value="DENIED">Denied</option><option value="CANCELLED">Cancelled</option></select>
-            } />
-            {loading ? <AdminLoading label="Loading appointments…" /> : customer.appointments.length === 0 ? <AdminEmptyState title="No appointments with this status" description="Choose another status to see more." /> : <ul className="divide-y divide-line">{customer.appointments.map(appointment => <li key={appointment.id} className="flex flex-col gap-2 px-4 py-3.5 sm:flex-row sm:items-start sm:justify-between sm:px-5">
-                <div className="min-w-0">
-                    <h3 className="flex flex-wrap items-center gap-2 font-medium">{appointment.serviceName}<StatusBadge status={appointment.status} /></h3>
-                    <p className="mt-0.5 text-soft">{formatSalonDateTime(appointment.appointmentDateTime)}</p>
-                    {(appointment.selectedSize || appointment.selectedLength) && <p className="text-soft">{[appointment.selectedSize && `Size: ${appointment.selectedSize}`, appointment.selectedLength && `Length: ${appointment.selectedLength}`].filter(Boolean).join(" · ")}</p>}
-                    <p className="admin-meta mt-0.5">Appointment {appointment.id}{appointment.cancelledByCustomer ? " · Cancelled by the customer" : ""}</p>
-                    {appointment.cancellationReason && <p className="admin-meta mt-0.5">Reason: {appointment.cancellationReason}</p>}
-                </div>
-                <div className="shrink-0 sm:text-right"><p className="font-medium">{paymentLabel(appointment)}</p></div>
+        <AdminLine icon={<Calendar className="text-soft" aria-hidden="true" />}>
+            {customer.nextAppointmentDate ? <p className="font-medium">Next: {when(customer.nextAppointmentDate)}</p> : <p className="text-soft">Nothing booked</p>}
+            {customer.upcomingAppointments > 1 && <p className="text-soft">{customer.upcomingAppointments} upcoming appointments</p>}
+        </AdminLine>
+        <AdminLine icon={<Clock className="text-soft" aria-hidden="true" />}>
+            <p className="font-medium">{customer.completedVisits ? plural(customer.completedVisits, "visit") : "No visits yet"}</p>
+            <p className="text-soft">{customer.lastAppointmentDate && `Last visit: ${day(customer.lastAppointmentDate)} · `}{plural(customer.totalAppointments, "appointment")} in total</p>
+        </AdminLine>
+        <AdminLine icon={<DollarSign className="text-soft" aria-hidden="true" />}>
+            <p className="font-medium">{customer.totalSpent ? `${money(customer.totalSpent)} in deposits` : "No deposits paid"}</p>
+            {customer.totalSpent > 0 && <p className="text-soft">{money(customer.averageAppointmentValue)} on average</p>}
+        </AdminLine>
+        <AdminLine icon={<Phone className="text-soft" aria-hidden="true" />}>
+            <p className="font-medium">{customer.phoneNumber || "No phone number"}</p>
+            {customer.email && <p className="text-soft">{customer.email}</p>}
+        </AdminLine>
+
+        <section className="mt-2 border-t border-line pt-4">
+            <div className="flex items-center justify-between gap-3">
+                <h3 className="admin-subtitle">Appointments <span className="font-normal text-soft">{customer.appointmentTotalElements}</span></h3>
+                <select aria-label="Show appointments" value={status} onChange={event => { setStatus(event.target.value); setPage(0); }} className="admin-input !w-auto"><option value="ALL">All statuses</option><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="COMPLETED">Completed</option><option value="NO_SHOW">No-show</option><option value="DENIED">Denied</option><option value="CANCELLED">Cancelled</option></select>
+            </div>
+            {customer.appointments.length === 0 ? loading ? <AdminLoading label="Loading appointments…" /> : status === "ALL" ? <AdminEmptyState title="No appointments yet" /> : <AdminEmptyState title="No appointments with this status" description="Choose another status to see more." /> : <ul aria-busy={loading} className={cn("divide-y divide-line transition-opacity", loading && "opacity-60")}>{customer.appointments.map(appointment => <li key={appointment.id} className="py-3">
+                <div className="flex items-start justify-between gap-3"><h4 className="min-w-0 font-medium [overflow-wrap:anywhere]">{appointment.serviceName}</h4><StatusBadge status={appointment.status} /></div>
+                <p className="text-soft">{[when(appointment.appointmentDateTime), appointment.selectedSize, appointment.selectedLength].filter(Boolean).join(" · ")}</p>
+                <p className="text-soft">{paymentLabel(appointment)}</p>
+                {(appointment.cancelledByCustomer || appointment.cancellationReason) && <p className="text-soft">{[appointment.cancelledByCustomer && "Cancelled by the customer", appointment.cancellationReason && `Reason: ${appointment.cancellationReason}`].filter(Boolean).join(" · ")}</p>}
+                <p className="admin-meta">Appointment {appointment.id}</p>
             </li>)}</ul>}
-            {customer.appointmentTotalPages > 1 && <AdminPagination className="border-t border-line px-4 py-3 sm:px-5" label="Appointment history pages" page={page} totalPages={customer.appointmentTotalPages} disabled={loading} onChange={setPage} />}
-        </AdminCard>
-    </AdminPage>;
+            {customer.appointmentTotalPages > 1 && <AdminPagination className="border-t border-line pt-3" label="Appointment history pages" page={page} totalPages={customer.appointmentTotalPages} disabled={loading} onChange={setPage} />}
+        </section>
+        <p className="admin-meta mt-3">Customer {customer.id}</p>
+    </AdminDialog>;
 }
 
 export default memo(CustomerDetails);

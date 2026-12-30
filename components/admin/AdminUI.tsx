@@ -104,6 +104,11 @@ export function AdminDetails({ items, className }: { items: [label: ReactNode, v
   return <dl className={cn("grid grid-cols-2 gap-x-6 gap-y-4", className)}>{items.map(([label, value], index) => <div key={index} className="min-w-0"><dt className="admin-meta">{label}</dt><dd className="mt-0.5 font-medium [overflow-wrap:anywhere]">{value}</dd></div>)}</dl>;
 }
 
+/** One line in a side panel: an icon, the main thing, and a smaller line under it. */
+export function AdminLine({ icon, className, children }: { icon: ReactNode; className?: string; children: ReactNode }) {
+  return <div className={cn("flex gap-3.5 py-3 [&>svg]:mt-0.5 [&>svg]:size-[1.0625rem] [&>svg]:shrink-0", className)}>{icon}<div className="min-w-0 [overflow-wrap:anywhere]">{children}</div></div>;
+}
+
 /* ---------- Buttons ---------- */
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "danger-solid";

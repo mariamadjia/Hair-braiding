@@ -62,6 +62,12 @@ const salon = (value?: string | null) => {
 };
 const show = (value: string | null | undefined, options: Intl.DateTimeFormatOptions) => salon(value)?.toLocaleString("en-US", { ...options, timeZone: "UTC" }) ?? "—";
 
+/** Opens a text to this number. */
+export const smsLink = (phone: string) => `sms:${phone.replace(/[^+\d]/g, "")}`;
+
+/** Today at the salon, written like the start of a salon time: "2026-12-31". */
+export const salonToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
+
 /** "Dec 31, 2026" */
 export const formatSalonDate = (value?: string | null) => show(value, { month: "short", day: "numeric", year: "numeric" });
 /** "9:00 AM" */

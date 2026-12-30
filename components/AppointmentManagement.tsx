@@ -3,7 +3,7 @@
 import { memo, useCallback, useDeferredValue, useEffect, useRef, useState, type ReactNode } from "react";
 import { Calendar, CalendarDays, ChevronDown, DollarSign, Ellipsis, FileText, List, ListFilter, Mail, MessageSquare, Phone, Plus, Scissors, Search } from "lucide-react";
 import {
-    AdminAlert, AdminBadge, AdminButton, AdminCard, AdminDetails, AdminDialog, AdminEmptyState, AdminField, AdminIconButton, AdminLoading, AdminMenu, AdminMenuItem, AdminPage, AdminPageHeader,
+    AdminAlert, AdminBadge, AdminButton, AdminCard, AdminDetails, AdminDialog, AdminEmptyState, AdminField, AdminIconButton, AdminLine, AdminLoading, AdminMenu, AdminMenuItem, AdminPage, AdminPageHeader,
     AdminPagination, AdminRefresh, AdminSearch, AdminSegmented, AdminSums, AdminTabs, adminUi
 } from "@/components/admin/AdminUI";
 import { formatCents, formatMoney, formatSalonDateTime, formatSalonTime, humanize, paymentStatus, plural, statusLabel, updatedAt, type Tone } from "@/lib/admin-format";
@@ -818,9 +818,6 @@ function AppointmentManagement() {
 
 const SheetFold = ({ title, value, children }: { title: string; value?: string; children: ReactNode }) => <details className="admin-sheet-fold"><summary>{title}{value && <span className="ml-auto mr-2 min-w-0 truncate pl-4 font-normal text-soft">{value}</span>}<ChevronDown className="size-4 shrink-0 text-faint" aria-hidden="true" /></summary><div>{children}</div></details>;
 
-/** One line of the details: an icon, the main thing, and a smaller line under it. */
-const DetailLine = ({ icon, className, children }: { icon: ReactNode; className?: string; children: ReactNode }) => <div className={cn("flex gap-3.5 py-3 [&>svg]:mt-0.5 [&>svg]:size-[1.0625rem] [&>svg]:shrink-0", className)}>{icon}<div className="min-w-0 [overflow-wrap:anywhere]">{children}</div></div>;
-
 function AppointmentDialog({ appointment, statuses, today, waitingNote, onClose, onApprove, onDeny, phone }: {
     appointment: Appointment; statuses: { label: string; tone: Tone }[]; today: string; waitingNote: ReactNode; onClose: () => void; onApprove?: () => void; onDeny?: () => void;
     /** Given on phones, where the details open from the bottom and hold the actions. */
@@ -938,22 +935,22 @@ function AppointmentDialog({ appointment, statuses, today, waitingNote, onClose,
         </div>
         <div className="space-y-2 empty:hidden">{changes}</div>
 
-        <DetailLine icon={<Calendar className="text-soft" aria-hidden="true" />}>
+        <AdminLine icon={<Calendar className="text-soft" aria-hidden="true" />}>
             <p className="font-medium">{dayLabel(dayOf(appointment), today)} at {formatSalonTime(appointment.appointmentDateTime)}</p>
             {appointment.appointmentEndDateTime && <p className="text-soft">Ends at {formatSalonTime(appointment.appointmentEndDateTime)}</p>}
-        </DetailLine>
-        <DetailLine icon={<Scissors className="text-soft" aria-hidden="true" />}>
+        </AdminLine>
+        <AdminLine icon={<Scissors className="text-soft" aria-hidden="true" />}>
             <p className="font-medium">{serviceOf(appointment)}</p>
             {options && <p className="text-soft">{options}</p>}
-        </DetailLine>
-        <DetailLine icon={<DollarSign className="text-soft" aria-hidden="true" />}>
+        </AdminLine>
+        <AdminLine icon={<DollarSign className="text-soft" aria-hidden="true" />}>
             <p className="font-medium">{servicePrice(appointment.price)?.replace(/\.00$/, "") ?? "No price"}</p>
             {deposit && <p className="text-soft">{deposit}</p>}
             {waitingNote}
-        </DetailLine>
-        {notes.map(([label, text]) => <DetailLine key={label} className="text-[var(--admin-note)]" icon={<MessageSquare aria-hidden="true" />}>
+        </AdminLine>
+        {notes.map(([label, text]) => <AdminLine key={label} className="text-[var(--admin-note)]" icon={<MessageSquare aria-hidden="true" />}>
             <p className={cn("whitespace-pre-wrap", text && text.length > 160 ? "font-normal" : "font-medium")}><span className={cn(label === "Salon note" ? "font-normal" : "sr-only")}>{label}: </span>{text}{label === "Customer’s note" && <ReplyLink appointment={appointment} className="-my-1.5 ml-2.5 text-sm font-normal max-sm:-mb-3 max-sm:ml-0 max-sm:flex max-sm:w-fit" />}</p>
-        </DetailLine>)}
+        </AdminLine>)}
 
         <div className="mt-2 border-b border-line">
             <SheetFold title="Contact" value={customer.phoneNumber}><AdminDetails items={contact.slice(0, 2)} /></SheetFold>

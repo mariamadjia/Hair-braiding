@@ -380,12 +380,12 @@ export default function AdminHome() {
     bookings: () => <AppointmentManagement />,
     inbox: () => <AdminInbox onUnreadCountChange={setUnreadInboxCount} />,
     availability: () => <AvailabilitySettings />,
-    customers: () =>
-      selectedCustomerId ? (
-        <CustomerDetails customerId={selectedCustomerId} onBack={() => setSelectedCustomerId(null)} />
-      ) : (
+    customers: () => (
+      <>
         <CustomerTable onViewDetails={setSelectedCustomerId} state={customerListState} onStateChange={setCustomerListState} />
-      ),
+        {selectedCustomerId && <CustomerDetails key={selectedCustomerId} customerId={selectedCustomerId} onClose={() => setSelectedCustomerId(null)} />}
+      </>
+    ),
     staff: () => <StaffManagement />,
     pricing: () => <PricingManagement token={token} />,
     reports: () => <BookingReports />,
