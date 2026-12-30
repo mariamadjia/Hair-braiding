@@ -16,13 +16,13 @@ export type PriceTable = {
 
 const SIZE_ORDER = ["jumbo", "large", "medium", "smedium", "small", "xsmall"];
 
-const itemName = (item: BookingItem) => styleTitle(item.name).replace(/(\w)\(/g, "$1 (");
+export const itemName = (item: BookingItem) => styleTitle(item.name).replace(/(\w)\(/g, "$1 (");
 const sizeRank = (item: BookingItem) => SIZE_ORDER.indexOf(item.name.replace(/\([^)]*\)/g, "").toLowerCase().replace(/[^a-z]/g, ""));
 
 const optionPrice = (item: BookingItem, option: LengthOption) => itemPriceRangeLabel({ ...item, pricingMode: "BY_LENGTH", lengthOptions: [option] });
 
 /** Biggest braids first, and "2 Cornrows" before "4 Cornrows". Anything else keeps its saved order. */
-function sortItems(items: BookingItem[]): BookingItem[] {
+export function sortItems(items: BookingItem[]): BookingItem[] {
     if (items.every(item => isSize(item.name))) return [...items].sort((a, b) => sizeRank(a) - sizeRank(b));
     if (items.every(item => /^\s*\d/.test(item.name))) return [...items].sort((a, b) => parseInt(a.name) - parseInt(b.name));
     return items;

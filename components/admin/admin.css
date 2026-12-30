@@ -347,15 +347,39 @@
   @media (max-width: 47.99rem) { .admin-input { font-size: 1rem; } }
 }
 
-/* Price tables turn into a list of labelled boxes on phones. */
-@media (max-width: 767px) {
-  .admin-price-table, .admin-price-table tbody, .admin-price-table tr { display: block; }
-  .admin-price-table thead { display: none; }
-  .admin-price-table tr { padding: 0.5rem 0; border-bottom: 1px solid var(--admin-line); }
-  .admin-price-table tr:last-child { border-bottom: 0; }
-  .admin-price-table td { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; position: static; max-width: none; padding-block: 0.25rem; border: 0; }
-  .admin-price-table td[data-label]::before { content: attr(data-label); color: var(--admin-soft); }
-  .admin-price-table td[data-empty] { display: none; }
+/* Pricing: a style's prices, laid out like the price table customers see. */
+@layer components {
+  .admin-money { position: relative; display: inline-block; width: 6rem; flex-shrink: 0; }
+  .admin-money::before { content: "$"; position: absolute; left: 0.6875rem; top: 0; line-height: var(--admin-control); color: var(--admin-faint); }
+  .admin-money > .admin-input { padding: 0.4375rem 0.625rem 0.4375rem 1.375rem; text-align: right; font-variant-numeric: tabular-nums; }
+  .admin-price-scroll { overflow-x: auto; padding-bottom: 0.5rem; }
+  .admin-price-grid { width: 100%; border-collapse: collapse; }
+  .admin-price-grid thead th { padding: 0.5rem 0.375rem; font-size: 0.8125rem; font-weight: 500; text-align: center; white-space: nowrap; color: var(--admin-soft); }
+  .admin-price-grid td { padding: 0.3125rem 0.375rem; border-top: 1px solid var(--admin-line); text-align: center; vertical-align: top; }
+  .admin-price-grid tbody th { padding: 0.9375rem 0.75rem 0.3125rem 1.25rem; border-top: 1px solid var(--admin-line); font-weight: 500; text-align: left; vertical-align: top; }
+  .admin-price-grid thead th:first-child { padding-left: 1.25rem; text-align: left; }
+  .admin-price-grid :is(td, thead th):last-child { padding-right: 1.25rem; }
+  .admin-price-grid td .admin-money { width: 5.5rem; }
+  .admin-price-grid td[data-changed] .admin-input { border-color: var(--admin-warning-line); background: var(--admin-warning-soft); }
+  .admin-price-note { display: block; margin-top: 0.125rem; font-size: 0.75rem; line-height: 1rem; color: var(--admin-warning); }
+  .admin-price-note[data-bad] { color: var(--admin-error); }
+  .admin-price-none { display: block; line-height: var(--admin-control); color: var(--admin-faint); }
+  .admin-price-picks { display: none; }
+
+  @media (min-width: 48rem) { .admin-price-grid tbody th { position: sticky; left: 0; z-index: 1; background: var(--admin-surface); } }
+  /* Phones show one size at a time. */
+  @media (max-width: 47.99rem) {
+    .admin-money { width: 7.5rem; }
+    .admin-price-picks { display: flex; flex-wrap: wrap; gap: 0.5rem; border-top: 1px solid var(--admin-line); padding: 0.75rem 1rem; }
+    .admin-price-picks > [aria-pressed="true"] { border-color: var(--admin-faint); background: var(--admin-brand); color: var(--admin-on-brand); }
+    .admin-price-grid thead, .admin-price-grid td[data-off] { display: none; }
+    .admin-price-grid, .admin-price-grid tbody { display: block; }
+    .admin-price-grid tr { display: flex; align-items: flex-start; gap: 0.75rem; border-top: 1px solid var(--admin-line); padding: 0.5rem 1rem; }
+    .admin-price-grid tbody th { flex: 1; min-width: 0; padding: 0.75rem 0 0; border: 0; }
+    .admin-price-grid tbody td, .admin-price-grid td:last-child { width: 7.5rem; flex-shrink: 0; border: 0; padding: 0; text-align: right; }
+    .admin-price-grid td .admin-money { width: 100%; }
+    .admin-price-none { text-align: center; }
+  }
 }
 
 /* Services: one style beside the list, and its price table. */
