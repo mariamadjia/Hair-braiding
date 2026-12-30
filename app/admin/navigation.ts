@@ -1,4 +1,4 @@
-import { BarChart3, Building2, Calendar, Clock, DollarSign, FileText, Home, Image as ImageIcon, Inbox, LayoutDashboard, Mail, Scissors, Shield, UserCog, UserRound, Users, type LucideIcon } from "lucide-react";
+import { BarChart3, Building2, Calendar, Clock, DollarSign, Home, Image as ImageIcon, Inbox, LayoutDashboard, Mail, Scissors, Shield, UserCog, UserRound, Users, type LucideIcon } from "lucide-react";
 
 /** The one list of admin sections. The menu, the top bar and the page titles all read their names from here. */
 export type AdminSection = { id: string; label: string; icon: LucideIcon; comingSoon?: boolean };
@@ -19,7 +19,6 @@ export const NAVIGATION: { label: string; sections: AdminSection[] }[] = [
   ] },
   { label: "Website", sections: [
     { id: "homepage", label: "Homepage", icon: Home },
-    { id: "services-content", label: "Services page", icon: FileText },
     { id: "gallery", label: "Gallery", icon: ImageIcon },
   ] },
   { label: "Settings", sections: [

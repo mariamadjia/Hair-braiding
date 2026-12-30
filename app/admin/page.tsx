@@ -71,11 +71,6 @@ const AdministratorsSettings = lazy(() =>
     default: m.AdministratorsSettings,
   })),
 );
-const ServicesPageContentEditor = lazy(() =>
-  import("./components/ServicesPageContentEditor").then((m) => ({
-    default: m.ServicesPageContentEditor,
-  })),
-);
 
 export default function AdminHome() {
   const [token, setToken] = useState("");
@@ -226,7 +221,9 @@ export default function AdminHome() {
 
   useEffect(() => {
     const checkAuthAndLoad = async () => {
-      const section = new URLSearchParams(window.location.search).get("section");
+      const asked = new URLSearchParams(window.location.search).get("section");
+      // The Services page editor is gone, so old links to it open Services.
+      const section = asked === "services-content" ? "categories" : asked;
       // Get the dashboard ready while the sign-in is being checked.
       if (!section || section === "dashboard") void loadDashboardCode().then((m) => m.startDashboardEarly()).catch(() => undefined);
       try {
@@ -293,7 +290,6 @@ export default function AdminHome() {
   const handleSectionChange = async (section: string, category?: string) => {
     const unsaved = document.documentElement.dataset;
     if (section !== currentSection && unsaved.pricingDirty === "true" && !(await confirmDiscard("your price changes"))) return;
-    if (section !== currentSection && unsaved.servicesContentDirty === "true" && !(await confirmDiscard("your Services page changes"))) return;
     if (section !== currentSection && unsaved.homepageDirty === "true" && !(await confirmDiscard("the braid book"))) return;
     if (unsaved.servicesDirty === "true" && !(await confirmDiscard("your changes to this style"))) return;
     setCurrentSection(section);
@@ -302,7 +298,7 @@ export default function AdminHome() {
     window.history.pushState({}, "", url);
     if (section !== "customers") setSelectedCustomerId(null);
     if (section === "categories") setServicesVisit((visit) => ({ id: visit.id + 1, category }));
-    if (section === "categories" || section === "services-content") {
+    if (section === "categories") {
       // Gallery and Services share category/subcategory displayOrder.
       // Refresh instead of reusing a cache that may predate a Gallery edit.
       void refreshCategorySummaries();
@@ -354,16 +350,6 @@ export default function AdminHome() {
           setToken("");
           setError("You have been signed out. Sign in again.");
         }}
-      />
-    ),
-    "services-content": () => (
-      <ServicesPageContentEditor
-        categorySummaries={categorySummaries}
-        token={token}
-        onCategoriesRefresh={refreshCategorySummaries}
-        loading={isLoadingSummaries}
-        loadError={error}
-        onEditCategory={(slug) => handleSectionChange("categories", slug)}
       />
     ),
     gallery: () => <GalleryAdminNew />,

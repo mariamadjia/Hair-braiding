@@ -107,7 +107,7 @@ export function CategoryDialog({ send, token, category, categories, onSaved, onH
         if (categories.some(other => other.id !== category.id && sameName(other.name, next))) throw new ServicesError("A category with this name already exists.");
         if (count < 3) throw new ServicesError("Add at least 3 photos.");
         if (count > 5) throw new ServicesError("Use 5 photos or fewer.");
-        // Only the name is sent, so the text written in Services page content stays as it is.
+        // Only the name is sent, so the description on the public Services page stays as it is.
         if (next !== category.name) await send("PUT", adminUrl(`/categories/${category.slug}`), { name: next }, "The category could not be saved. Try again.");
         if (photosChanged) {
             try { await galleryApi.updateCategoryFlippingImages(category.id!, images!.map(fromProxyUrl).filter(Boolean)); }
