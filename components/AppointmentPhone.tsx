@@ -47,14 +47,14 @@ export function PhoneAppointmentCard({ appointment, service, statuses, day, acti
 }
 
 /** Cards under a heading for each day. Expects the appointments in date order. */
-export function AppointmentDayGroups({ appointments, today, renderCard }: { appointments: Appointment[]; today: string; renderCard: (appointment: Appointment) => ReactNode }) {
+export function PhoneDayGroups({ appointments, today, renderCard }: { appointments: Appointment[]; today: string; renderCard: (appointment: Appointment) => ReactNode }) {
     const days: [string, Appointment[]][] = [];
     appointments.forEach(item => {
         const last = days[days.length - 1];
         if (last?.[0] === dayOf(item)) last[1].push(item);
         else days.push([dayOf(item), [item]]);
     });
-    return <>{days.map(([day, items]) => <section key={day} className="not-first:mt-4 sm:not-first:mt-6"><h2 className="admin-subtitle mb-2">{dayLabel(day, today)}</h2><div className="space-y-2 sm:space-y-2.5">{items.map(renderCard)}</div></section>)}</>;
+    return <>{days.map(([day, items]) => <section key={day} className="mt-4 first:mt-0"><h2 className="admin-subtitle mb-2">{dayLabel(day, today)}</h2><div className="space-y-2">{items.map(renderCard)}</div></section>)}</>;
 }
 
 const localDate = (day: string) => { const [year, month, date] = day.split("-").map(Number); return new Date(year, month - 1, date); };
