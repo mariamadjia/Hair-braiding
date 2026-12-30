@@ -15,6 +15,11 @@ type Person = StaffHours & { id: number; firstName: string; lastName: string; ph
 type Owner = { adminId: number; staffId: number | null };
 export type Assignment = { assignedStaffId?: number; assignedStaffName?: string; assignedToAdministrator?: boolean };
 
+/** The owner signs in with an account called "Admin User", so the server only says "Owner" and their name is written here. */
+const OWNER = "Owner (Mariam)";
+/** The name to show for whoever does the appointment. */
+export const doneBy = ({ assignedStaffName }: Assignment) => assignedStaffName === "Owner" ? OWNER : assignedStaffName;
+
 /** Who is chosen: "staff-3", "admin-5" for the owner before their first appointment, or "" for no one. */
 export type Choice = string;
 export const choiceOf = (appointment: { assignedStaffId?: number | null }): Choice => appointment.assignedStaffId ? `staff-${appointment.assignedStaffId}` : "";
@@ -94,7 +99,7 @@ export function EmployeeChoices({ appointment, value, onChange, approving = fals
     // The owner sets no hours, so only another appointment can stop them.
     const owners = (owner ? [owner] : []).map(person => {
         const fit = bookingFit(person.staffId, visit, bookings ?? []);
-        return { key: person.staffId ? `staff-${person.staffId}` : `admin-${person.adminId}`, name: "Owner", firstName: "Owner", phone: false, employee: false, open: fit.fits, free: fit.fits, label: fit.fits && !bookings ? "" : explain(fit, day) };
+        return { key: person.staffId ? `staff-${person.staffId}` : `admin-${person.adminId}`, name: OWNER, firstName: OWNER, phone: false, employee: false, open: fit.fits, free: fit.fits, label: fit.fits ? "" : explain(fit, day) };
     });
     const employees = people.filter(person => (person.active && person.status === "ACTIVE") || `staff-${person.id}` === assigned).map(person => {
         const active = person.active && person.status === "ACTIVE";
@@ -125,7 +130,7 @@ export function EmployeeChoices({ appointment, value, onChange, approving = fals
 
 /** "With Aicha Diallo  Change", or "Choose employee". Finished and cancelled visits only say who did it. */
 export function EmployeeLine({ appointment, onChoose, className }: { appointment: Appointment; onChoose?: () => void; className?: string }) {
-    const name = appointment.assignedStaffName;
+    const name = doneBy(appointment);
     const customer = `${appointment.customer.firstName} ${appointment.customer.lastName}`;
     if ((!name && !onChoose) || ["CANCELLED", "DENIED"].includes(appointment.status)) return null;
     return <p className={cn("flex flex-wrap items-center gap-x-3", className)}>

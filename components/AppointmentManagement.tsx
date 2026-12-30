@@ -18,7 +18,7 @@ import OwnerAppointmentModal from "./OwnerAppointmentModal";
 import ManageAvailabilityPicker, { ManageSlot } from "./ManageAvailabilityPicker";
 import { ReplyLink, RowNote, textLink } from "./AppointmentNote";
 import { PhoneAppointmentCard, PhoneCalendar, PhoneDayGroups, dayLabel, dayOf, groupByDay } from "./AppointmentPhone";
-import { EmployeeChoices, EmployeeDialog, EmployeeLine, assignEmployee, choiceOf, type Assignment, type Choice } from "./AppointmentEmployee";
+import { EmployeeChoices, EmployeeDialog, EmployeeLine, assignEmployee, choiceOf, doneBy, type Assignment, type Choice } from "./AppointmentEmployee";
 import AppointmentCheckoutDialog from "./AppointmentCheckoutDialog";
 
 type NoShowFee = {
@@ -743,7 +743,7 @@ function AppointmentManagement() {
 
             {employeeAppointment && <EmployeeDialog appointment={employeeAppointment} onClose={() => setEmployeeAppointment(null)} onSaved={assignment => {
                 showAssignment(employeeAppointment.id, assignment);
-                setNotice(assignment.assignedStaffName ? `${assignment.assignedToAdministrator ? "The owner" : assignment.assignedStaffName} will do ${employeeAppointment.customer.firstName}’s appointment.` : "No employee is assigned now.");
+                setNotice(assignment.assignedStaffName ? `${doneBy(assignment)} will do ${employeeAppointment.customer.firstName}’s appointment.` : "No employee is assigned now.");
                 setEmployeeAppointment(null);
             }} />}
 
@@ -898,7 +898,7 @@ function AppointmentDialog({ appointment, statuses, today, waitingNote, onClose,
             const saved = await assignEmployee(appointment.id, assignedStaffId);
             onAssigned(saved);
             setAssignedStaffId(choiceOf(saved));
-            setAssignmentMessage({ tone: "success", text: saved.assignedStaffName ? `Assigned to ${saved.assignedStaffName}.` : "No employee is assigned now." });
+            setAssignmentMessage({ tone: "success", text: saved.assignedStaffName ? `Assigned to ${doneBy(saved)}.` : "No employee is assigned now." });
         } catch (reason) { setAssignmentMessage({ tone: "error", text: reason instanceof Error ? reason.message : "The employee could not be saved. Try again." }); }
         finally { setAssignmentLoading(false); }
     };
@@ -978,7 +978,7 @@ function AppointmentDialog({ appointment, statuses, today, waitingNote, onClose,
 
         <div className="mt-2 border-b border-line">
             <SheetFold title="Contact" value={customer.phoneNumber}><AdminDetails items={contact.slice(0, 2)} /></SheetFold>
-            <SheetFold title="Employee" value={appointment.assignedStaffName || (appointment.assignedStaffId ? "Assigned" : "No one")}>{employee}</SheetFold>
+            <SheetFold title="Employee" value={doneBy(appointment) || (appointment.assignedStaffId ? "Assigned" : "No one")}>{employee}</SheetFold>
             <SheetFold title="Customer agreement" value="PDF"><p className="mb-3 text-soft">A PDF of the policies the customer accepted.</p>{agreementButton}{agreementProblem}</SheetFold>
             <SheetFold title="History" value={eventsLoading || eventsError ? undefined : plural(events.length, "event")}>{history}</SheetFold>
         </div>
