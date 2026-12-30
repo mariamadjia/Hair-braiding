@@ -73,3 +73,33 @@ export const comingChanges = (person: StaffHours, today: string): StaffChange[] 
 /** Whether time off covers whole days, so its times say nothing: midnight to midnight, or to 11:59 PM. */
 export const wholeDays = (change: StaffChange) => change.from.slice(11) === "00:00" && ["00:00", "23:59"].includes(change.to.slice(11));
 export const changeLastDay = (change: StaffChange) => lastDay(change.to);
+
+export type Booking = { id: number; start: string; end: string; staffId?: number | null; customer: string };
+export type Fit =
+  | { fits: true }
+  | { fits: false; reason: "unset" | "off" }
+  | { fits: false; reason: "timeOff"; until: string }
+  | { fits: false; reason: "booked"; customer: string; start: string }
+  | { fits: false; reason: "hours"; hours: Hours[] };
+
+type Visit = { id: number; start: string; end: string };
+/** Whether someone is free of other appointments, whatever their hours. */
+export const bookingFit = (staffId: number | null, visit: Visit, bookings: Booking[]): Fit => {
+  const booked = bookings.find(item => item.staffId && item.staffId === staffId && item.id !== visit.id && minute(item.start) < minute(visit.end) && minute(item.end) > minute(visit.start));
+  return booked ? { fits: false, reason: "booked", customer: booked.customer, start: minute(booked.start) } : { fits: true };
+};
+
+/** Whether an employee can take an appointment, and if not, why. Bookings are the open appointments of that day. */
+export const fitsAppointment = (person: StaffHours & { id: number }, appointment: Visit, bookings: Booking[]): Fit => {
+  const [start, end] = [minute(appointment.start), minute(appointment.end)];
+  const day = start.slice(0, 10);
+  const away = person.timeOff.find(off => minute(off.startsAt) < end && minute(off.endsAt) > start);
+  if (away) return { fits: false, reason: "timeOff", until: lastDay(away.endsAt) };
+  const booked = bookingFit(person.id, appointment, bookings);
+  if (!booked.fits) return booked;
+  const hours = planned(person, day);
+  // One stretch of hours has to cover the whole visit.
+  if (end.slice(0, 10) === day && hours.some(item => item.start <= start.slice(11) && item.end >= end.slice(11))) return { fits: true };
+  if (hours.length) return { fits: false, reason: "hours", hours };
+  return { fits: false, reason: person.availability.length || person.dateOverrides.length ? "off" : "unset" };
+};

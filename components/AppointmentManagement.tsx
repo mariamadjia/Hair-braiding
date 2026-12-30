@@ -6,7 +6,7 @@ import {
     AdminAlert, AdminBadge, AdminButton, AdminCard, AdminDetails, AdminDialog, AdminEmptyState, AdminField, AdminIconButton, AdminLine, AdminLoading, AdminMenu, AdminMenuItem, AdminPage, AdminPageHeader,
     AdminPagination, AdminRefresh, AdminSearch, AdminSegmented, AdminSums, AdminTabs, adminUi
 } from "@/components/admin/AdminUI";
-import { formatCents, formatMoney, formatSalonDateTime, formatSalonTime, humanize, paymentStatus, plural, salonNow as salonClock, statusLabel, updatedAt, type Tone } from "@/lib/admin-format";
+import { formatCents, formatMoney, formatSalonDateTime, formatSalonTime, humanize, paymentStatus, plural, statusLabel, updatedAt, type Tone } from "@/lib/admin-format";
 import { cardStatuses, hasNotificationIssue, hasPaymentIssue, rowStatuses } from "@/lib/appointment-status";
 import { usePhone } from "@/lib/use-phone";
 import { cn } from "@/lib/utils";
@@ -18,6 +18,7 @@ import OwnerAppointmentModal from "./OwnerAppointmentModal";
 import ManageAvailabilityPicker, { ManageSlot } from "./ManageAvailabilityPicker";
 import { ReplyLink, RowNote, textLink } from "./AppointmentNote";
 import { PhoneAppointmentCard, PhoneCalendar, PhoneDayGroups, dayLabel, dayOf, groupByDay } from "./AppointmentPhone";
+import { EmployeeChoices, EmployeeDialog, EmployeeLine, assignEmployee, choiceOf, type Assignment, type Choice } from "./AppointmentEmployee";
 import AppointmentCheckoutDialog from "./AppointmentCheckoutDialog";
 
 type NoShowFee = {
@@ -71,6 +72,8 @@ export type Appointment = {
     depositWaivedAt?: string;
     assignedStaffId?: number;
     assignedStaffName?: string;
+    /** Done by the owner, who gets no employee messages. */
+    assignedToAdministrator?: boolean;
 };
 
 type WorkflowView = "NEEDS_ACTION" | "UPCOMING" | "CHECKOUT" | "HISTORY";
@@ -181,6 +184,8 @@ const matchesWorkflow = (appointment: Appointment, workflow: WorkflowView, detai
 };
 
 function AppointmentManagement() {
+    const [employeeAppointment, setEmployeeAppointment] = useState<Appointment | null>(null);
+    const [approveStaffId, setApproveStaffId] = useState<Choice>("");
     const [appointments, setAppointments] = useState<Appointment[]>([]);
     const [calendarAppointments, setCalendarAppointments] = useState<Appointment[]>([]);
     const [loading, setLoading] = useState(true);
@@ -386,6 +391,15 @@ function AppointmentManagement() {
         finally { setActionLoading(null); }
     };
 
+    /** Shows a saved employee everywhere the appointment is on screen. */
+    const showAssignment = (id: number, assignment: Assignment) => {
+        const update = (item: Appointment) => item.id === id ? { ...item, assignedStaffId: assignment.assignedStaffId, assignedStaffName: assignment.assignedStaffName, assignedToAdministrator: assignment.assignedToAdministrator } : item;
+        setAppointments(items => items.map(update));
+        setCalendarAppointments(items => items.map(update));
+        setSelectedAppointment(item => item && update(item));
+        setAction(item => item && { ...item, appointment: update(item.appointment) });
+    };
+
     const openNoShow = (appointment: Appointment) => {
         const savedDecision = appointment.noShowFee?.feeDecision;
         const initialDecision = savedDecision === "ACTIVE" || savedDecision === "ADJUSTED" || savedDecision === "WAIVED"
@@ -421,6 +435,16 @@ function AppointmentManagement() {
                 || adjustedCents > (noShowPreview?.scheduledServicePriceCents || 0))) {
                 throw new Error(`Enter a fee between ${formatCents(noShowPreview?.depositCreditCents || 0)} and ${formatCents(noShowPreview?.scheduledServicePriceCents || 0)}.`);
             }
+            let told: Assignment = action.appointment;
+            if (action.kind === "approve" && approveStaffId !== choiceOf(action.appointment)) {
+                // The employee goes first: if they are not free after all, nothing is approved or charged.
+                const assignment = await assignEmployee(action.appointment.id, approveStaffId).catch(reason => {
+                    throw new Error(`${reason instanceof Error ? reason.message.replace(/\.?$/, ".") : "The employee could not be saved."} Nothing was approved. Choose someone else or “No one yet”.`);
+                });
+                told = assignment;
+                setApproveStaffId(choiceOf(assignment));
+                showAssignment(action.appointment.id, assignment);
+            }
             const result = await readResponse(await fetch(retryNoShow
                 ? `${API_BASE_URL}/api/appointments/${action.appointment.id}/no-show/retry`
                 : `${API_BASE_URL}/api/appointments/${action.appointment.id}/${action.kind}`, {
@@ -431,7 +455,7 @@ function AppointmentManagement() {
                     : { adminNotes: notes }) })
             }));
             setNotice({
-                approve: "Approved. The deposit is being charged now.",
+                approve: `Approved. The deposit is being charged now.${told.assignedStaffName && !told.assignedToAdministrator ? ` ${told.assignedStaffName} will get a message.` : ""}`,
                 deny: "Appointment denied. Any deposit hold is being released.",
                 complete: "Appointment marked as completed.",
                 cancel: "Appointment cancelled. Any deposit hold is being released.",
@@ -529,7 +553,7 @@ function AppointmentManagement() {
         || chosenNoShowTotal < (noShowPreview?.depositCreditCents || 0)
         || chosenNoShowTotal > (noShowPreview?.scheduledServicePriceCents || 0));
 
-    const start = (kind: ActionKind, appointment: Appointment) => { setAction({ kind, appointment }); setActionNotes(""); };
+    const start = (kind: ActionKind, appointment: Appointment) => { setAction({ kind, appointment }); setActionNotes(""); setApproveStaffId(choiceOf(appointment)); };
     const openReschedule = (appointment: Appointment) => { setRescheduleAppointment(appointment); setRescheduleReason(""); setError(null); };
     const refreshAll = async () => {
         await fetchAppointments();
@@ -583,6 +607,7 @@ function AppointmentManagement() {
 
     // At checkout the hair is done, so the list leaves the note to the details.
     const showNotes = viewMode === "calendar" || workflow !== "CHECKOUT";
+    const employeeLine = (appointment: Appointment, className: string) => <EmployeeLine appointment={appointment} className={className} onChoose={["PENDING", "APPROVED"].includes(appointment.status) && !isPast(appointment) ? () => setEmployeeAppointment(appointment) : undefined} />;
     const appointmentRow = (appointment: Appointment, withDay = false) => {
         const { past, busy, checkoutReady, hasMenu, name } = factsOf(appointment);
         const options = [appointment.selectedSize, appointment.selectedLength, foundationOf(appointment), servicePrice(appointment.price)?.replace(/\.00$/, "")].filter(Boolean).join(" · ");
@@ -603,6 +628,7 @@ function AppointmentManagement() {
                 <div className="min-w-0 self-start">
                     <p className="font-medium leading-[1.375rem]">{serviceOf(appointment)}</p>
                     {options && <p className="mt-px text-soft">{options}</p>}
+                    {employeeLine(appointment, "mt-[0.4375rem]")}
                     {note && <RowNote appointment={appointment} note={note} />}
                 </div>
                 <div className="col-span-2 flex flex-wrap items-center justify-end gap-2 @min-[52rem]:col-span-1">
@@ -629,7 +655,7 @@ function AppointmentManagement() {
         if (full && canReschedule(appointment)) return <AdminButton className={className} disabled={busy} onClick={() => openReschedule(appointment)}>Reschedule</AdminButton>;
         return null;
     };
-    const phoneCard = (appointment: Appointment, withDay = false) => <PhoneAppointmentCard key={appointment.id} appointment={appointment} service={serviceOf(appointment)} statuses={rowStatuses(appointment, { past: isPast(appointment), canApprove: canApprove(appointment) })} showNote={showNotes} day={withDay ? dayLabel(dayOf(appointment), today) : undefined} action={mainAction(appointment)} onOpen={() => setSelectedAppointment(appointment)} />;
+    const phoneCard = (appointment: Appointment, withDay = false) => <PhoneAppointmentCard key={appointment.id} appointment={appointment} service={serviceOf(appointment)} statuses={rowStatuses(appointment, { past: isPast(appointment), canApprove: canApprove(appointment) })} showNote={showNotes} day={withDay ? dayLabel(dayOf(appointment), today) : undefined} action={mainAction(appointment)} employee={employeeLine(appointment, "mt-1.5")} onOpen={() => setSelectedAppointment(appointment)} />;
     const closeDetails = () => { setSelectedAppointment(null); setActionsOpen(false); };
 
     const byDay = sort === "appointment-asc" || sort === "appointment-desc";
@@ -715,6 +741,12 @@ function AppointmentManagement() {
                 onCreated={async () => { setNotice("Appointment created. The customer is being notified by email and text."); await refreshCurrentView(); }}
             />}
 
+            {employeeAppointment && <EmployeeDialog appointment={employeeAppointment} onClose={() => setEmployeeAppointment(null)} onSaved={assignment => {
+                showAssignment(employeeAppointment.id, assignment);
+                setNotice(assignment.assignedStaffName ? `${assignment.assignedStaffName} will do ${employeeAppointment.customer.firstName}’s appointment.` : "No employee is assigned now.");
+                setEmployeeAppointment(null);
+            }} />}
+
             {rescheduleAppointment && <AdminDialog size="lg" title="Reschedule appointment" description={`${rescheduleAppointment.customer.firstName} ${rescheduleAppointment.customer.lastName} · ${serviceOf(rescheduleAppointment)}`} busy={actionLoading !== null} onClose={() => { setRescheduleAppointment(null); setRescheduleReason(""); }} bodyClassName="space-y-5">
                 {error && <AdminAlert tone="error">{error}</AdminAlert>}
                 <ManageAvailabilityPicker appointmentId={rescheduleAppointment.id} currentAppointmentDateTime={rescheduleAppointment.appointmentDateTime} busy={actionLoading === rescheduleAppointment.id} onClose={() => setRescheduleAppointment(null)} onConfirm={submitReschedule} confirmLabel="Reschedule" reviewNotice="The customer will be notified right away. The service, price and deposit stay the same." compact />
@@ -745,6 +777,7 @@ function AppointmentManagement() {
             {selectedAppointment && <AppointmentDialog appointment={selectedAppointment} today={today} waitingNote={waitingNote(selectedAppointment)} onClose={closeDetails}
                 onApprove={canApprove(selectedAppointment) ? () => { setSelectedAppointment(null); start("approve", selectedAppointment); } : undefined}
                 onDeny={selectedAppointment.status === "PENDING" && !selectedAppointment.approvedAt ? () => { setSelectedAppointment(null); start("deny", selectedAppointment); } : undefined}
+                onAssigned={assignment => showAssignment(selectedAppointment.id, assignment)}
                 statuses={cardStatuses(selectedAppointment, { past: isPast(selectedAppointment), canApprove: canApprove(selectedAppointment) })}
                 phone={phone ? {
                     // Every action opens its own window or shows its result on the page, so the details close first.
@@ -809,8 +842,9 @@ function AppointmentManagement() {
                 </>}
 
                 {!(action.kind === "no-show" && noShowResult) && <AdminField label={ACTION_TEXT[action.kind].note} required={reasonRequired} optional={!reasonRequired} hint={`${actionNotes.length}/500`}>
-                    <textarea autoFocus={action.kind !== "no-show"} value={actionNotes} maxLength={500} rows={3} onChange={event => setActionNotes(event.target.value)} className="admin-input" />
+                    <textarea autoFocus={action.kind !== "no-show" && !(phone && action.kind === "approve") /* a phone keyboard would cover the employees */} value={actionNotes} maxLength={500} rows={3} onChange={event => setActionNotes(event.target.value)} className="admin-input" />
                 </AdminField>}
+                {action.kind === "approve" && <EmployeeChoices appointment={action.appointment} value={approveStaffId} onChange={next => { setApproveStaffId(next); setError(null); }} approving />}
             </AdminDialog>}
         </AdminPage>
     );
@@ -818,8 +852,8 @@ function AppointmentManagement() {
 
 const SheetFold = ({ title, value, children }: { title: string; value?: string; children: ReactNode }) => <details className="admin-sheet-fold"><summary>{title}{value && <span className="ml-auto mr-2 min-w-0 truncate pl-4 font-normal text-soft">{value}</span>}<ChevronDown className="size-4 shrink-0 text-faint" aria-hidden="true" /></summary><div>{children}</div></details>;
 
-function AppointmentDialog({ appointment, statuses, today, waitingNote, onClose, onApprove, onDeny, phone }: {
-    appointment: Appointment; statuses: { label: string; tone: Tone }[]; today: string; waitingNote: ReactNode; onClose: () => void; onApprove?: () => void; onDeny?: () => void;
+function AppointmentDialog({ appointment, statuses, today, waitingNote, onClose, onAssigned, onApprove, onDeny, phone }: {
+    appointment: Appointment; statuses: { label: string; tone: Tone }[]; today: string; waitingNote: ReactNode; onClose: () => void; onAssigned: (assignment: Assignment) => void; onApprove?: () => void; onDeny?: () => void;
     /** Given on phones, where the details open from the bottom and hold the actions. */
     phone?: { footer: ReactNode };
 }) {
@@ -828,8 +862,8 @@ function AppointmentDialog({ appointment, statuses, today, waitingNote, onClose,
     const [eventsError, setEventsError] = useState("");
     const [agreementLoading, setAgreementLoading] = useState(false);
     const [agreementError, setAgreementError] = useState("");
-    const [staff, setStaff] = useState<{id:number;firstName:string;lastName:string;active:boolean;status:string;serviceIds:number[]}[]>([]);
-    const [assignedStaffId, setAssignedStaffId] = useState(appointment.assignedStaffId ? String(appointment.assignedStaffId) : "");
+    const assigned = choiceOf(appointment);
+    const [assignedStaffId, setAssignedStaffId] = useState(assigned);
     const [assignmentMessage, setAssignmentMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
     const [assignmentLoading, setAssignmentLoading] = useState(false);
 
@@ -858,23 +892,14 @@ function AppointmentDialog({ appointment, statuses, today, waitingNote, onClose,
         return () => controller.abort();
     }, [appointment.id]);
 
-    useEffect(() => {
-        const token=getAuthToken();
-        fetch(`${API_BASE_URL}/api/admin/staff`, {headers:token?{Authorization:`Bearer ${token}`}:{}, cache:"no-store"})
-            .then(async response => response.ok ? response.json() : Promise.reject(new Error("Employees could not be loaded")))
-            .then(body => setStaff(Array.isArray(body) ? body : [])).catch(() => setStaff([]));
-    }, []);
-
     const saveAssignment = async () => {
         setAssignmentLoading(true); setAssignmentMessage(null);
         try {
-            const token=getAuthToken();
-            const response=await fetch(`${API_BASE_URL}/api/admin/staff/appointments/${appointment.id}/assignment`, {method:"PUT",headers:{"Content-Type":"application/json",...(token?{Authorization:`Bearer ${token}`}:{})},body:JSON.stringify({staffId:assignedStaffId?Number(assignedStaffId):null})});
-            const body=await response.json().catch(()=>null); if(!response.ok) throw new Error(body?.error||body?.message||"The employee could not be saved. Try again.");
-            const isNews=(appointment.assignedStaffId??null)!==(body.assignedStaffId??null)&&appointment.appointmentDateTime.slice(0,16)>salonClock();
-            appointment.assignedStaffId=body.assignedStaffId; appointment.assignedStaffName=body.assignedStaffName;
-            setAssignmentMessage({ tone: "success", text: body.assignedStaffName ? `Assigned to ${body.assignedStaffName}.${!isNews ? "" : appointment.status === "APPROVED" ? " They will get a message in a minute or two." : appointment.status === "PENDING" ? " They will get a message once it is approved." : ""}` : "No employee is assigned now." });
-        } catch(reason) { setAssignmentMessage({ tone: "error", text: reason instanceof Error ? reason.message : "The employee could not be saved. Try again." }); }
+            const saved = await assignEmployee(appointment.id, assignedStaffId);
+            onAssigned(saved);
+            setAssignedStaffId(choiceOf(saved));
+            setAssignmentMessage({ tone: "success", text: saved.assignedStaffName ? `Assigned to ${saved.assignedStaffName}.` : "No employee is assigned now." });
+        } catch (reason) { setAssignmentMessage({ tone: "error", text: reason instanceof Error ? reason.message : "The employee could not be saved. Try again." }); }
         finally { setAssignmentLoading(false); }
     };
 
@@ -904,11 +929,9 @@ function AppointmentDialog({ appointment, statuses, today, waitingNote, onClose,
         {appointment.cancelledByCustomer && <AdminAlert tone="neutral">Cancelled by the customer. Reason: {appointment.customerCancellationReason || "none given"}</AdminAlert>}
     </>;
     const employee = <>
-            <AdminField label="Assigned employee" hint="Their hours and other appointments are checked when you save.">
-                <select value={assignedStaffId} onChange={event => { setAssignedStaffId(event.target.value); setAssignmentMessage(null); }} className="admin-input"><option value="">No one</option>{staff.filter(person => person.active && person.status === "ACTIVE").map(person => <option key={person.id} value={person.id}>{person.firstName} {person.lastName}</option>)}</select>
-            </AdminField>
-            <AdminButton className="mt-3" loading={assignmentLoading} onClick={() => void saveAssignment()}>Save employee</AdminButton>
-            {assignmentMessage && <AdminAlert tone={assignmentMessage.tone} className="mt-3">{assignmentMessage.text}</AdminAlert>}
+        <EmployeeChoices appointment={appointment} value={assignedStaffId} onChange={next => { setAssignedStaffId(next); setAssignmentMessage(null); }} />
+        {assignedStaffId !== assigned && <AdminButton className="mt-3" loading={assignmentLoading} onClick={() => void saveAssignment()}>Save employee</AdminButton>}
+        {assignmentMessage && <AdminAlert tone={assignmentMessage.tone} className="mt-3">{assignmentMessage.text}</AdminAlert>}
     </>;
     const agreementButton = <AdminButton loading={agreementLoading} onClick={() => void openAgreement()}>{!agreementLoading && <FileText />}Open PDF</AdminButton>;
     const agreementProblem = agreementError && <AdminAlert tone="error" className="mt-3">{agreementError}</AdminAlert>;
