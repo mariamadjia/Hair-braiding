@@ -12,10 +12,10 @@ import type { Appointment } from "./AppointmentManagement";
 import { dayLabel, dayOf } from "./AppointmentPhone";
 
 type Person = StaffHours & { id: number; firstName: string; lastName: string; phone?: string | null; status: string };
-type Administrator = { adminId: number; staffId: number | null; firstName: string; lastName: string; you: boolean };
+type Owner = { adminId: number; staffId: number | null };
 export type Assignment = { assignedStaffId?: number; assignedStaffName?: string; assignedToAdministrator?: boolean };
 
-/** Who is chosen: "staff-3", "admin-5" for an administrator who never had an appointment before, or "" for no one. */
+/** Who is chosen: "staff-3", "admin-5" for the owner before their first appointment, or "" for no one. */
 export type Choice = string;
 export const choiceOf = (appointment: { assignedStaffId?: number | null }): Choice => appointment.assignedStaffId ? `staff-${appointment.assignedStaffId}` : "";
 
@@ -58,7 +58,7 @@ export function EmployeeChoices({ appointment, value, onChange, approving = fals
     titleHidden?: boolean;
 }) {
     const [people, setPeople] = useState<Person[] | null>(null);
-    const [administrators, setAdministrators] = useState<Administrator[]>([]);
+    const [owner, setOwner] = useState<Owner | null>(null);
     const [bookings, setBookings] = useState<Booking[] | null>(null);
     const [failed, setFailed] = useState(false);
     const [attempt, setAttempt] = useState(0);
@@ -71,10 +71,10 @@ export function EmployeeChoices({ appointment, value, onChange, approving = fals
             request("/api/admin/staff"),
             // Without the day's appointments no one is called free, and the server still refuses a clash.
             request(`/api/appointments/date-range?${params}`).catch(() => null),
-            request("/api/admin/staff/administrators").catch(() => [])
-        ]).then(([staff, page, admins]) => {
+            request("/api/admin/staff/owner").catch(() => null)
+        ]).then(([staff, page, salonOwner]) => {
             if (!current) return;
-            setAdministrators(Array.isArray(admins) ? admins : []);
+            setOwner(salonOwner?.adminId ? salonOwner : null);
             const items: Appointment[] | null = page && (Array.isArray(page) ? page : page.content ?? []);
             setPeople(Array.isArray(staff) ? staff : []);
             setBookings(items && items.filter(item => ["PENDING", "APPROVED"].includes(item.status)).map(item => ({
@@ -92,14 +92,14 @@ export function EmployeeChoices({ appointment, value, onChange, approving = fals
     const assigned = choiceOf(appointment);
     const visit = { id: appointment.id, start: appointment.appointmentDateTime, end: endOf(appointment) };
     // The owner sets no hours, so only another appointment can stop them.
-    const owners = administrators.map(person => {
+    const owners = (owner ? [owner] : []).map(person => {
         const fit = bookingFit(person.staffId, visit, bookings ?? []);
-        return { key: person.staffId ? `staff-${person.staffId}` : `admin-${person.adminId}`, name: `${person.firstName} ${person.lastName}`, you: person.you, firstName: person.firstName, phone: false, employee: false, open: fit.fits, free: fit.fits, label: fit.fits && !bookings ? "" : explain(fit, day) };
+        return { key: person.staffId ? `staff-${person.staffId}` : `admin-${person.adminId}`, name: "Owner", firstName: "Owner", phone: false, employee: false, open: fit.fits, free: fit.fits, label: fit.fits && !bookings ? "" : explain(fit, day) };
     });
     const employees = people.filter(person => (person.active && person.status === "ACTIVE") || `staff-${person.id}` === assigned).map(person => {
         const active = person.active && person.status === "ACTIVE";
         const fit = fitsAppointment({ ...person, availability: person.availability ?? [], timeOff: person.timeOff ?? [], dateOverrides: person.dateOverrides ?? [] }, visit, bookings ?? []);
-        return { key: `staff-${person.id}`, you: false, firstName: person.firstName, phone: Boolean(person.phone), employee: true, name: `${person.firstName} ${person.lastName}`, open: active && fit.fits, free: fit.fits, label: !active ? "Not active" : fit.fits && !bookings ? "" : explain(fit, day) };
+        return { key: `staff-${person.id}`, firstName: person.firstName, phone: Boolean(person.phone), employee: true, name: `${person.firstName} ${person.lastName}`, open: active && fit.fits, free: fit.fits, label: !active ? "Not active" : fit.fits && !bookings ? "" : explain(fit, day) };
     }).sort((a, b) => Number(b.open) - Number(a.open));
     const shown = [...owners, ...employees];
     if (!shown.length) return approving ? null : <p className="text-soft">No employees yet. Add them on the Employees page.</p>;
@@ -112,9 +112,9 @@ export function EmployeeChoices({ appointment, value, onChange, approving = fals
     return <fieldset>
         <legend className={titleHidden ? "sr-only" : "admin-label"}>{title}</legend>
         <div className="divide-y divide-line overflow-hidden rounded-lg border border-line">
-            {shown.map(({ key, name, you, open, free, label }) => <label key={key} className={cn(row, open ? "cursor-pointer" : "cursor-not-allowed")}>
+            {shown.map(({ key, name, open, free, label }) => <label key={key} className={cn(row, open ? "cursor-pointer" : "cursor-not-allowed")}>
                 <input type="radio" name={`employee-${appointment.id}`} checked={value === key} disabled={!open} onChange={() => onChange(key)} />
-                <span className="min-w-0 [overflow-wrap:anywhere]"><span className={cn("block font-medium", !open && "text-soft")}>{name}{you && <span className="font-normal text-soft"> (you)</span>}</span>{label && <span className={cn("block", free && open ? "text-success" : "text-soft")}>{label}</span>}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]"><span className={cn("block font-medium", !open && "text-soft")}>{name}</span>{label && <span className={cn("block", free && open ? "text-success" : "text-soft")}>{label}</span>}</span>
             </label>)}
             <label className={cn(row, "cursor-pointer")}><input type="radio" name={`employee-${appointment.id}`} checked={value === ""} onChange={() => onChange("")} />No one yet</label>
         </div>

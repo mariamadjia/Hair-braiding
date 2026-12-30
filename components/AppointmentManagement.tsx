@@ -743,7 +743,7 @@ function AppointmentManagement() {
 
             {employeeAppointment && <EmployeeDialog appointment={employeeAppointment} onClose={() => setEmployeeAppointment(null)} onSaved={assignment => {
                 showAssignment(employeeAppointment.id, assignment);
-                setNotice(assignment.assignedStaffName ? `${assignment.assignedStaffName} will do ${employeeAppointment.customer.firstName}’s appointment.` : "No employee is assigned now.");
+                setNotice(assignment.assignedStaffName ? `${assignment.assignedToAdministrator ? "The owner" : assignment.assignedStaffName} will do ${employeeAppointment.customer.firstName}’s appointment.` : "No employee is assigned now.");
                 setEmployeeAppointment(null);
             }} />}
 
