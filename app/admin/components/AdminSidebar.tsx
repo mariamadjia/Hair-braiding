@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { ChevronDown, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Sun, X } from "lucide-react";
+import { ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import { AdminIconButton } from "@/components/admin/AdminUI";
 import { cn } from "@/lib/utils";
-import { useTheme } from "../context/ThemeContext";
 import { NAVIGATION } from "../navigation";
 
 interface SidebarProps {
@@ -19,7 +18,6 @@ interface SidebarProps {
 
 export function AdminSidebar({ currentSection, onSectionChange, onLogout, adminName = "Admin", isMobileOpen = false, onMobileClose, unreadInboxCount = 0 }: SidebarProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const { isDarkMode, toggleDarkMode } = useTheme();
   const menuId = useId();
   const currentGroup = NAVIGATION.find(group => group.sections.some(section => section.id === currentSection))?.label;
   const [openGroups, setOpenGroups] = useState<(string | undefined)[]>([currentGroup]);
@@ -94,13 +92,14 @@ export function AdminSidebar({ currentSection, onSectionChange, onLogout, adminN
           })}
         </nav>
 
-        <div className={cn("flex shrink-0 items-center gap-1 border-t border-line p-2", isCollapsed && "lg:flex-col")}>
-          <button type="button" onClick={() => go("profile")} aria-current={currentSection === "profile" ? "page" : undefined} title={isCollapsed ? `${adminName}: profile` : "Profile"} aria-label={`${adminName}, profile`} className={cn(row, "min-w-0 flex-1 px-2", isCollapsed && "lg:flex-none", currentSection === "profile" ? "bg-brand text-on-brand" : "hover:bg-fill")}>
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-fill text-xs font-medium text-ink" aria-hidden="true">{adminName.trim().charAt(0).toUpperCase() || "A"}</span>
+        <div className="shrink-0 space-y-0.5 border-t border-line p-2">
+          <button type="button" onClick={() => go("profile")} aria-current={currentSection === "profile" ? "page" : undefined} title={isCollapsed ? `${adminName}: profile` : "Profile"} aria-label={`${adminName}, profile`} className={cn(row, "px-2", currentSection === "profile" ? "bg-brand text-on-brand" : "hover:bg-fill")}>
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-fill text-xs font-medium text-ink" aria-hidden="true">{adminName.trim().charAt(0).toUpperCase() || "A"}</span>
             <span className={cn("min-w-0 flex-1 truncate font-medium", wide)}>{adminName}</span>
           </button>
-          <AdminIconButton label={isDarkMode ? "Use light mode" : "Use dark mode"} ghost onClick={toggleDarkMode}>{isDarkMode ? <Sun /> : <Moon />}</AdminIconButton>
-          <AdminIconButton label="Sign out" ghost onClick={onLogout}><LogOut /></AdminIconButton>
+          <button type="button" onClick={onLogout} title={isCollapsed ? "Sign out" : undefined} aria-label={isCollapsed ? "Sign out" : undefined} className={cn(row, "hover:bg-fill")}>
+            <LogOut className="size-4 text-faint" aria-hidden="true" /><span className={wide}>Sign out</span>
+          </button>
         </div>
       </div>
     </>

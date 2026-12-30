@@ -3,13 +3,19 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { AdminSidebar } from "./AdminSidebar";
 
-vi.mock("../context/ThemeContext", () => ({ useTheme: () => ({ isDarkMode: false, toggleDarkMode: vi.fn() }) }));
 afterEach(cleanup);
 
 const group = (name: string) => screen.getByRole("button", { name });
 const sidebar = (section: string, go = vi.fn()) => <AdminSidebar currentSection={section} onSectionChange={go} onLogout={vi.fn()} />;
 
 describe("admin sidebar", () => {
+  it("writes out Sign out", () => {
+    const signOut = vi.fn();
+    render(<AdminSidebar currentSection="dashboard" onSectionChange={vi.fn()} onLogout={signOut} />);
+    fireEvent.click(screen.getByText("Sign out"));
+    expect(signOut).toHaveBeenCalled();
+  });
+
   it("folds the groups until they are opened", () => {
     const go = vi.fn();
     render(sidebar("dashboard", go));

@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Menu } from "lucide-react";
+import { ChevronRight, Menu, Moon, Sun } from "lucide-react";
 import { AdminIconButton } from "@/components/admin/AdminUI";
 import { NotificationBell } from "@/components/NotificationBell";
 import { authApi } from "@/lib/api/auth";
 import { cn } from "@/lib/utils";
+import { useTheme } from "../context/ThemeContext";
 import { AdminSidebar } from "./AdminSidebar";
 import { sectionTrail } from "../navigation";
 
@@ -24,6 +25,7 @@ export function AdminFrame({ section, crumb, token, adminName, unreadInboxCount,
   children: ReactNode;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { isDarkMode, toggleDarkMode } = useTheme();
   const content = useRef<HTMLDivElement>(null);
   const trail = [...sectionTrail(section), ...(crumb ? [crumb] : [])];
 
@@ -51,7 +53,10 @@ export function AdminFrame({ section, crumb, token, adminName, unreadInboxCount,
               </ol>
             </nav>
           </div>
-          <NotificationBell token={token} onNavigate={onNavigate} onInboxUnreadCountChange={onUnreadInboxCount} />
+          <div className="flex shrink-0 items-center gap-1">
+            <AdminIconButton label={isDarkMode ? "Turn on light mode" : "Turn on dark mode"} ghost onClick={toggleDarkMode}>{isDarkMode ? <Sun /> : <Moon />}</AdminIconButton>
+            <NotificationBell token={token} onNavigate={onNavigate} onInboxUnreadCountChange={onUnreadInboxCount} />
+          </div>
         </div>
         <div ref={content} data-main className="relative min-h-0 flex-1 overflow-y-auto print:overflow-visible">{children}</div>
       </div>
