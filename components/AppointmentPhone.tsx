@@ -16,13 +16,11 @@ const addDays = (day: string, count: number) => new Date(parseDay(day).getTime()
 const showDay = (day: string, options: Intl.DateTimeFormatOptions) => parseDay(day).toLocaleDateString("en-US", { ...options, timeZone: "UTC" });
 export const dayOf = (appointment: Appointment) => appointment.appointmentDateTime.slice(0, 10);
 
-const daysAway = (day: string, today: string) => Math.round((parseDay(day).getTime() - parseDay(today).getTime()) / DAY);
-/** "Wed, Dec 30". The year is added for days far from today. */
-export const shortDay = (day: string, today: string) => showDay(day, { weekday: "short", month: "short", day: "numeric", ...(Math.abs(daysAway(day, today)) > 180 ? { year: "numeric" } : {}) });
-/** "Tomorrow, Wed, Dec 30" */
+/** "Tomorrow, Wed, Dec 30". The year is added for days far from today. */
 export const dayLabel = (day: string, today: string) => {
-    const near = { "-1": "Yesterday, ", "0": "Today, ", "1": "Tomorrow, " }[String(daysAway(day, today))] ?? "";
-    return near + shortDay(day, today);
+    const away = Math.round((parseDay(day).getTime() - parseDay(today).getTime()) / DAY);
+    const near = { "-1": "Yesterday, ", "0": "Today, ", "1": "Tomorrow, " }[String(away)] ?? "";
+    return near + showDay(day, { weekday: "short", month: "short", day: "numeric", ...(Math.abs(away) > 180 ? { year: "numeric" } : {}) });
 };
 
 export const StatusLines = ({ statuses }: { statuses: { label: string; tone: Tone }[] }) => <>{statuses.map(({ label, tone }) => <span key={label} className={cn("admin-status", tone !== "neutral" && `admin-status-${tone}`)}>{label}</span>)}</>;
@@ -48,15 +46,20 @@ export function PhoneAppointmentCard({ appointment, service, statuses, day, acti
     </article>;
 }
 
-/** Cards under a heading for each day. Expects the appointments in date order. */
-export function PhoneDayGroups({ appointments, today, renderCard }: { appointments: Appointment[]; today: string; renderCard: (appointment: Appointment) => ReactNode }) {
+/** The appointments of each day together. Expects them in date order. */
+export const groupByDay = (appointments: Appointment[]) => {
     const days: [string, Appointment[]][] = [];
     appointments.forEach(item => {
         const last = days[days.length - 1];
         if (last?.[0] === dayOf(item)) last[1].push(item);
         else days.push([dayOf(item), [item]]);
     });
-    return <>{days.map(([day, items]) => <section key={day} className="mt-4 first:mt-0"><h2 className="admin-subtitle mb-2">{dayLabel(day, today)}</h2><div className="space-y-2">{items.map(renderCard)}</div></section>)}</>;
+    return days;
+};
+
+/** Cards under a heading for each day. */
+export function PhoneDayGroups({ appointments, today, renderCard }: { appointments: Appointment[]; today: string; renderCard: (appointment: Appointment) => ReactNode }) {
+    return <>{groupByDay(appointments).map(([day, items]) => <section key={day} className="mt-4 first:mt-0"><h2 className="admin-subtitle mb-2">{dayLabel(day, today)}</h2><div className="space-y-2">{items.map(renderCard)}</div></section>)}</>;
 }
 
 const localDate = (day: string) => { const [year, month, date] = day.split("-").map(Number); return new Date(year, month - 1, date); };

@@ -3,7 +3,7 @@
 import { memo, useCallback, useDeferredValue, useEffect, useRef, useState, type ReactNode } from "react";
 import { Calendar, CalendarDays, Check, ChevronDown, Ellipsis, FileText, List, ListFilter, MessageSquare, Phone, Plus, Search } from "lucide-react";
 import {
-    AdminAlert, AdminButton, AdminCard, AdminDetails, AdminDialog, AdminEmptyState, AdminField, AdminIconButton, AdminLoading, AdminMenu, AdminMenuItem, AdminPage, AdminPageHeader,
+    AdminAlert, AdminBadge, AdminButton, AdminCard, AdminDetails, AdminDialog, AdminEmptyState, AdminField, AdminIconButton, AdminLoading, AdminMenu, AdminMenuItem, AdminPage, AdminPageHeader,
     AdminPagination, AdminRefresh, AdminSearch, AdminSegmented, AdminSums, AdminTabs, PaymentBadge, StatusBadge, adminUi
 } from "@/components/admin/AdminUI";
 import { formatCents, formatMoney, formatSalonDateTime, formatSalonTime, humanize, paymentStatus, plural, updatedAt } from "@/lib/admin-format";
@@ -16,7 +16,7 @@ import { formatServerTime, parseServerTime } from "@/lib/server-time";
 import CalendarView, { CalendarRange } from "./CalendarView";
 import OwnerAppointmentModal from "./OwnerAppointmentModal";
 import ManageAvailabilityPicker, { ManageSlot } from "./ManageAvailabilityPicker";
-import { PhoneAppointmentCard, PhoneCalendar, PhoneDayGroups, StatusLines, dayLabel, dayOf, shortDay } from "./AppointmentPhone";
+import { PhoneAppointmentCard, PhoneCalendar, PhoneDayGroups, StatusLines, dayLabel, dayOf, groupByDay } from "./AppointmentPhone";
 import AppointmentCheckoutDialog from "./AppointmentCheckoutDialog";
 
 type NoShowFee = {
@@ -585,30 +585,34 @@ function AppointmentManagement() {
         </>;
     };
 
-    const appointmentRow = (appointment: Appointment) => {
+    const appointmentRow = (appointment: Appointment, withDay = false) => {
         const { past, busy, checkoutReady, hasMenu, name } = factsOf(appointment);
-        const options = [appointment.selectedSize, appointment.selectedLength, servicePrice(appointment.price)?.replace(/\.00$/, "")].filter(Boolean).join(" · ");
+        const options = [appointment.selectedSize, appointment.selectedLength, foundationOf(appointment), servicePrice(appointment.price)?.replace(/\.00$/, "")].filter(Boolean).join(" · ");
         const statuses = rowStatuses(appointment, { past, canApprove: canApprove(appointment) });
         const note = appointment.notes?.trim();
 
         return <li key={appointment.id} className="@container">
-            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] items-center gap-x-6 gap-y-3 px-5 py-[1.125rem] @min-[52rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_19rem]">
-                <div className="min-w-0 self-start">
-                    <h2 className="text-base font-semibold leading-[1.375rem] [overflow-wrap:anywhere]">{name}</h2>
-                    <p className="mt-0.5 text-soft">{shortDay(dayOf(appointment), today)} · {formatSalonTime(appointment.appointmentDateTime)}</p>
-                    {statuses.length > 0 && <div className="mt-1.5 space-y-1"><StatusLines statuses={statuses} /></div>}
+            <div className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1.2fr)] items-center gap-x-5 gap-y-3 px-5 py-[0.9375rem] @min-[52rem]:grid-cols-[minmax(0,1.1fr)_minmax(0,1.2fr)_18.5rem]">
+                <div className="flex min-w-0 gap-[1.125rem] self-start">
+                    <p className="w-[4.375rem] shrink-0 whitespace-nowrap font-semibold leading-[1.375rem]">{formatSalonTime(appointment.appointmentDateTime)}</p>
+                    <div className="min-w-0">
+                        <h3 className="text-base font-semibold leading-[1.375rem] [overflow-wrap:anywhere]">{name}</h3>
+                        {withDay && <p className="mt-px font-medium">{dayLabel(dayOf(appointment), today)}</p>}
+                        <a href={`tel:${appointment.customer.phoneNumber}`} className="mt-px block w-fit whitespace-nowrap text-soft hover:underline">{appointment.customer.phoneNumber}</a>
+                        {statuses.length > 0 && <div className="mt-[0.4375rem] flex flex-wrap gap-1.5">{statuses.map(({ label, tone }) => <AdminBadge key={label} tone={tone}>{label}</AdminBadge>)}</div>}
+                    </div>
                 </div>
                 <div className="min-w-0 self-start">
                     <p className="font-medium leading-[1.375rem]">{serviceOf(appointment)}</p>
-                    {options && <p className="mt-0.5 text-soft">{options}</p>}
-                    {note && <div className="admin-note mt-1.5"><MessageSquare aria-hidden="true" /><p className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]"><span className="sr-only">Note: </span>{note}</p></div>}
+                    {options && <p className="mt-px text-soft">{options}</p>}
+                    {note && <div className="admin-note mt-[0.4375rem]"><MessageSquare aria-hidden="true" /><p className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]"><span className="sr-only">Note: </span>{note}</p></div>}
                 </div>
                 <div className="col-span-2 flex flex-wrap items-center justify-end gap-2 @min-[52rem]:col-span-1">
                     {canApprove(appointment) && <AdminButton variant="primary" disabled={busy} onClick={() => start("approve", appointment)}>Approve</AdminButton>}
                     {checkoutReady && <AdminButton variant="primary" onClick={() => setCheckoutAppointment(appointment)}>Checkout</AdminButton>}
                     {hasNotificationIssue(appointment) && <AdminButton loading={busy} onClick={() => void retryNotification(appointment)}>Resend message</AdminButton>}
                     <AdminButton aria-label={`Details for ${name}`} onClick={() => setSelectedAppointment(appointment)}>Details</AdminButton>
-                    {hasMenu ? <AdminMenu ghost label={`More actions for ${name}`}>
+                    {hasMenu ? <AdminMenu label={`More actions for ${name}`}>
                         {moreActions(appointment)}
                     </AdminMenu> : <span aria-hidden="true" className="w-10" />}
                 </div>
@@ -631,6 +635,7 @@ function AppointmentManagement() {
     const phoneCard = (appointment: Appointment, withDay = false) => <PhoneAppointmentCard key={appointment.id} appointment={appointment} service={serviceOf(appointment)} statuses={phoneStatuses(appointment)} day={withDay ? dayLabel(dayOf(appointment), today) : undefined} action={mainAction(appointment)} onOpen={() => setSelectedAppointment(appointment)} />;
     const closeDetails = () => { setSelectedAppointment(null); setActionsOpen(false); };
 
+    const byDay = sort === "appointment-asc" || sort === "appointment-desc";
     const filtered = detail !== "ALL" || (viewMode === "list" && sort !== usualSort(workflow));
     const detailSelect = <select aria-label="Show appointments" value={detail} onChange={event => { setDetail(event.target.value as DetailFilter); setPage(0); }} className="admin-input">
         {DETAIL_OPTIONS[workflow].map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
@@ -683,14 +688,17 @@ function AppointmentManagement() {
                     <CalendarView appointments={calendarAppointments} onAppointmentClick={setSelectedAppointment} onRangeChange={handleCalendarRange} />
                 </div>
             ) : <>
-                {phone && appointments.length > 0 ? <div aria-busy={loading} className={cn("transition-opacity", loading && "opacity-60")}>
-                    {sort === "appointment-asc" || sort === "appointment-desc"
-                        ? <PhoneDayGroups appointments={appointments} today={today} renderCard={item => phoneCard(item)} />
-                        : <div className="space-y-2">{appointments.map(item => phoneCard(item, true))}</div>}
-                </div> : (appointments.length > 0 || loading || !error) && <AdminCard aria-busy={loading}>
-                    {loading && appointments.length === 0 ? <AdminLoading label="Loading appointments…" />
-                        : appointments.length === 0 ? <AdminEmptyState icon={<Calendar />} title={query || detail !== "ALL" ? "No appointments found" : workflow === "NEEDS_ACTION" ? "Nothing needs your attention" : "No appointments here"} description={query || detail !== "ALL" ? "Try a different search or filter." : "Appointments will appear here when there are some."} />
-                        : <ul className={cn("divide-y divide-line transition-opacity", loading && "opacity-60")}>{appointments.map(appointmentRow)}</ul>}
+                {appointments.length > 0 ? <div aria-busy={loading} className={cn("transition-opacity", loading && "opacity-60")}>
+                    {phone ? byDay ? <PhoneDayGroups appointments={appointments} today={today} renderCard={item => phoneCard(item)} />
+                        : <div className="space-y-2">{appointments.map(item => phoneCard(item, true))}</div>
+                        : byDay ? groupByDay(appointments).map(([day, items]) => <section key={day} className="not-first:mt-[1.375rem]">
+                            <h2 className="admin-subtitle mb-2">{dayLabel(day, today)}</h2>
+                            <AdminCard><ul className="divide-y divide-line">{items.map(item => appointmentRow(item))}</ul></AdminCard>
+                        </section>)
+                            : <AdminCard><ul className="divide-y divide-line">{appointments.map(item => appointmentRow(item, true))}</ul></AdminCard>}
+                </div> : (loading || !error) && <AdminCard aria-busy={loading}>
+                    {loading ? <AdminLoading label="Loading appointments…" />
+                        : <AdminEmptyState icon={<Calendar />} title={query || detail !== "ALL" ? "No appointments found" : workflow === "NEEDS_ACTION" ? "Nothing needs your attention" : "No appointments here"} description={query || detail !== "ALL" ? "Try a different search or filter." : "Appointments will appear here when there are some."} />}
                 </AdminCard>}
                 {appointments.length > 0 && <AdminPagination label="Appointment pages" page={page} totalPages={totalPages} summary={plural(totalElements, "appointment")} disabled={loading} onChange={setPage} />}
             </>}
