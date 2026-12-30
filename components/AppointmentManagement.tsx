@@ -16,7 +16,8 @@ import { formatServerTime, parseServerTime } from "@/lib/server-time";
 import CalendarView, { CalendarRange } from "./CalendarView";
 import OwnerAppointmentModal from "./OwnerAppointmentModal";
 import ManageAvailabilityPicker, { ManageSlot } from "./ManageAvailabilityPicker";
-import { PhoneAppointmentCard, PhoneCalendar, PhoneDayGroups, StatusLines, dayLabel, dayOf, groupByDay } from "./AppointmentPhone";
+import { ReplyLink, RowNote, textLink } from "./AppointmentNote";
+import { PhoneAppointmentCard, PhoneCalendar, PhoneDayGroups, dayLabel, dayOf, groupByDay } from "./AppointmentPhone";
 import AppointmentCheckoutDialog from "./AppointmentCheckoutDialog";
 
 type NoShowFee = {
@@ -136,36 +137,6 @@ const servicePrice = (value?: string) => {
 };
 const serviceOf = (appointment: Appointment) => appointment.selectedService || appointment.service?.name || "Service not specified";
 const foundationOf = (appointment: Appointment) => appointment.selectedFoundation && (appointment.selectedFoundation === "KNOTLESS" ? "Knotless" : "Regular");
-
-const textLink = (appointment: Appointment) => `sms:${appointment.customer.phoneNumber.replace(/[^+\d]/g, "")}`;
-
-/** Opens a text to the customer. A note on an appointment the salon created was typed by the salon, so there is no one to reply to. */
-const ReplyLink = ({ appointment, className }: { appointment: Appointment; className?: string }) => appointment.bookingSource !== "OWNER" && appointment.customer.phoneNumber
-    ? <a href={textLink(appointment)} aria-label={`Reply to ${appointment.customer.firstName} ${appointment.customer.lastName} by text`} className={cn("admin-text-action shrink-0", className)}>Reply</a> : null;
-
-/** The note in the list: two lines, with "Read more" only when there is more to read. */
-function RowNote({ appointment, note }: { appointment: Appointment; note: string }) {
-    const text = useRef<HTMLParagraphElement>(null);
-    const [long, setLong] = useState(false);
-    const [open, setOpen] = useState(false);
-    useEffect(() => {
-        const element = text.current;
-        if (!element || open) return;
-        const observer = new ResizeObserver(() => setLong(element.scrollHeight > element.clientHeight + 1));
-        observer.observe(element);
-        return () => observer.disconnect();
-    }, [note, open]);
-    const wide = long || open;
-    // The long form keeps the space Reply took beside the text, so the text never re-wraps between the two forms.
-    return <div className={cn("admin-note mt-[0.4375rem]", wide && "flex-wrap")}>
-        <MessageSquare aria-hidden="true" />
-        <p ref={text} className={cn("min-w-0 [overflow-wrap:anywhere]", wide && "flex-1 pr-[3.25rem]", open ? "whitespace-pre-wrap" : "line-clamp-2")}><span className="sr-only">Note: </span>{note}</p>
-        {wide ? <div className="-my-1.5 flex basis-full gap-4 pl-[1.375rem]">
-            <button type="button" aria-expanded={open} aria-label={`${open ? "Show less" : "Read more"} of the note from ${appointment.customer.firstName} ${appointment.customer.lastName}`} onClick={() => setOpen(!open)} className="admin-text-action text-sm font-normal">{open ? "Show less" : "Read more"}</button>
-            <ReplyLink appointment={appointment} className="text-sm font-normal" />
-        </div> : <ReplyLink appointment={appointment} className="-my-1.5 ml-1.5 text-sm font-normal" />}
-    </div>;
-}
 
 const ACTION_TEXT: Record<ActionKind, { title: string; confirm: string; note: string }> = {
     approve: { title: "Approve appointment", confirm: "Approve", note: "Note" },
@@ -594,13 +565,6 @@ function AppointmentManagement() {
             ? <p className="mt-1 text-xs text-warning">Waiting for the customer to pay the deposit{appointment.depositLinkExpiresAt ? `. The link ends ${formatSalonDateTime(appointment.depositLinkExpiresAt)}` : ""}.</p>
             : openRequest && !canApprove(appointment) && !overdue && <p className="mt-1 text-xs text-warning">You can approve this once the deposit is on hold.</p>;
     };
-    const paymentNotes = (appointment: Appointment) => {
-        const { expiryHours } = factsOf(appointment);
-        return <>
-            {appointment.paymentAuthorizationExpiresAt && ["AUTHORIZED", "CAPTURED"].includes(appointment.paymentStatus || "") && <p className={cn("mt-1 text-xs", expiryHours !== null && expiryHours < 24 ? "text-error" : "text-warning")}>Deposit hold {expiryHours !== null && expiryHours < 24 ? "ends in less than 24 hours" : `ends ${formatServerTime(appointment.paymentAuthorizationExpiresAt)}`}</p>}
-            {waitingNote(appointment)}
-        </>;
-    };
 
     const moreActions = (appointment: Appointment) => {
         const { busy, checkoutReady, noShowTooEarly, noShowRetry, openRequest, cancellable } = factsOf(appointment);
@@ -663,8 +627,7 @@ function AppointmentManagement() {
         if (full && canReschedule(appointment)) return <AdminButton className={className} disabled={busy} onClick={() => openReschedule(appointment)}>Reschedule</AdminButton>;
         return null;
     };
-    const phoneStatuses = (appointment: Appointment) => cardStatuses(appointment, { past: isPast(appointment), canApprove: canApprove(appointment) });
-    const phoneCard = (appointment: Appointment, withDay = false) => <PhoneAppointmentCard key={appointment.id} appointment={appointment} service={serviceOf(appointment)} statuses={phoneStatuses(appointment)} day={withDay ? dayLabel(dayOf(appointment), today) : undefined} action={mainAction(appointment)} onOpen={() => setSelectedAppointment(appointment)} />;
+    const phoneCard = (appointment: Appointment, withDay = false) => <PhoneAppointmentCard key={appointment.id} appointment={appointment} service={serviceOf(appointment)} statuses={rowStatuses(appointment, { past: isPast(appointment), canApprove: canApprove(appointment) })} day={withDay ? dayLabel(dayOf(appointment), today) : undefined} action={mainAction(appointment)} onOpen={() => setSelectedAppointment(appointment)} />;
     const closeDetails = () => { setSelectedAppointment(null); setActionsOpen(false); };
 
     const byDay = sort === "appointment-asc" || sort === "appointment-desc";
@@ -782,7 +745,6 @@ function AppointmentManagement() {
                 onDeny={selectedAppointment.status === "PENDING" && !selectedAppointment.approvedAt ? () => { setSelectedAppointment(null); start("deny", selectedAppointment); } : undefined}
                 statuses={cardStatuses(selectedAppointment, { past: isPast(selectedAppointment), canApprove: canApprove(selectedAppointment) })}
                 phone={phone ? {
-                    paymentNotes: paymentNotes(selectedAppointment),
                     // Every action opens its own window or shows its result on the page, so the details close first.
                     footer: (mainAction(selectedAppointment) || factsOf(selectedAppointment).hasMenu) && <div className="flex gap-2">
                         <div className="flex flex-1" onClick={event => { if ((event.target as HTMLElement).closest("button")) closeDetails(); }}>{mainAction(selectedAppointment, true) ?? <AdminButton className="flex-1" onClick={closeDetails}>Close</AdminButton>}</div>
@@ -860,7 +822,7 @@ const DetailLine = ({ icon, className, children }: { icon: ReactNode; className?
 function AppointmentDialog({ appointment, statuses, today, waitingNote, onClose, onApprove, onDeny, phone }: {
     appointment: Appointment; statuses: { label: string; tone: Tone }[]; today: string; waitingNote: ReactNode; onClose: () => void; onApprove?: () => void; onDeny?: () => void;
     /** Given on phones, where the details open from the bottom and hold the actions. */
-    phone?: { paymentNotes: ReactNode; footer: ReactNode };
+    phone?: { footer: ReactNode };
 }) {
     const [events, setEvents] = useState<{ id: number; eventType: string; appointmentStatus: string; paymentStatus?: string; actorName?: string; reason?: string; createdAt: string }[]>([]);
     const [eventsLoading, setEventsLoading] = useState(true);
@@ -952,31 +914,6 @@ function AppointmentDialog({ appointment, statuses, today, waitingNote, onClose,
     const agreementProblem = agreementError && <AdminAlert tone="error" className="mt-3">{agreementError}</AdminAlert>;
     const history = eventsLoading ? <AdminLoading label="Loading history…" className="py-6" /> : eventsError ? <AdminAlert tone="error" className="mt-3">{eventsError}</AdminAlert> : events.length === 0 ? <p className="mt-1 text-soft">Nothing recorded yet.</p> : <ol className="mt-3 space-y-3">{events.map(event => <li key={event.id}><p className="font-medium">{humanize(event.eventType)}</p><p className="admin-meta">{formatServerTime(event.createdAt)} · {event.actorName || "Customer or system"}</p>{event.reason && <p className="mt-0.5 whitespace-pre-wrap text-soft">{event.reason}</p>}</li>)}</ol>;
 
-    if (phone) {
-        const deposit = [appointment.depositAmount != null && formatCents(Number(appointment.depositAmount)), appointment.paymentStatus && paymentStatus(appointment.paymentStatus).label].filter(Boolean).join(" · ");
-        const rows: [string, ReactNode][] = [
-            ["Style", serviceOf(appointment)], ["Size", appointment.selectedSize], ["Length", appointment.selectedLength], ["Foundation", foundationOf(appointment)], ["Hair texture", appointment.selectedTexture],
-            ["Ends", appointment.appointmentEndDateTime && formatSalonDateTime(appointment.appointmentEndDateTime)], ["Price", servicePrice(appointment.price)], ["Deposit", deposit], ["Requested", formatServerTime(appointment.createdAt)]
-        ];
-        return <AdminDialog size="md" title={`${customer.firstName} ${customer.lastName}`} description={formatSalonDateTime(appointment.appointmentDateTime)} onClose={onClose} footer={phone.footer || undefined}>
-            <div className="space-y-1"><StatusLines statuses={statuses} /></div>
-            {phone.paymentNotes}
-            <div className="mt-3 grid grid-cols-2 gap-2">
-                <a href={`tel:${customer.phoneNumber}`} className={adminUi.secondaryButton}><Phone aria-hidden="true" />Call</a>
-                <a href={textLink(appointment)} className={adminUi.secondaryButton}><MessageSquare aria-hidden="true" />Text</a>
-            </div>
-            <div className="mt-3 space-y-2">
-                {notes.map(([label, text]) => <div key={label} className="rounded-md bg-fill px-3 py-2.5"><p className="admin-meta">{label}</p><p className="mt-0.5 whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</p></div>)}
-                {changes}
-            </div>
-            <dl className="mt-1 divide-y divide-line">{rows.map(([label, value]) => value && <div key={label} className="flex justify-between gap-4 py-2.5"><dt className="shrink-0 text-soft">{label}</dt><dd className="min-w-0 text-right font-medium [overflow-wrap:anywhere]">{value}</dd></div>)}</dl>
-            <SheetFold title="Customer"><AdminDetails items={contact} /></SheetFold>
-            <SheetFold title="Assigned employee">{employee}</SheetFold>
-            <SheetFold title="Customer agreement"><p className="mb-3 text-soft">A PDF of the policies the customer accepted.</p>{agreementButton}{agreementProblem}</SheetFold>
-            <SheetFold title="History"><p className="admin-meta mb-3">Appointment {appointment.id}</p>{history}</SheetFold>
-        </AdminDialog>;
-    }
-
     const payment = appointment.paymentStatus ? paymentStatus(appointment.paymentStatus) : null;
     const depositAmount = appointment.depositAmount ? formatCents(Number(appointment.depositAmount)).replace(/\.00$/, "") : "";
     const holdEnds = appointment.paymentStatus === "AUTHORIZED" && parseServerTime(appointment.paymentAuthorizationExpiresAt);
@@ -987,7 +924,7 @@ function AppointmentDialog({ appointment, statuses, today, waitingNote, onClose,
     // The Approve button already says an appointment is ready for approval.
     const shownStatuses = statuses.filter(({ label }) => label !== statusLabel("READY_FOR_APPROVAL"));
 
-    return <AdminDialog drawer size="md" title={`${customer.firstName} ${customer.lastName}`} onClose={onClose} footer={(onApprove || onDeny) && <>
+    return <AdminDialog drawer={!phone} size="md" title={`${customer.firstName} ${customer.lastName}`} onClose={onClose} footer={phone ? phone.footer || undefined : (onApprove || onDeny) && <>
         {onDeny && <AdminButton variant="danger" onClick={onDeny}>Deny</AdminButton>}
         {onApprove && <AdminButton variant="primary" onClick={onApprove}>Approve</AdminButton>}
     </>}>
@@ -1013,7 +950,7 @@ function AppointmentDialog({ appointment, statuses, today, waitingNote, onClose,
             {waitingNote}
         </DetailLine>
         {notes.map(([label, text]) => <DetailLine key={label} className="text-[var(--admin-note)]" icon={<MessageSquare aria-hidden="true" />}>
-            <p className={cn("whitespace-pre-wrap", text && text.length > 160 ? "font-normal" : "font-medium")}><span className={cn(label === "Salon note" ? "font-normal" : "sr-only")}>{label}: </span>{text}{label === "Customer’s note" && <ReplyLink appointment={appointment} className="-my-1.5 ml-2.5 text-sm font-normal" />}</p>
+            <p className={cn("whitespace-pre-wrap", text && text.length > 160 ? "font-normal" : "font-medium")}><span className={cn(label === "Salon note" ? "font-normal" : "sr-only")}>{label}: </span>{text}{label === "Customer’s note" && <ReplyLink appointment={appointment} className="-my-1.5 ml-2.5 text-sm font-normal max-sm:-mb-3 max-sm:ml-0 max-sm:flex max-sm:w-fit" />}</p>
         </DetailLine>)}
 
         <div className="mt-2 border-b border-line">

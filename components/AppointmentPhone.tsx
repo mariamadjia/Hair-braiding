@@ -2,11 +2,12 @@
 
 /* The phone layout of Appointments. What each button does lives in AppointmentManagement. */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, MessageSquare } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
 import { AdminButton, AdminCard, AdminEmptyState, AdminIconButton } from "@/components/admin/AdminUI";
 import { formatSalonTime, type Tone } from "@/lib/admin-format";
 import { cn } from "@/lib/utils";
 import type { Appointment } from "./AppointmentManagement";
+import { RowNote } from "./AppointmentNote";
 import type { CalendarRange } from "./CalendarView";
 
 /* Days are written as "2026-12-31", the way salon times start, so no time zone can shift them. */
@@ -34,15 +35,15 @@ export function PhoneAppointmentCard({ appointment, service, statuses, day, acti
     action?: ReactNode;
     onOpen: () => void;
 }) {
-    const note = appointment.notes?.trim() || appointment.adminNotes?.trim();
+    const note = appointment.notes?.trim(), salonNote = appointment.adminNotes?.trim();
     return <article className="admin-card admin-tap-card">
         <button type="button" onClick={onOpen} className="admin-tap-card-open">
             <span className="flex items-baseline justify-between gap-3 text-base font-semibold"><span className="min-w-0 truncate">{appointment.customer.firstName} {appointment.customer.lastName}</span><span className="shrink-0 tabular-nums">{formatSalonTime(appointment.appointmentDateTime)}</span></span>
             {day && <span className="block font-medium">{day}</span>}
             <span className="block truncate text-soft">{[service, appointment.selectedSize, appointment.selectedLength].filter(Boolean).join(" · ")}</span>
-            {note && <span className="mt-1 flex items-center gap-1.5"><MessageSquare className="size-3.5 text-soft" aria-hidden="true" /><span className="sr-only">Note: </span><span className="min-w-0 truncate">{note}</span></span>}
         </button>
-        <div className="mt-1.5 flex items-center justify-between gap-3"><div className="min-w-0"><StatusLines statuses={statuses} /></div>{action && <div className="relative shrink-0">{action}</div>}</div>
+        {(note || salonNote) && <RowNote appointment={appointment} note={(note || salonNote)!} salon={!note} />}
+        {(statuses.length > 0 || action) && <div className="mt-1.5 flex items-center justify-between gap-3"><div className="min-w-0"><StatusLines statuses={statuses} /></div>{action && <div className="relative shrink-0">{action}</div>}</div>}
     </article>;
 }
 

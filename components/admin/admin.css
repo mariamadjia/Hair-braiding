@@ -291,7 +291,7 @@
   .admin-add-photo:hover { border-color: var(--admin-strong); background: var(--admin-subtle); }
   .admin-text-action { display: inline-flex; min-height: 2rem; align-items: center; color: var(--admin-soft); font-size: 0.8125rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .admin-text-action:hover { color: var(--admin-strong); }
-  .admin-text-action:is(:focus-visible, :focus-within) { border-radius: 0.25rem; outline: 2px solid var(--admin-strong); outline-offset: 2px; }
+  .admin-text-action:is(:focus-visible, :has(:focus-visible)) { border-radius: 0.25rem; outline: 2px solid var(--admin-strong); outline-offset: 2px; }
   @media (max-width: 47.99rem) { .admin-text-action { min-height: 2.75rem; } }
   .admin-add-photo:focus-within { outline: 2px solid var(--admin-strong); outline-offset: 2px; }
 
