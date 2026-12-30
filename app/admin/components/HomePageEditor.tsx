@@ -1,9 +1,8 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Images, Pencil } from "lucide-react";
-import { AdminAddPhoto, AdminAlert, AdminButton, AdminCard, AdminCardHeader, AdminDialog, AdminLoadError, AdminLoading, AdminMeter, AdminPage, AdminPageHeader, AdminPhoto, AdminSaveBar, AdminSegmented, AdminSwitch, confirmAction, notify } from "@/components/admin/AdminUI";
-import { plural } from "@/lib/admin-format";
+import { Upload, EllipsisVertical, Plus, Edit, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { AdminLoading, confirmAction, notify } from "@/components/admin/AdminUI";
 import { formatServerTime } from "@/lib/server-time";
 import Hero from "@/components/Hero";
 import Welcome from "@/components/Welcome";
@@ -73,6 +72,7 @@ export function HomePageEditor() {
   const [allCollections, setAllCollections] = useState<GalleryCollection[]>([]);
   const [selectedCollectionIndices, setSelectedCollectionIndices] = useState<number[]>([]);
   const [currentImageIndex, setCurrentImageIndex] = useState<Record<number, number>>({});
+  const [isFlipping, setIsFlipping] = useState<Record<number, boolean>>({});
   const [loadingCollections, setLoadingCollections] = useState(false);
   const [savingGalleryCollections, setSavingGalleryCollections] = useState(false);
   const [loadErrors, setLoadErrors] = useState<string[]>([]);
@@ -110,11 +110,10 @@ export function HomePageEditor() {
   const deleteUnusedVideo = async (url: string) => {
     if (!url) return;
     const token = getAuthToken();
-    if (!token) return;
     try {
       await fetch(`${API_BASE_URL}/api/upload/welcome-video?path=${encodeURIComponent(url)}`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
     } catch (error) {
       console.error('Failed to clean up unused video:', error);
@@ -148,14 +147,47 @@ export function HomePageEditor() {
     return url;
   };
 
-  // Show each category's rotating photos, as the homepage does.
+  // Automatic flipping for collections
   useEffect(() => {
     if (!isGalleryEditOpen) return;
-    const interval = setInterval(() => setCurrentImageIndex((previous) => Object.fromEntries(
-      allCollections.map(({ images }, index) => [index, images.length > 1 ? ((previous[index] || 0) + 1) % images.length : 0])
-    )), 3000);
+    const interval = setInterval(() => {
+      allCollections.forEach((collection, index) => {
+        if (collection.images.length > 1) {
+          setIsFlipping(prev => ({ ...prev, [index]: true }));
+          
+          setTimeout(() => {
+            setCurrentImageIndex(prev => {
+              const currentIndex = prev[index] || 0;
+              const newIndex = currentIndex === collection.images.length - 1 ? 0 : currentIndex + 1;
+              return { ...prev, [index]: newIndex };
+            });
+            
+            setTimeout(() => {
+              setIsFlipping(prev => ({ ...prev, [index]: false }));
+            }, 300);
+          }, 300);
+        }
+      });
+    }, 3000);
+
     return () => clearInterval(interval);
   }, [allCollections, isGalleryEditOpen]);
+
+  const handlePrevImage = (collectionIndex: number, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const collection = allCollections[collectionIndex];
+    const currentIndex = currentImageIndex[collectionIndex] || 0;
+    const newIndex = currentIndex === 0 ? collection.images.length - 1 : currentIndex - 1;
+    setCurrentImageIndex({ ...currentImageIndex, [collectionIndex]: newIndex });
+  };
+
+  const handleNextImage = (collectionIndex: number, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const collection = allCollections[collectionIndex];
+    const currentIndex = currentImageIndex[collectionIndex] || 0;
+    const newIndex = currentIndex === collection.images.length - 1 ? 0 : currentIndex + 1;
+    setCurrentImageIndex({ ...currentImageIndex, [collectionIndex]: newIndex });
+  };
 
   const braidBookDirty = braidBook !== savedBraidBook;
 
@@ -370,6 +402,7 @@ export function HomePageEditor() {
 
       setAllCollections(collections);
       setCurrentImageIndex({});
+      setIsFlipping({});
 
       const featuredIndices = collections
         .map((collection, index) =>
@@ -432,12 +465,11 @@ export function HomePageEditor() {
 
   const saveFeaturedCollections = async (collections: GalleryCollection[]) => {
     const token = getAuthToken();
-    if (!token) throw new Error('You have been signed out. Sign in again.');
     const res = await fetch(`${API_BASE_URL}/api/homepage-settings/gallery-collections`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify({ galleryCollections: JSON.stringify(collections.map(({ id }) => id)) }),
     });
@@ -1068,127 +1100,909 @@ export function HomePageEditor() {
     if (await confirmAction({ title: 'Remove this video?', description: 'The homepage will show your photos instead.', confirmLabel: 'Remove video', danger: true })) await setHeroVideo('', false);
   };
 
+  // Nothing can be closed or saved while something is still uploading or saving.
+  const busy = uploading || heroVideoUploading || deletingHeroImageId !== null || welcomeItemUploading || savingWelcomeItem ||
+    savingGalleryCollections || uploadingCollectionImage || footerVideoUploading;
+  const modalOpen = isEditModalOpen || editingWelcomeItemIndex !== null ||
+    isGalleryEditOpen || editingCollectionIndex !== null || isFooterVideoEditOpen;
+
+  const closeModal = () => {
+    if (busy) return;
+    if (editingWelcomeItemIndex !== null) closeWelcomeItem();
+    if (editingCollectionIndex !== null) closeCollection();
+    if (isGalleryEditOpen) closeSelection();
+    setIsEditModalOpen(false);
+    setIsFooterVideoEditOpen(false);
+  };
+  const closeModalRef = useRef(closeModal);
+  useEffect(() => { closeModalRef.current = closeModal; });
+
+  useEffect(() => {
+    if (!modalOpen) return;
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handleModalKeyDown = (event: KeyboardEvent) => {
+      // A "Are you sure?" window on top handles its own keys.
+      if (document.querySelector('.admin-modal-overlay')) return;
+      if (event.key === 'Escape') {
+        closeModalRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = document.querySelector<HTMLElement>('[data-homepage-editor][role="dialog"]')?.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
+      );
+      if (!focusable?.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', handleModalKeyDown);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-homepage-editor][role="dialog"] button')?.focus());
+    return () => {
+      document.removeEventListener('keydown', handleModalKeyDown);
+      document.body.style.overflow = previousOverflow;
+      previousFocus?.focus();
+    };
+  }, [modalOpen]);
+
+  const pick = (upload: (files: FileList) => unknown) => async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const input = event.target;
+    if (input.files?.length) await upload(input.files);
+    input.value = '';
+  };
+
+  // The preview is the real homepage, so its links must not lead out of the admin.
+  const keepInAdmin = (event: React.MouseEvent) => {
+    const target = event.target as HTMLElement;
+    if (target.closest('a') && !target.closest('button')) event.preventDefault();
+  };
+
   if (loading) return <AdminLoading label="Loading homepage…" />;
 
-  const editedWelcomeItem = editingWelcomeItemIndex === null ? undefined : welcomeItems[editingWelcomeItemIndex];
-  const editedCollection = editingCollectionIndex === null ? undefined : galleryCollections[editingCollectionIndex];
-  const welcomePreview = tempWelcomeItemSrc || editedWelcomeItem?.src;
-  const VIDEO = "video/mp4,.mp4";
-
   return (
-    <AdminPage>
-      <AdminPageHeader title="Homepage" description="Each part of your homepage, as customers see it." meta={lastSavedAt ? `Last saved ${formatServerTime(lastSavedAt)}` : undefined} />
-      {loadErrors.length > 0 && <AdminLoadError onRetry={() => window.location.reload()}>{loadErrors.join(' ')}</AdminLoadError>}
-
-      {/* The previews are the real public parts. They are inert so their links can't lead out of the admin. */}
-      <AdminCard className="overflow-hidden">
-        <AdminCardHeader title="Top of the page" description={useHeroVideo ? "Showing a video." : `Showing ${plural(heroImages.length, "photo")}.`} actions={<AdminButton onClick={() => { setHeroEditorTab(useHeroVideo ? 'video' : 'images'); setIsEditModalOpen(true); }}><Pencil />Edit photos or video</AdminButton>} />
-        <div inert className="relative"><Hero videoSrc={heroVideoSrc} useVideo={useHeroVideo} previewImages={heroImages} /></div>
-      </AdminCard>
-
-      <AdminCard className="overflow-hidden">
-        <AdminCardHeader title="Welcome videos" description="Choose a video to change it." actions={welcomeItems.map((item, index) => <AdminButton key={index} size="sm" onClick={() => { setEditingWelcomeItemIndex(index); setTempWelcomeItemSrc(''); setVideoTimestamp(Date.now()); }}><Pencil />{item.label || `Video ${index + 1}`}</AdminButton>)} />
-        {/* @ts-ignore - Welcome.jsx doesn't have TypeScript definitions */}
-        <div inert className="relative"><Welcome items={welcomeItems} /></div>
-      </AdminCard>
-
-      <AdminCard className="overflow-hidden">
-        <AdminCardHeader title="Gallery" description="Four categories, each with its own rotating photos." actions={<>
-          {galleryCollections.map((collection, index) => <AdminButton key={collection.id} size="sm" onClick={() => { collectionSnapshotRef.current = structuredClone(galleryCollections); setEditingCollectionIndex(index); }}><Images />{collection.title}</AdminButton>)}
-          <AdminButton size="sm" loading={loadingCollections} onClick={() => void openSelection()}><Pencil />Choose categories</AdminButton>
-        </>} />
-        <div inert className="relative"><Gallery previewCollections={galleryCollections} interactive={false} /></div>
-      </AdminCard>
-
-      <AdminCard>
-        <AdminCardHeader title="Braid book" description="Turn to a page and change it below. Your website changes when you save." />
-        <div className="p-3 sm:p-5"><BraidBookEditor content={braidBook} onChange={setBraidBook} onImageFile={(id, file) => void uploadBraidBookImage(id, file)} /></div>
-      </AdminCard>
-
-      <AdminCard className="overflow-hidden">
-        <AdminCardHeader title="Bottom of the page" description="The video in the footer." actions={<AdminButton onClick={() => setIsFooterVideoEditOpen(true)}><Pencil />Edit video</AdminButton>} />
-        <div inert className="relative"><Footer videoSrc={footerVideoSrc} /></div>
-      </AdminCard>
-
-      {braidBookDirty && <AdminSaveBar className="admin-savebar-sticky" saving={savingBraidBook} onSave={() => void saveBraidBookStyles()} onDiscard={() => setBraidBook(savedBraidBook)} saveLabel="Save braid book" status="Unsaved braid book changes" />}
-
-      {isEditModalOpen && <AdminDialog size="lg" title="Top of the page" description="Changes here go live right away." busy={uploading || heroVideoUploading} onClose={() => setIsEditModalOpen(false)} bodyClassName="space-y-5" footer={<AdminButton variant="primary" disabled={uploading || heroVideoUploading} onClick={() => setIsEditModalOpen(false)}>Done</AdminButton>}>
-        <AdminSegmented className="flex" label="Photos or video" value={heroEditorTab} onChange={setHeroEditorTab} options={[{ value: 'images', label: 'Photos' }, { value: 'video', label: 'Video' }]} />
-        {heroEditorTab === 'video' ? <>
-          {heroVideoSrc && <>
-            <div className="flex items-center justify-between gap-4"><div><h3 className="font-medium">Show the video</h3><p className="text-soft">Off: the homepage shows your photos.</p></div><AdminSwitch label="Show the video instead of photos" checked={useHeroVideo} onChange={(next) => void setHeroVideo(heroVideoSrc, next)} /></div>
-            <video key={heroVideoSrc} src={heroVideoSrc} controls className="max-h-96 w-full rounded-md bg-black object-contain" />
-          </>}
-          <div className="flex flex-wrap items-center gap-3">
-            <AdminAddPhoto label={heroVideoSrc ? "Replace video" : "Add video"} accept={VIDEO} busy={heroVideoUploading} onFiles={(files) => void handleHeroVideoUpload(files)} className="h-16 w-full sm:w-56" />
-            {heroVideoSrc && <AdminButton variant="danger" disabled={heroVideoUploading} onClick={() => void removeHeroVideo()}>Remove video</AdminButton>}
-          </div>
-          <p className="admin-helper">MP4, up to 50 MB.</p>
-        </> : <>
-          {useHeroVideo && <AdminAlert>The homepage is showing the video. Turn it off to show these photos.</AdminAlert>}
-          <p className="text-soft">{plural(heroImages.length, "photo")} of 5. Tall photos work best, 800 by 1000 pixels or larger.{heroImages.length > 1 && " Drag to change the order."}</p>
-          <SortableList items={heroImages} getId={image => image.id} getLabel={() => "Photo"} onReorder={reorderHeroImages} strategy="grid" disabled={uploading || deletingHeroImageId !== null} ariaLabel="Photo order" className="grid grid-cols-2 gap-3 sm:grid-cols-3" itemClassName="relative">
-            {(image, index) => <>
-              <div className="relative">
-                <AdminPhoto src={image.imageUrl} alt={`photo ${index + 1}`} className={`aspect-[4/5] h-auto w-full ${{ top: "[&>img]:object-top", center: "[&>img]:object-center", bottom: "[&>img]:object-bottom" }[image.focalPosition]}`} onRemove={deletingHeroImageId === null ? () => void handleDeleteImage(image) : undefined} />
-                <SortableHandle className="absolute left-1 top-1 z-10 flex size-9 items-center justify-center rounded-md bg-surface" />
-              </div>
-              <select aria-label={`Part of photo ${index + 1} to keep in view`} value={image.focalPosition} onChange={(event) => void updateHeroFocalPosition(image, event.target.value as HeroImage['focalPosition'])} className="admin-input mt-2">
-                <option value="top">Keep the top</option>
-                <option value="center">Keep the middle</option>
-                <option value="bottom">Keep the bottom</option>
-              </select>
-            </>}
-          </SortableList>
-          {uploading ? <AdminMeter label={heroUploadStage === 'preparing' ? "Preparing photo…" : heroUploadStage === 'processing' ? "Finishing…" : "Uploading photo…"} percent={heroUploadStage === 'processing' ? 100 : heroUploadProgress} />
-            : heroImages.length < 5 && <AdminAddPhoto accept={IMAGE_UPLOAD_ACCEPT} onFiles={(files) => void handleImageUpload(files)} className="h-20 w-full" />}
-        </>}
-      </AdminDialog>}
-
-      {editedWelcomeItem && <AdminDialog title={editedWelcomeItem.label || "Welcome video"} description="The video customers see in this part of the homepage." busy={welcomeItemUploading || savingWelcomeItem} onClose={closeWelcomeItem} bodyClassName="space-y-4" footer={<>
-        <AdminButton disabled={welcomeItemUploading || savingWelcomeItem} onClick={closeWelcomeItem}>Cancel</AdminButton>
-        <AdminButton variant="primary" loading={savingWelcomeItem} disabled={!tempWelcomeItemSrc || welcomeItemUploading} onClick={() => void saveWelcomeItem()}>Save video</AdminButton>
-      </>}>
-        {welcomePreview && <div className="mx-auto aspect-[3/5] w-full max-w-56 overflow-hidden rounded-md bg-fill">{editedWelcomeItem.type === 'video'
-          ? <video key={videoTimestamp} src={`${welcomePreview}?t=${videoTimestamp}`} className="size-full object-cover" autoPlay loop muted playsInline />
-          : <img key={videoTimestamp} src={`${welcomePreview}?t=${videoTimestamp}`} alt="Preview" className="size-full object-cover" />}</div>}
-        {tempWelcomeItemSrc && <AdminAlert>This is the new video. Save to put it on your homepage.</AdminAlert>}
-        <div><AdminAddPhoto label="Choose another video" accept={VIDEO} busy={welcomeItemUploading} onFiles={(files) => void handleWelcomeItemUpload(files, editingWelcomeItemIndex!)} className="h-16 w-full" /><p className="admin-helper">MP4, up to 50 MB.</p></div>
-      </AdminDialog>}
-
-      {editedCollection && <AdminDialog size="lg" title={`Photos for ${editedCollection.title}`} description={`${plural(editedCollection.images.length, "photo")}. They take turns on the homepage.`} busy={savingGalleryCollections || uploadingCollectionImage} onClose={closeCollection} footer={<>
-        <AdminButton disabled={savingGalleryCollections || uploadingCollectionImage} onClick={closeCollection}>Cancel</AdminButton>
-        <AdminButton variant="primary" loading={savingGalleryCollections} disabled={uploadingCollectionImage} onClick={() => void saveCollection()}>Save changes</AdminButton>
-      </>}>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {editedCollection.images.map((image, imageIndex) => <AdminPhoto key={imageIndex} src={image} alt={`photo ${imageIndex + 1}`} className="aspect-[4/5] h-auto w-full" onRemove={() => setGalleryCollections((collections) => collections.map((collection, index) => index === editingCollectionIndex ? { ...collection, images: collection.images.filter((_, current) => current !== imageIndex) } : collection))} />)}
-          <AdminAddPhoto accept={IMAGE_UPLOAD_ACCEPT} busy={uploadingCollectionImage} onFiles={(files) => void handleGalleryImageUpload(files, editingCollectionIndex!)} className="aspect-[4/5] h-auto w-full" />
+    <>
+      <div className="flex h-full min-h-0 flex-col bg-neutral-50 dark:bg-neutral-900">
+        {/* Header */}
+        <div className="bg-white dark:bg-neutral-800 border-b border-neutral-200 dark:border-neutral-700 px-4 md:px-8 py-3 shrink-0">
+          <p className="text-xs text-neutral-500 dark:text-neutral-400" aria-live="polite">
+            {lastSavedAt ? `Last saved ${formatServerTime(lastSavedAt)}` : 'Manage homepage sections'}
+          </p>
+          {loadErrors.length > 0 && (
+            <div role="alert" className="mt-3 flex flex-wrap items-center justify-between gap-2 border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+              <span>{loadErrors.join(' ')}</span>
+              <button type="button" className="underline" onClick={() => window.location.reload()}>Retry</button>
+            </div>
+          )}
         </div>
-      </AdminDialog>}
 
-      {isGalleryEditOpen && <AdminDialog size="lg" title="Choose categories" description={`Choose 4 to show on the homepage. ${selectedCollectionIndices.length} of 4 chosen.`} busy={savingGalleryCollections} onClose={closeSelection} footer={<>
-        <AdminButton disabled={savingGalleryCollections} onClick={closeSelection}>Cancel</AdminButton>
-        <AdminButton variant="primary" loading={savingGalleryCollections} disabled={selectedCollectionIndices.length !== 4} onClick={() => void saveSelection()}>Save changes</AdminButton>
-      </>}>
-        {loadingCollections ? <AdminLoading label="Loading categories…" /> : <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {allCollections.map((collection, index) => {
-            const place = selectedCollectionIndices.indexOf(index);
-            const chosen = place >= 0;
-            return <label key={collection.id} className={`relative block overflow-hidden rounded-md border ${chosen ? "border-strong ring-1 ring-strong" : "border-line"} ${!chosen && selectedCollectionIndices.length >= 4 ? "opacity-50" : "cursor-pointer"}`}>
-              <span className="block aspect-[4/5] bg-fill"><img src={collection.images[currentImageIndex[index] || 0]} alt="" className="size-full object-cover" /></span>
-              <span className="flex items-center gap-2 p-2.5">
-                <input type="checkbox" checked={chosen} disabled={!chosen && selectedCollectionIndices.length >= 4} onChange={(event) => setSelectedCollectionIndices(event.target.checked ? [...selectedCollectionIndices, index].slice(0, 4) : selectedCollectionIndices.filter((current) => current !== index))} />
-                <span className="min-w-0 flex-1 truncate font-medium">{collection.title}</span>{chosen && <span className="text-soft">{place + 1}</span>}
-              </span>
-            </label>;
-          })}
-        </div>}
-      </AdminDialog>}
+        {/* Hero Preview */}
+        <div onClickCapture={keepInAdmin} className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#F6F5F1] dark:bg-neutral-900">
+          <div className="relative">
+            <Hero videoSrc={heroVideoSrc} useVideo={useHeroVideo} previewImages={heroImages} />
+            {/* Edit button overlay */}
+            <button
+              onClick={() => {
+                setHeroEditorTab(useHeroVideo ? 'video' : 'images');
+                setIsEditModalOpen(true);
+              }}
+              className="absolute top-4 right-4 z-10 inline-flex items-center gap-2 px-4 py-2 bg-white/90 dark:bg-neutral-800/90 backdrop-blur-sm text-neutral-900 dark:text-white text-sm rounded-lg hover:bg-white dark:hover:bg-neutral-700 transition-colors shadow-lg"
+            >
+              <Edit className="h-4 w-4" />
+              Edit Hero
+            </button>
+          </div>
 
-      {isFooterVideoEditOpen && <AdminDialog title="Footer video" description="A new video goes live right away." busy={footerVideoUploading} onClose={() => setIsFooterVideoEditOpen(false)} bodyClassName="space-y-4" footer={<AdminButton variant="primary" disabled={footerVideoUploading} onClick={() => setIsFooterVideoEditOpen(false)}>Done</AdminButton>}>
-        <video src={footerVideoSrc} className="aspect-[6/5] w-full rounded-md bg-fill object-cover" style={{ objectPosition: 'center 30%' }} autoPlay loop muted playsInline />
-        <div><AdminAddPhoto label="Replace video" accept={VIDEO} busy={footerVideoUploading} onFiles={(files) => void handleFooterVideoUpload(files)} className="h-16 w-full" /><p className="admin-helper">MP4, up to 50 MB.</p></div>
-      </AdminDialog>}
-    </AdminPage>
+          {/* Welcome Section Preview */}
+          <div className="relative">
+            {/* @ts-ignore - Welcome.jsx doesn't have TypeScript definitions */}
+            <Welcome items={welcomeItems} editMode={true} onEditItem={(index: number) => {
+              setEditingWelcomeItemIndex(index);
+              setTempWelcomeItemSrc('');
+              setVideoTimestamp(Date.now());
+            }} />
+          </div>
+
+          {/* Gallery Collection Section */}
+          <div className="relative">
+            <Gallery previewCollections={galleryCollections} interactive={false} />
+            {/* Edit button overlays */}
+            <div className="absolute inset-0 pointer-events-none">
+              <div className="container mx-auto px-6 md:px-8 lg:px-12 h-full flex flex-col justify-center">
+                {/* Header Edit Button */}
+                <div className="flex justify-end mb-6 md:mb-10 pointer-events-auto">
+                  <button
+                    onClick={() => void openSelection()}
+                    disabled={loadingCollections}
+                    className="inline-flex items-center gap-2 px-4 py-2 bg-neutral-900 dark:bg-neutral-700 text-white text-sm rounded-lg hover:bg-neutral-800 dark:hover:bg-neutral-600 transition-colors shadow-lg"
+                  >
+                    <Edit className="h-4 w-4" />
+                    Edit Gallery
+                  </button>
+                </div>
+                
+                {/* Individual Collection Edit Buttons */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6 pointer-events-auto">
+                  {galleryCollections.map((collection, index) => (
+                    <div key={index} className="aspect-[4/5] relative">
+                      <button
+                        onClick={() => {
+                          collectionSnapshotRef.current = structuredClone(galleryCollections);
+                          setEditingCollectionIndex(index);
+                        }}
+                        className="absolute top-6 right-6 z-10 p-2 bg-white/90 dark:bg-neutral-800/90 backdrop-blur-sm rounded-full shadow-lg transition-colors"
+                        title={`Edit ${collection.title}`}
+                      >
+                        <Edit className="h-4 w-4 text-neutral-900 dark:text-white" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Braid Book Editor */}
+          <section className="border-y border-neutral-200 bg-white px-4 py-8 dark:border-neutral-700 dark:bg-neutral-800 md:px-8">
+            <div className="mx-auto max-w-5xl">
+              <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-500 dark:text-neutral-400">
+                    Homepage
+                  </p>
+                  <h2 className="mt-1 text-2xl font-semibold text-neutral-900 dark:text-white">
+                    Braid Book Editor
+                  </h2>
+                  <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
+                    Turn to a page, change it below, then save. Nothing changes on the website until you save.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void saveBraidBookStyles()}
+                  disabled={savingBraidBook}
+                  className="min-h-11 rounded-lg bg-neutral-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-neutral-800 disabled:cursor-wait disabled:opacity-60 dark:bg-white dark:text-neutral-900"
+                >
+                  {savingBraidBook ? 'Saving…' : 'Save Braid Book'}
+                </button>
+              </div>
+
+              <BraidBookEditor
+                content={braidBook}
+                onChange={setBraidBook}
+                onImageFile={(id, file) => void uploadBraidBookImage(id, file)}
+              />
+              <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
+                <p className="text-sm text-neutral-500 dark:text-neutral-400" aria-live="polite">{braidBookDirty ? 'You have unsaved changes.' : ''}</p>
+                <button type="button" onClick={() => void saveBraidBookStyles()} disabled={savingBraidBook} className="min-h-11 rounded-lg bg-neutral-900 px-5 text-sm font-medium text-white hover:bg-neutral-800 disabled:cursor-wait disabled:opacity-60 dark:bg-white dark:text-neutral-900">
+                  {savingBraidBook ? 'Saving…' : 'Save Braid Book'}
+                </button>
+              </div>
+            </div>
+          </section>
+
+          {/* Footer Section */}
+          <div className="relative">
+            <Footer videoSrc={footerVideoSrc} />
+            {/* Edit button overlay for footer video - positioned over video area */}
+            <div className="lg:hidden absolute top-32 left-1/2 -translate-x-1/2 z-20">
+              <button
+                type="button"
+                aria-label="Edit Footer video"
+                onClick={() => setIsFooterVideoEditOpen(true)}
+                className="inline-flex items-center justify-center w-10 h-10 bg-white/90 dark:bg-neutral-800/90 backdrop-blur-sm text-neutral-900 dark:text-white rounded-full hover:bg-white dark:hover:bg-neutral-700 transition-colors shadow-lg"
+              >
+                <Edit className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="hidden lg:block absolute top-14 right-12 md:right-16 lg:right-24 z-20">
+              <button
+                type="button"
+                aria-label="Edit Footer video"
+                onClick={() => setIsFooterVideoEditOpen(true)}
+                className="inline-flex items-center justify-center w-10 h-10 bg-white/90 dark:bg-neutral-800/90 backdrop-blur-sm text-neutral-900 dark:text-white rounded-full hover:bg-white dark:hover:bg-neutral-700 transition-colors shadow-lg"
+              >
+                <Edit className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Hero Edit Modal */}
+      {isEditModalOpen && (
+        <div data-homepage-editor role="dialog" aria-modal="true" aria-label="Manage Hero Section" className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-2 sm:items-center sm:p-4">
+          <div className="flex max-h-[calc(100dvh-1rem)] w-full max-w-4xl flex-col overflow-hidden rounded-t-2xl bg-white dark:bg-neutral-800 sm:max-h-[90vh] sm:rounded-lg">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between border-b border-neutral-200 p-4 dark:border-neutral-700 sm:p-6">
+              <div>
+                <h2 className="text-xl font-semibold text-neutral-900 dark:text-white">Manage Hero Section</h2>
+                <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">
+                  {heroEditorTab === 'video' ? 'Background video settings' : `${heroImages.length} ${heroImages.length === 1 ? 'image' : 'images'} in carousel`}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close Hero editor"
+                disabled={busy}
+                onClick={closeModal}
+                className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-700 rounded-full transition-colors"
+              >
+                <X className="h-5 w-5 text-neutral-600 dark:text-neutral-400" />
+              </button>
+            </div>
+
+            {/* Modal Content */}
+            <div className="flex-1 overflow-y-auto p-6">
+              <div className="space-y-6">
+                {/* Separate editor tabs */}
+                <div role="tablist" aria-label="Hero media type" className="grid grid-cols-2 overflow-hidden rounded-lg border border-neutral-300 dark:border-neutral-600">
+                  <button type="button" role="tab" aria-selected={heroEditorTab === 'images'} onClick={() => setHeroEditorTab('images')}
+                    className={`px-4 py-3 font-medium transition-colors ${heroEditorTab === 'images' ? 'bg-neutral-900 dark:bg-neutral-600 text-white' : 'bg-white text-neutral-700 dark:bg-neutral-800 dark:text-neutral-200'}`}>
+                    Image Carousel
+                  </button>
+                  <button type="button" role="tab" aria-selected={heroEditorTab === 'video'} onClick={() => setHeroEditorTab('video')}
+                    className={`px-4 py-3 font-medium transition-colors ${heroEditorTab === 'video' ? 'bg-neutral-900 dark:bg-neutral-600 text-white' : 'bg-white text-neutral-700 dark:bg-neutral-800 dark:text-neutral-200'}`}>
+                    Background Video
+                  </button>
+                </div>
+
+                {/* Video Upload Section */}
+                {heroEditorTab === 'video' && (
+                  <div className="space-y-4">
+                    <label className="block">
+                      <div className="border-2 border-dashed border-blue-300 dark:border-blue-600 rounded-lg p-8 text-center hover:border-blue-400 dark:hover:border-blue-500 transition-colors cursor-pointer bg-blue-50/50 dark:bg-blue-900/20">
+                        <Upload className="h-12 w-12 text-blue-500 mx-auto mb-3" />
+                        <p className="text-neutral-600 dark:text-neutral-300 font-medium mb-1">
+                          {heroVideoUploading ? 'Uploading video...' : heroVideoSrc ? 'Change hero video' : 'Upload hero video'}
+                        </p>
+                        <p className="text-sm text-neutral-500 dark:text-neutral-400">
+                          MP4 • Max 50MB • Changes publish immediately
+                        </p>
+                      </div>
+                      <input
+                        type="file"
+                        accept="video/mp4,.mp4"
+                        onChange={pick(handleHeroVideoUpload)}
+                        disabled={heroVideoUploading}
+                        className="hidden"
+                      />
+                    </label>
+
+                    {/* Video Preview */}
+                    {heroVideoSrc && (
+                      <div className="space-y-3">
+                      <div className="relative rounded-lg overflow-hidden bg-black">
+                        <video
+                          key={heroVideoSrc}
+                          src={heroVideoSrc}
+                          className="w-full h-108 object-cover"
+                          controls
+                        />
+                        <button
+                          type="button"
+                          aria-label="Remove Hero video"
+                          disabled={heroVideoUploading}
+                          onClick={() => void removeHeroVideo()}
+                          className="absolute top-2 right-2 p-2 bg-red-600 text-white rounded-full hover:bg-red-700 transition-colors"
+                        >
+                          <EllipsisVertical className="h-4 w-4" />
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void setHeroVideo(heroVideoSrc, !useHeroVideo)}
+                        className={`w-full rounded-md px-4 py-3 font-medium transition-colors ${useHeroVideo ? 'border border-neutral-300 text-neutral-800 dark:text-white' : 'bg-neutral-900 dark:bg-neutral-600 text-white hover:bg-[#43261b]'}`}
+                      >
+                        {useHeroVideo ? 'Disable video and use image carousel' : 'Enable video'}
+                      </button>
+                      </div>
+                    )}
+                    {!heroVideoSrc && <p className="text-sm text-neutral-500">Upload a video to enable background video mode.</p>}
+                  </div>
+                )}
+
+                {/* Image Upload Section */}
+                {heroEditorTab === 'images' && (
+                  <>
+                    {/* Upload Button */}
+                    <label className="block">
+                      <div className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors ${
+                        heroImages.length >= 5
+                          ? 'border-neutral-300 dark:border-neutral-600 opacity-50 cursor-not-allowed'
+                          : 'border-neutral-300 dark:border-neutral-600 hover:border-neutral-400 dark:hover:border-neutral-500 cursor-pointer'
+                      }`}>
+                        <Upload className="h-12 w-12 text-neutral-400 mx-auto mb-3" />
+                        <p className="text-neutral-600 dark:text-neutral-300 font-medium mb-1">
+                          {heroImages.length >= 5
+                            ? 'Maximum 5 images reached'
+                            : uploading
+                            ? 'Uploading...'
+                            : 'Click to upload image'}
+                        </p>
+                        {uploading && (
+                          <div className="mx-auto mt-4 max-w-xs" aria-live="polite">
+                            <div className="h-2 overflow-hidden rounded-full bg-neutral-200">
+                              <div className="h-full bg-neutral-900 dark:bg-neutral-600 transition-all" style={{ width: `${heroUploadStage === 'processing' ? 100 : heroUploadProgress}%` }} />
+                            </div>
+                            <p className="mt-2 text-xs text-neutral-500">
+                              {heroUploadStage === 'preparing' ? 'Preparing image…' : heroUploadStage === 'processing' ? 'Processing and publishing…' : `Uploading… ${heroUploadProgress}%`}
+                            </p>
+                          </div>
+                        )}
+                        <p className="text-sm text-neutral-500 dark:text-neutral-400">
+                          Recommended: 800x1000px (4:5 ratio) • Max 5 images
+                        </p>
+                      </div>
+                      <input
+                        type="file"
+                        accept={IMAGE_UPLOAD_ACCEPT}
+                        onChange={pick(handleImageUpload)}
+                        className="hidden"
+                        disabled={uploading || heroImages.length >= 5}
+                      />
+                    </label>
+
+                    {/* Image Grid */}
+                    {heroImages.length > 0 && (
+                      <SortableList items={heroImages} getId={image => image.id} getLabel={() => "Hero image"} onReorder={reorderHeroImages} strategy="grid" disabled={uploading || deletingHeroImageId !== null} ariaLabel="Hero image order" className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3" itemClassName={(_, __, dragging) => `group relative aspect-[4/5] overflow-hidden rounded-lg border bg-neutral-100 transition dark:bg-neutral-700 ${dragging ? 'border-neutral-900 opacity-60 shadow-xl' : 'border-neutral-200 dark:border-neutral-600'}`}>
+                        {(image, index) => (<>
+                            <img
+                              src={image.imageUrl}
+                              alt={`Hero image ${index + 1}`}
+                              draggable={false}
+                              className="w-full h-full object-cover"
+                              style={{ objectPosition: `center ${image.focalPosition}` }}
+                            />
+
+                            <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:bg-transparent pointer-coarse:opacity-100 transition-opacity flex items-center justify-center">
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteImage(image)}
+                                disabled={deletingHeroImageId !== null}
+                                className="p-3 text-white rounded-full transition-colors bg-red-600 hover:bg-red-700 disabled:opacity-50"
+                                aria-label={`Delete Hero image ${index + 1}`}
+                              >
+                                <EllipsisVertical className="h-5 w-5" />
+                              </button>
+                            </div>
+
+                            <div className="absolute top-2 left-2 bg-black/70 text-white text-xs px-2 py-1 rounded">
+                              #{index + 1}
+                            </div>
+                            <SortableHandle className="absolute right-2 top-2 z-20 flex h-10 w-10 items-center justify-center bg-white/95 text-neutral-700 shadow" />
+                            <label className="absolute bottom-2 left-2 right-2 z-20">
+                              <span className="sr-only">Focal position for Hero image {index + 1}</span>
+                              <select
+                                value={image.focalPosition}
+                                onChange={(event) => updateHeroFocalPosition(
+                                  image,
+                                  event.target.value as HeroImage['focalPosition']
+                                )}
+                                className="w-full rounded-md border border-white/40 bg-black/75 px-2 py-2 text-xs font-medium text-white"
+                              >
+                                <option value="top">Focus: Top</option>
+                                <option value="center">Focus: Center</option>
+                                <option value="bottom">Focus: Bottom</option>
+                              </select>
+                            </label>
+                        </>)}
+                      </SortableList>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Welcome Item Edit Modal */}
+      {editingWelcomeItemIndex !== null && (
+        <div data-homepage-editor role="dialog" aria-modal="true" aria-label="Edit Welcome Item" className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-2 sm:items-center sm:p-4">
+          <div className="flex max-h-[calc(100dvh-1rem)] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl bg-white dark:bg-neutral-800 sm:max-h-[90vh] sm:rounded-lg">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between border-b border-neutral-200 p-4 dark:border-neutral-700 sm:p-6">
+              <div>
+                <h2 className="text-xl font-semibold text-neutral-900 dark:text-white">
+                  Edit Welcome Item
+                </h2>
+                <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">
+                  {welcomeItems[editingWelcomeItemIndex]?.label || 'Item ' + (editingWelcomeItemIndex + 1)}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close Welcome item editor"
+                disabled={busy}
+                onClick={closeModal}
+                className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-700 rounded-full transition-colors"
+              >
+                <X className="h-5 w-5 text-neutral-600 dark:text-neutral-400" />
+              </button>
+            </div>
+
+            {/* Modal Content */}
+            <div className="flex-1 overflow-y-auto p-6">
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
+                    Upload New Video
+                  </label>
+                  <label className="block">
+                    <div className="border-2 border-dashed border-neutral-300 dark:border-neutral-600 rounded-lg p-4 text-center hover:border-neutral-400 dark:hover:border-neutral-500 transition-colors cursor-pointer bg-neutral-50 dark:bg-neutral-900">
+                      <Upload className="h-8 w-8 text-neutral-400 mx-auto mb-2" />
+                      <p className="text-sm text-neutral-600 dark:text-neutral-300 font-medium mb-1">
+                        {welcomeItemUploading ? 'Uploading...' : 'Click to upload new video'}
+                      </p>
+                      <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                        MP4 • Max 50MB
+                      </p>
+                      <input
+                        type="file"
+                        accept="video/mp4,.mp4"
+                        onChange={pick((files) => handleWelcomeItemUpload(files, editingWelcomeItemIndex))}
+                        disabled={welcomeItemUploading}
+                        className="hidden"
+                      />
+                    </div>
+                  </label>
+                  {tempWelcomeItemSrc && (
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-2">
+                      New video added. Save changes to put it on your homepage.
+                    </p>
+                  )}
+                </div>
+
+                {/* Current Video Preview - Smaller */}
+                {(tempWelcomeItemSrc || welcomeItems[editingWelcomeItemIndex]?.src) && (
+                  <div>
+                    <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
+                      Preview
+                    </label>
+                    <div className="aspect-[3/5] w-full max-w-xs bg-neutral-200 dark:bg-neutral-700 rounded-lg overflow-hidden">
+                      {welcomeItems[editingWelcomeItemIndex]?.type === 'video' ? (
+                        <video
+                          key={videoTimestamp}
+                          src={`${tempWelcomeItemSrc || welcomeItems[editingWelcomeItemIndex]?.src}?t=${videoTimestamp}`}
+                          className="w-full h-full object-cover"
+                          autoPlay
+                          loop
+                          muted
+                          playsInline
+                        />
+                      ) : (
+                        <img
+                          key={videoTimestamp}
+                          src={`${tempWelcomeItemSrc || welcomeItems[editingWelcomeItemIndex]?.src}?t=${videoTimestamp}`}
+                          alt="Preview"
+                          className="w-full h-full object-cover"
+                        />
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 border-t border-neutral-200 dark:border-neutral-700 shrink-0 flex gap-3">
+              <button
+                type="button"
+                aria-label="Cancel Welcome item changes"
+                disabled={busy}
+                onClick={closeModal}
+                className="flex-1 px-4 py-2 border border-neutral-300 dark:border-neutral-600 text-neutral-700 dark:text-neutral-300 text-sm rounded-lg hover:bg-neutral-50 dark:hover:bg-neutral-700 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={busy || !tempWelcomeItemSrc}
+                onClick={() => void saveWelcomeItem()}
+                className="flex-1 px-4 py-2 bg-neutral-900 dark:bg-neutral-700 text-white text-sm rounded-lg hover:bg-neutral-800 dark:hover:bg-neutral-600 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {savingWelcomeItem ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Gallery Collection Edit Modal */}
+      {editingCollectionIndex !== null && (
+        <div data-homepage-editor role="dialog" aria-modal="true" aria-label="Edit Gallery Collection" className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-2 sm:items-center sm:p-4">
+          <div className="flex max-h-[calc(100dvh-1rem)] w-full max-w-4xl flex-col overflow-hidden rounded-t-2xl bg-white dark:bg-neutral-800 sm:max-h-[90vh] sm:rounded-lg">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between border-b border-neutral-200 p-4 dark:border-neutral-700 sm:p-6">
+              <div>
+                <h2 className="text-xl font-semibold text-neutral-900 dark:text-white">
+                  Edit {galleryCollections[editingCollectionIndex].title}
+                </h2>
+                <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">
+                  {galleryCollections[editingCollectionIndex].images.length} images
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close Gallery collection editor"
+                disabled={busy}
+                onClick={closeModal}
+                className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-700 rounded-full transition-colors"
+              >
+                <X className="h-5 w-5 text-neutral-600 dark:text-neutral-400" />
+              </button>
+            </div>
+
+            {/* Modal Content */}
+            <div className="flex-1 overflow-y-auto p-6">
+              <div className="space-y-6">
+                {/* Images Grid */}
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-3">
+                    Images
+                  </label>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    {galleryCollections[editingCollectionIndex].images.map((image, imgIndex) => (
+                      <div key={imgIndex} className="relative group aspect-[4/5] bg-neutral-200 dark:bg-neutral-700 rounded overflow-hidden">
+                        <img
+                          src={image}
+                          alt={`Image ${imgIndex + 1}`}
+                          className="w-full h-full object-cover"
+                        />
+                        <button
+                          onClick={() => {
+                            if (editingCollectionIndex === null) return;
+
+                            setGalleryCollections((prev) =>
+                              prev.map((collection, collectionIndex) =>
+                                collectionIndex === editingCollectionIndex
+                                  ? {
+                                      ...collection,
+                                      images: collection.images.filter(
+                                        (_, currentImageIndex) => currentImageIndex !== imgIndex
+                                      ),
+                                    }
+                                  : collection
+                              )
+                            );
+                          }}
+                          className="absolute top-2 right-2 p-1.5 bg-red-600 text-white rounded-full opacity-100 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                          aria-label={`Remove image ${imgIndex + 1}`}
+                        >
+                          <EllipsisVertical className="h-4 w-4" />
+                        </button>
+                        <div className="absolute bottom-2 left-2 px-2 py-1 bg-black/50 text-white text-xs rounded">
+                          {imgIndex + 1}
+                        </div>
+                      </div>
+                    ))}
+                    
+                    {/* Add Image Button */}
+                    <label className="aspect-[4/5] border-2 border-dashed border-neutral-300 dark:border-neutral-600 rounded flex items-center justify-center cursor-pointer hover:border-neutral-400 dark:hover:border-neutral-500 transition-colors">
+                      <div className="text-center">
+                        <Plus className="h-8 w-8 text-neutral-400 mx-auto mb-2" />
+                        <span className="text-xs text-neutral-500 dark:text-neutral-400">{uploadingCollectionImage ? 'Uploading...' : 'Add Image'}</span>
+                      </div>
+                      <input
+                        type="file"
+                        accept={IMAGE_UPLOAD_ACCEPT}
+                        className="hidden"
+                        disabled={busy}
+                        onChange={pick((files) => handleGalleryImageUpload(files, editingCollectionIndex))}
+                      />
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 border-t border-neutral-200 dark:border-neutral-700 shrink-0 flex gap-3">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={closeModal}
+                className="flex-1 px-4 py-2 border border-neutral-300 dark:border-neutral-600 text-neutral-700 dark:text-neutral-300 text-sm rounded-lg hover:bg-neutral-50 dark:hover:bg-neutral-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void saveCollection()}
+                className="flex-1 px-4 py-2 bg-neutral-900 dark:bg-neutral-700 text-white text-sm rounded-lg hover:bg-neutral-800 dark:hover:bg-neutral-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {savingGalleryCollections ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Gallery Selection Modal */}
+      {isGalleryEditOpen && (
+        <div data-homepage-editor role="dialog" aria-modal="true" aria-label="Manage Featured Gallery Collections" className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-2 sm:items-center sm:p-4">
+          <div className="flex max-h-[calc(100dvh-1rem)] w-full max-w-6xl flex-col overflow-hidden rounded-t-2xl bg-white dark:bg-neutral-800 sm:max-h-[90vh] sm:rounded-lg">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between border-b border-neutral-200 p-4 dark:border-neutral-700 sm:p-6">
+              <div>
+                <h2 className="text-xl font-semibold text-neutral-900 dark:text-white">
+                  Manage Gallery Collections
+                </h2>
+                <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">
+                  Select exactly 4 collections to feature on homepage
+                </p>
+                <p className="text-sm font-medium text-neutral-700 dark:text-neutral-300 mt-2">
+                  Selected: {selectedCollectionIndices.length}/4 (must select exactly 4)
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close featured Gallery editor"
+                disabled={busy}
+                onClick={closeModal}
+                className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-700 rounded-full transition-colors"
+              >
+                <X className="h-5 w-5 text-neutral-600 dark:text-neutral-400" />
+              </button>
+            </div>
+
+            {/* Modal Content */}
+            <div className="flex-1 overflow-y-auto p-6">
+              {loadingCollections ? (
+                <div className="flex items-center justify-center h-64">
+                  <div className="text-neutral-500 dark:text-neutral-400">Loading collections...</div>
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  {/* Selected Collections Preview */}
+                  <div>
+                    <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-3">
+                      Selected Collections Preview
+                    </label>
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+                      {Array.from({ length: 4 }).map((_, index) => {
+                        const selectedCollection = allCollections[selectedCollectionIndices[index]];
+                        return (
+                          <div
+                            key={index}
+                            className="aspect-[4/5] bg-neutral-100 dark:bg-neutral-700 rounded-lg overflow-hidden border-2 border-neutral-200 dark:border-neutral-600"
+                          >
+                            {selectedCollection ? (
+                              <div className="relative w-full h-full">
+                                {selectedCollection.images[0] && (
+                                  <img
+                                    src={selectedCollection.images[0]}
+                                    alt={selectedCollection.title}
+                                  className="w-full h-full object-cover"
+                                />
+                              )}
+                              <div className="absolute bottom-0 left-0 right-0 bg-black/70 text-white p-2 text-center">
+                                <p className="text-xs font-medium truncate">{selectedCollection.title}</p>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-neutral-400 dark:text-neutral-500">
+                              <span className="text-sm">Empty</span>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* All Collections Grid */}
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-3">
+                    All Collections ({allCollections.length})
+                  </label>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    {allCollections.map((collection, index) => {
+                      const currentIndex = currentImageIndex[index] || 0;
+                      const hasMultipleImages = collection.images.length > 1;
+                      return (
+                        <div
+                          key={index}
+                          className="aspect-[4/5] relative bg-neutral-100 dark:bg-neutral-700 rounded-lg overflow-hidden cursor-pointer border-2 transition-colors"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={selectedCollectionIndices.includes(index)}
+                            aria-label={`Show ${collection.title} on the homepage`}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                if (selectedCollectionIndices.length < 4) {
+                                  setSelectedCollectionIndices([...selectedCollectionIndices, index]);
+                                }
+                              } else {
+                                setSelectedCollectionIndices(selectedCollectionIndices.filter(i => i !== index));
+                              }
+                            }}
+                            className="absolute top-2 right-2 z-10 w-6 h-6 rounded bg-white/90 dark:bg-neutral-800/90 border-2 border-neutral-300 dark:border-neutral-600 cursor-pointer"
+                            disabled={!selectedCollectionIndices.includes(index) && selectedCollectionIndices.length >= 4}
+                          />
+                          <div
+                            className="w-full h-full relative"
+                            style={{ perspective: '1000px' }}
+                          >
+                            <div
+                              className="w-full h-full transition-transform duration-600"
+                              style={{
+                                transformStyle: 'preserve-3d',
+                                transform: isFlipping[index] ? 'rotateY(90deg)' : 'rotateY(0deg)',
+                              }}
+                            >
+                              {collection.images[currentIndex] && (
+                                <img
+                                  src={collection.images[currentIndex]}
+                                  alt={collection.title}
+                                  className="w-full h-full object-cover"
+                                  style={{ backfaceVisibility: 'hidden' }}
+                                />
+                              )}
+                            </div>
+                            
+                            {/* Navigation Arrows - Only show if multiple images */}
+                            {hasMultipleImages && (
+                              <>
+                                <button
+                                  onClick={(e) => handlePrevImage(index, e)}
+                                  className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white p-1.5 rounded-full z-10"
+                                  aria-label="Previous image"
+                                >
+                                  <ChevronLeft size={16} />
+                                </button>
+                                <button
+                                  onClick={(e) => handleNextImage(index, e)}
+                                  className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white p-1.5 rounded-full z-10"
+                                  aria-label="Next image"
+                                >
+                                  <ChevronRight size={16} />
+                                </button>
+                                
+                                {/* Image Indicators */}
+                                <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1.5 z-10">
+                                  {collection.images.map((_, imgIndex) => (
+                                    <div
+                                      key={imgIndex}
+                                      className={`h-1.5 rounded-full transition-all duration-300 ${
+                                        imgIndex === currentIndex 
+                                          ? 'w-6 bg-white' 
+                                          : 'w-1.5 bg-white/50'
+                                      }`}
+                                    />
+                                  ))}
+                                </div>
+                              </>
+                            )}
+                          </div>
+                          <div className="absolute bottom-0 left-0 right-0 bg-black/70 text-white p-2 text-center">
+                            <p className="text-xs font-medium truncate">{collection.title}</p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 border-t border-neutral-200 dark:border-neutral-700 shrink-0 flex gap-3">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={closeModal}
+                className="flex-1 px-4 py-2 border border-neutral-300 dark:border-neutral-600 text-neutral-700 dark:text-neutral-300 text-sm rounded-lg hover:bg-neutral-50 dark:hover:bg-neutral-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={savingGalleryCollections || selectedCollectionIndices.length !== 4}
+                onClick={() => void saveSelection()}
+                className={`flex-1 px-4 py-2 text-white text-sm rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+                  selectedCollectionIndices.length === 4
+                    ? 'bg-neutral-900 dark:bg-neutral-700 hover:bg-neutral-800 dark:hover:bg-neutral-600'
+                    : 'bg-neutral-300 dark:bg-neutral-600 cursor-not-allowed'
+                }`}
+              >
+                {savingGalleryCollections ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Footer Video Edit Modal */}
+      {isFooterVideoEditOpen && (
+        <div data-homepage-editor role="dialog" aria-modal="true" aria-label="Edit Footer Video" className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-2 sm:items-center sm:p-4">
+          <div className="flex max-h-[calc(100dvh-1rem)] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl bg-white dark:bg-neutral-800 sm:max-h-[90vh] sm:rounded-lg">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between border-b border-neutral-200 p-4 dark:border-neutral-700 sm:p-6">
+              <div>
+                <h2 className="text-xl font-semibold text-neutral-900 dark:text-white">Edit Footer Video</h2>
+                <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">
+                  Upload a new video for the footer section
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close Footer video editor"
+                disabled={busy}
+                onClick={closeModal}
+                className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-700 rounded-full transition-colors"
+              >
+                <X className="h-5 w-5 text-neutral-600 dark:text-neutral-400" />
+              </button>
+            </div>
+
+            {/* Modal Content */}
+            <div className="flex-1 overflow-y-auto p-6">
+              <div className="space-y-6">
+                {/* Upload Button */}
+                <label className="block">
+                  <div className="border-2 border-dashed border-neutral-300 dark:border-neutral-600 rounded-lg p-8 text-center hover:border-neutral-400 dark:hover:border-neutral-500 transition-colors cursor-pointer">
+                    <Upload className="h-12 w-12 text-neutral-400 mx-auto mb-3" />
+                    <p className="text-neutral-600 dark:text-neutral-300 font-medium mb-1">
+                      {footerVideoUploading ? 'Uploading...' : 'Click to upload video'}
+                    </p>
+                    <p className="text-sm text-neutral-500 dark:text-neutral-400">
+                      MP4 • Max 50MB
+                    </p>
+                  </div>
+                  <input
+                    type="file"
+                    accept="video/mp4,.mp4"
+                    onChange={pick(handleFooterVideoUpload)}
+                    className="hidden"
+                    disabled={footerVideoUploading}
+                  />
+                </label>
+
+                {/* Video Preview */}
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-3">
+                    Current Video
+                  </label>
+                  <div className="aspect-[6/5] bg-neutral-200 dark:bg-neutral-700 rounded overflow-hidden">
+                    <video
+                      src={footerVideoSrc}
+                      className="w-full h-full object-cover"
+                      style={{ objectPosition: 'center 30%' }}
+                      autoPlay
+                      loop
+                      muted
+                      playsInline
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 border-t border-neutral-200 dark:border-neutral-700 shrink-0">
+              <button
+                disabled={busy}
+                onClick={closeModal}
+                className="w-full px-4 py-2 bg-neutral-900 dark:bg-neutral-700 text-white text-sm rounded-lg hover:bg-neutral-800 dark:hover:bg-neutral-600 transition-colors"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
