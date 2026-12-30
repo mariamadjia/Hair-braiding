@@ -143,6 +143,30 @@ const textLink = (appointment: Appointment) => `sms:${appointment.customer.phone
 const ReplyLink = ({ appointment, className }: { appointment: Appointment; className?: string }) => appointment.bookingSource !== "OWNER" && appointment.customer.phoneNumber
     ? <a href={textLink(appointment)} aria-label={`Reply to ${appointment.customer.firstName} ${appointment.customer.lastName} by text`} className={cn("admin-text-action shrink-0", className)}>Reply</a> : null;
 
+/** The note in the list: two lines, with "Read more" only when there is more to read. */
+function RowNote({ appointment, note }: { appointment: Appointment; note: string }) {
+    const text = useRef<HTMLParagraphElement>(null);
+    const [long, setLong] = useState(false);
+    const [open, setOpen] = useState(false);
+    useEffect(() => {
+        const element = text.current;
+        if (!element || open) return;
+        const observer = new ResizeObserver(() => setLong(element.scrollHeight > element.clientHeight + 1));
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, [note, open]);
+    const wide = long || open;
+    // The long form keeps the space Reply took beside the text, so the text never re-wraps between the two forms.
+    return <div className={cn("admin-note mt-[0.4375rem]", wide && "flex-wrap")}>
+        <MessageSquare aria-hidden="true" />
+        <p ref={text} className={cn("min-w-0 [overflow-wrap:anywhere]", wide && "flex-1 pr-[3.25rem]", open ? "whitespace-pre-wrap" : "line-clamp-2")}><span className="sr-only">Note: </span>{note}</p>
+        {wide ? <div className="-my-1.5 flex basis-full gap-4 pl-[1.375rem]">
+            <button type="button" aria-expanded={open} aria-label={`${open ? "Show less" : "Read more"} of the note from ${appointment.customer.firstName} ${appointment.customer.lastName}`} onClick={() => setOpen(!open)} className="admin-text-action text-sm font-normal">{open ? "Show less" : "Read more"}</button>
+            <ReplyLink appointment={appointment} className="text-sm font-normal" />
+        </div> : <ReplyLink appointment={appointment} className="-my-1.5 ml-1.5 text-sm font-normal" />}
+    </div>;
+}
+
 const ACTION_TEXT: Record<ActionKind, { title: string; confirm: string; note: string }> = {
     approve: { title: "Approve appointment", confirm: "Approve", note: "Note" },
     deny: { title: "Deny appointment", confirm: "Deny appointment", note: "Reason" },
@@ -613,7 +637,7 @@ function AppointmentManagement() {
                 <div className="min-w-0 self-start">
                     <p className="font-medium leading-[1.375rem]">{serviceOf(appointment)}</p>
                     {options && <p className="mt-px text-soft">{options}</p>}
-                    {note && <div className="admin-note mt-[0.4375rem]"><MessageSquare aria-hidden="true" /><p className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]"><span className="sr-only">Note: </span>{note}</p><ReplyLink appointment={appointment} className="-my-1.5 ml-1.5 text-sm font-normal" /></div>}
+                    {note && <RowNote appointment={appointment} note={note} />}
                 </div>
                 <div className="col-span-2 flex flex-wrap items-center justify-end gap-2 @min-[52rem]:col-span-1">
                     {canApprove(appointment) && <AdminButton variant="primary" disabled={busy} onClick={() => start("approve", appointment)}>Approve</AdminButton>}
@@ -989,7 +1013,7 @@ function AppointmentDialog({ appointment, statuses, today, waitingNote, onClose,
             {waitingNote}
         </DetailLine>
         {notes.map(([label, text]) => <DetailLine key={label} className="text-[var(--admin-note)]" icon={<MessageSquare aria-hidden="true" />}>
-            <p className="whitespace-pre-wrap font-medium"><span className={cn(label === "Salon note" ? "font-normal" : "sr-only")}>{label}: </span>{text}{label === "Customer’s note" && <ReplyLink appointment={appointment} className="-my-1.5 ml-2.5 text-sm font-normal" />}</p>
+            <p className={cn("whitespace-pre-wrap", text && text.length > 160 ? "font-normal" : "font-medium")}><span className={cn(label === "Salon note" ? "font-normal" : "sr-only")}>{label}: </span>{text}{label === "Customer’s note" && <ReplyLink appointment={appointment} className="-my-1.5 ml-2.5 text-sm font-normal" />}</p>
         </DetailLine>)}
 
         <div className="mt-2 border-b border-line">
