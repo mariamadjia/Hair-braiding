@@ -1,77 +1,177 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import { API_BASE_URL } from "@/lib/config/api";
 import { getAuthToken } from "@/lib/utils/auth";
-import { CalendarDays, Plus, UserRound } from "lucide-react";
-import { AdminAlert, AdminBadge, AdminButton, AdminCard, AdminDialog, AdminEmptyState, AdminField, AdminLoadError, AdminLoading, AdminPage, AdminPageHeader, RequiredNote, confirmAction } from "@/components/admin/AdminUI";
-import { formatSalonDateTime } from "@/lib/admin-format";
+import { ChevronRight, Clock, Mail, Phone, Plus, UserRound } from "lucide-react";
+import { AdminAlert, AdminBadge, AdminButton, AdminCard, AdminDialog, AdminEmptyState, AdminField, AdminLine, AdminLoadError, AdminLoading, AdminPage, AdminPageHeader, RequiredNote, confirmAction } from "@/components/admin/AdminUI";
+import { formatSalonTime, salonToday, smsLink } from "@/lib/admin-format";
+import { changeLastDay, comingChanges, staffDay, usualHours, wholeDays, type Hours, type StaffChange, type StaffHours } from "@/lib/staff-hours";
+import { usePhone } from "@/lib/use-phone";
+import { cn } from "@/lib/utils";
+import { dayLabel } from "./AppointmentPhone";
 
-type Staff = { id:number; firstName:string; lastName:string; email:string; phone?:string; status:string; active:boolean; serviceIds:number[]; serviceNames:string[]; availability:{dayOfWeek:number;startTime:string;endTime:string}[]; timeOff:{id:number;startsAt:string;endsAt:string;note?:string}[]; dateOverrides:{id:number;date:string;available:boolean;startTime?:string;endTime?:string;note?:string}[] };
-const DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
-const displayTime=(value?:string)=>value?new Date(`2000-01-01T${value.slice(0,5)}:00`).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}):"";
-const displayDate=(value:string)=>new Date(`${value}T12:00:00`).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"});
+type Staff = StaffHours & { id: number; firstName: string; lastName: string; email: string; phone?: string | null; status: string };
+const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const FEW_CHANGES = 8;
+const NEW_EMPLOYEE = { firstName: "", lastName: "", email: "", phone: "" };
+const time = (value: string) => formatSalonTime(`2000-01-01T${value}`);
+const hoursText = (hours: Hours[]) => hours.map(({ start, end }) => `${time(start)}–${time(end)}`).join(", ");
+const message = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
+
+/** What someone is doing today, in two short lines. */
+const todayText = (person: Staff, today: string): { main: string; more?: string; working?: boolean } => {
+  const now = staffDay(person, today);
+  switch (now.state) {
+    case "inactive": return { main: "Can’t sign in" };
+    case "unset": return { main: "Hours not set yet" };
+    case "working": return { main: "Working today", more: hoursText(now.hours), working: true };
+    case "timeOff": return { main: "Time off", more: now.until === today ? "Today" : `Until ${dayLabel(now.until, today)}` };
+    case "off": return { main: "Off today", more: now.next && `Next: ${dayLabel(now.next.day, today)} at ${time(now.next.start)}` };
+  }
+};
+
+const changeText = (change: StaffChange, today: string) => {
+  const day = (value: string) => dayLabel(value.slice(0, 10), today);
+  if (!change.timeOff) return day(change.from);
+  const last = changeLastDay(change);
+  if (wholeDays(change)) return change.from.slice(0, 10) === last ? day(change.from) : `${day(change.from)} to ${day(last)}`;
+  if (change.from.slice(0, 10) === change.to.slice(0, 10)) return `${day(change.from)}, ${formatSalonTime(change.from)}–${formatSalonTime(change.to)}`;
+  return `${day(change.from)} at ${formatSalonTime(change.from)} to ${day(change.to)} at ${formatSalonTime(change.to)}`;
+};
+
+/** Only shown when something is out of the ordinary. */
+const StaffBadge = ({ person }: { person: Staff }) => person.status === "PENDING" ? <AdminBadge tone="warning">Invitation sent</AdminBadge> : person.active ? null : <AdminBadge>Inactive</AdminBadge>;
 
 const request = async <T,>(path:string, options:RequestInit={}) => {
   const token=getAuthToken(); const response=await fetch(`${API_BASE_URL}${path}`, {...options, headers:{"Content-Type":"application/json",...(token?{Authorization:`Bearer ${token}`}:{ }),...options.headers}});
   const body=await response.json().catch(()=>null); if(!response.ok) throw new Error(body?.error||body?.message||"Something went wrong. Try again."); return body as T;
 };
 
-export default function StaffManagement(){
-  const [staff,setStaff]=useState<Staff[]>([]); const [loading,setLoading]=useState(true); const [open,setOpen]=useState(false); const [viewing,setViewing]=useState<Staff|null>(null); const [saving,setSaving]=useState(false); const [error,setError]=useState("");
-  const [form,setForm]=useState({firstName:"",lastName:"",email:"",phone:""});
-  const load=async()=>{ setLoading(true); setError(""); try { setStaff(await request<Staff[]>("/api/admin/staff")); } catch(e){setError(e instanceof Error?e.message:"Employees could not be loaded.");} finally{setLoading(false);} };
-  useEffect(()=>{void load();},[]);
-  const submit=async(e:FormEvent)=>{e.preventDefault();setSaving(true);setError("");try{await request("/api/admin/staff",{method:"POST",body:JSON.stringify(form)});setOpen(false);setForm({firstName:"",lastName:"",email:"",phone:""});await load();}catch(e){setError(e instanceof Error?e.message:"The invitation could not be sent.");}finally{setSaving(false);}};
-  const toggle=async(person:Staff)=>{if(person.active&&!(await confirmAction({title:`Deactivate ${person.firstName} ${person.lastName}?`,description:"They will no longer be able to sign in to the employee page. You can activate them again at any time.",confirmLabel:"Deactivate",danger:true})))return;try{await request(`/api/admin/staff/${person.id}`,{method:"PUT",body:JSON.stringify({active:!person.active})});await load();}catch(e){setError(e instanceof Error?e.message:"The employee could not be updated.");}};
-  const invite=()=>{setError("");setOpen(true);};
-  const text=(field:keyof typeof form)=>({value:form[field],onChange:(e:React.ChangeEvent<HTMLInputElement>)=>setForm({...form,[field]:e.target.value}),autoComplete:"off",className:"admin-input"});
+/** One employee, in a panel beside the list. On phones it opens from the bottom. */
+function StaffDetails({ person, today, phone, onChanged, onClose }: { person: Staff; today: string; phone: boolean; onChanged: () => Promise<void>; onClose: () => void }) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [allChanges, setAllChanges] = useState(false);
+  const name = `${person.firstName} ${person.lastName}`;
+  const now = todayText(person, today);
+  const changes = comingChanges(person, today);
+  const email = <a href={`mailto:${person.email}`} className="inline-block hover:underline max-sm:-mb-3 max-sm:pb-3 max-sm:pt-1.5">{person.email}</a>;
 
-  return <AdminPage>
-    <AdminPageHeader title="Employees" description="Invite employees and see when they are available." actions={<AdminButton variant="primary" onClick={invite}><Plus />Invite employee</AdminButton>} />
-    {error && !open && (staff.length ? <AdminAlert tone="error">{error}</AdminAlert> : <AdminLoadError onRetry={() => { setError(""); void load(); }}>{error}</AdminLoadError>)}
-    {(staff.length > 0 || loading || !error || open) && <AdminCard>
-      {loading && staff.length === 0 ? <AdminLoading label="Loading employees…" />
-        : staff.length === 0 ? <AdminEmptyState icon={<UserRound />} title="No employees yet" description="Invite an employee so they can set their own hours." />
-        : <ul className="divide-y divide-line">{staff.map(person => (
-          <li key={person.id} className="grid gap-3 px-4 py-3.5 sm:grid-cols-[1fr_auto] sm:items-center sm:px-5">
-            <div className="min-w-0">
-              <p className="flex flex-wrap items-center gap-2 font-medium">{person.firstName} {person.lastName}<AdminBadge tone={person.status === "PENDING" ? "warning" : person.active ? "success" : "neutral"}>{person.status === "PENDING" ? "Invitation sent" : person.active ? "Active" : "Inactive"}</AdminBadge></p>
-              <p className="truncate text-soft">{person.email}</p>
-            </div>
-            <div className="flex flex-wrap gap-2 sm:justify-end">
-              <AdminButton size="sm" onClick={() => setViewing(person)}><CalendarDays />View availability</AdminButton>
-              <AdminButton size="sm" variant={person.active ? "danger" : "secondary"} onClick={() => void toggle(person)}>{person.active ? "Deactivate" : "Activate"}</AdminButton>
-            </div>
-          </li>
-        ))}</ul>}
-    </AdminCard>}
+  const toggle = async () => {
+    if (person.active && !(await confirmAction({ title: `Deactivate ${name}?`, description: "They will no longer be able to sign in to the employee page. You can activate them again at any time.", confirmLabel: "Deactivate", danger: true }))) return;
+    setSaving(true); setError("");
+    try {
+      await request(`/api/admin/staff/${person.id}`, { method: "PUT", body: JSON.stringify({ active: !person.active }) });
+      await onChanged();
+    } catch (e) { setError(message(e, "The employee could not be updated.")); } finally { setSaving(false); }
+  };
 
-    {viewing && <AdminDialog size="lg" title={`${viewing.firstName} ${viewing.lastName}’s availability`} description="Set by the employee. You can view it here but not change it." onClose={() => setViewing(null)} bodyClassName="grid gap-6 md:grid-cols-2">
-      <section>
-        <h3 className="admin-subtitle">Weekly hours</h3>
-        <dl className="mt-1 divide-y divide-line">{DAYS.map((day, index) => {
-          const windows = viewing.availability.filter(item => item.dayOfWeek === index + 1);
-          return <div key={day} className="flex justify-between gap-4 py-2.5"><dt>{day}</dt><dd className={windows.length ? "text-right" : "text-faint"}>{windows.length ? windows.map(item => `${displayTime(item.startTime)}–${displayTime(item.endTime)}`).join(", ") : "Not available"}</dd></div>;
-        })}</dl>
-      </section>
-      <div className="space-y-6">
-        <section>
-          <h3 className="admin-subtitle">Changes on single days</h3>
-          {viewing.dateOverrides.length ? <ul className="mt-1 divide-y divide-line">{viewing.dateOverrides.slice(0, 12).map(item => <li key={item.id} className="py-2.5"><div className="flex justify-between gap-3"><span>{displayDate(item.date)}</span><span className={item.available ? "" : "text-faint"}>{item.available ? `${displayTime(item.startTime)}–${displayTime(item.endTime)}` : "Not available"}</span></div>{item.note && <p className="admin-meta mt-0.5">{item.note}</p>}</li>)}</ul> : <p className="mt-1 text-soft">None.</p>}
-        </section>
-        <section>
-          <h3 className="admin-subtitle">Time off</h3>
-          {viewing.timeOff.length ? <ul className="mt-1 divide-y divide-line">{viewing.timeOff.map(item => <li key={item.id} className="py-2.5"><p>{item.note || "Not available"}</p><p className="admin-meta mt-0.5">{formatSalonDateTime(item.startsAt)} to {formatSalonDateTime(item.endsAt)}</p></li>)}</ul> : <p className="mt-1 text-soft">None planned.</p>}
-        </section>
+  return <AdminDialog drawer={!phone} size="md" title={name} busy={saving} onClose={onClose}>
+    {person.status === "PENDING" || !person.active ? <p className="mb-1"><StaffBadge person={person} /></p> : null}
+    <AdminLine icon={<Clock className="text-soft" aria-hidden="true" />}>
+      <p className={now.working ? "font-medium" : "text-soft"}>{now.main}</p>
+      {now.more && <p className="text-soft">{now.more}</p>}
+    </AdminLine>
+    <AdminLine icon={person.phone ? <Phone className="text-soft" aria-hidden="true" /> : <Mail className="text-soft" aria-hidden="true" />}>
+      {person.phone ? <>
+        <p className="font-medium">
+          <a href={`tel:${person.phone}`} className="inline-block hover:underline max-sm:-my-3 max-sm:py-3">{person.phone}</a>
+          <a href={smsLink(person.phone)} aria-label={`Text ${name}`} className="admin-text-action -my-1.5 ml-2.5 text-sm font-normal max-sm:-my-3">Text</a>
+        </p>
+        <p className="text-soft">{email}</p>
+      </> : <p className="font-medium">{email}</p>}
+    </AdminLine>
+
+    <section className="mt-2 border-t border-line pt-4">
+      <h3 className="admin-subtitle">Usual week</h3>
+      <p className="text-soft">Employees set their own hours.</p>
+      <dl className="mt-1.5">{DAYS.map((day, index) => {
+        const hours = usualHours(person, index + 1);
+        return <div key={day} className="flex justify-between gap-4 py-1.5"><dt>{day}</dt><dd className={cn("text-right", !hours.length && "text-soft")}>{hours.length ? hoursText(hours) : "Off"}</dd></div>;
+      })}</dl>
+    </section>
+
+    <section className="mt-3 border-t border-line pt-4">
+      <h3 className="admin-subtitle">Coming changes</h3>
+      {changes.length ? <ul className="mt-1">{(allChanges ? changes : changes.slice(0, FEW_CHANGES)).map(change => <li key={change.key} className="py-1.5">
+        <div className="flex justify-between gap-4"><span>{changeText(change, today)}</span><span className={cn("text-right", !change.hours.length && "text-soft")}>{change.hours.length ? hoursText(change.hours) : "Off"}</span></div>
+        {change.note && <p className="text-soft [overflow-wrap:anywhere]">{change.note}</p>}
+      </li>)}</ul> : <p className="mt-1 text-soft">No changes or time off planned.</p>}
+      {!allChanges && changes.length > FEW_CHANGES && <button type="button" className="admin-text-action" onClick={() => setAllChanges(true)}>Show all {changes.length}</button>}
+    </section>
+
+    <div className="mt-3 border-t border-line pt-3">
+      {error && <AdminAlert tone="error" className="mb-2">{error}</AdminAlert>}
+      <button type="button" disabled={saving} onClick={() => void toggle()} className={cn("admin-text-action disabled:opacity-60", person.active && "!text-error")}>{saving ? "Saving…" : person.active ? "Deactivate employee" : "Activate employee"}</button>
+    </div>
+  </AdminDialog>;
+}
+
+export default function StaffManagement() {
+  const phone = usePhone();
+  const [staff, setStaff] = useState<Staff[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [viewingId, setViewingId] = useState<number | null>(null);
+  const [inviting, setInviting] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [inviteError, setInviteError] = useState("");
+  const [form, setForm] = useState(NEW_EMPLOYEE);
+  const today = salonToday();
+  const viewing = staff.find(person => person.id === viewingId);
+
+  const load = useCallback(async () => {
+    setLoading(true); setError("");
+    try { setStaff(await request<Staff[]>("/api/admin/staff")); } catch (e) { setError(message(e, "Employees could not be loaded.")); } finally { setLoading(false); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault(); setSaving(true); setInviteError("");
+    try {
+      await request("/api/admin/staff", { method: "POST", body: JSON.stringify(form) });
+      setInviting(false); setForm(NEW_EMPLOYEE); await load();
+    } catch (e) { setInviteError(message(e, "The invitation could not be sent.")); } finally { setSaving(false); }
+  };
+  const text = (field: keyof typeof form) => ({ value: form[field], onChange: (event: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [field]: event.target.value }), autoComplete: "off", className: "admin-input" });
+  const invite = <AdminButton variant="primary" onClick={() => { setInviteError(""); setInviting(true); }}><Plus />Invite employee</AdminButton>;
+
+  const row = (person: Staff) => {
+    const now = todayText(person, today);
+    return <li key={person.id} className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1.2fr)_auto] items-center gap-5 px-5 py-[0.8125rem]">
+      <div className="min-w-0">
+        <h2 className="flex flex-wrap items-center gap-x-2 text-base font-semibold leading-[1.375rem] [overflow-wrap:anywhere]">{person.firstName} {person.lastName}<StaffBadge person={person} /></h2>
+        <a href={person.phone ? `tel:${person.phone}` : `mailto:${person.email}`} className="block w-fit max-w-full truncate text-soft hover:underline">{person.phone || person.email}</a>
       </div>
-    </AdminDialog>}
+      <div className="min-w-0"><p className={now.working ? "font-medium" : "text-soft"}>{now.main}</p>{now.more && <p className="text-soft">{now.more}</p>}</div>
+      <AdminButton aria-label={`Details for ${person.firstName} ${person.lastName}`} onClick={() => setViewingId(person.id)}>Details</AdminButton>
+    </li>;
+  };
+  const card = (person: Staff) => {
+    const now = todayText(person, today);
+    return <article key={person.id} className="admin-card admin-tap-card">
+      <button type="button" onClick={() => setViewingId(person.id)} className="admin-tap-card-open">
+        <span className="flex items-center justify-between gap-3 text-base font-semibold"><span className="flex min-w-0 items-center gap-2"><span className="truncate">{person.firstName} {person.lastName}</span><StaffBadge person={person} /></span><ChevronRight className="size-[1.125rem] shrink-0 text-faint" aria-hidden="true" /></span>
+        <span className={cn("block", now.working ? "font-medium" : "text-soft")}>{now.main}</span>
+        {now.more && <span className="block text-soft">{now.more}</span>}
+      </button>
+    </article>;
+  };
 
-    {open && <AdminDialog title="Invite employee" description="They will get an email with a link to create their password." busy={saving} onClose={() => setOpen(false)} onSubmit={submit} bodyClassName="grid gap-4 sm:grid-cols-2" footer={<>
-      <AdminButton type="button" disabled={saving} onClick={() => setOpen(false)}>Cancel</AdminButton>
+  return <AdminPage className={cn(phone && "admin-page-phone")}>
+    {phone ? <div className="flex justify-end"><h1 className="sr-only">Employees</h1>{invite}</div> : <AdminPageHeader title="Employees" actions={invite} />}
+    {error && (staff.length ? <AdminAlert tone="error">{error}</AdminAlert> : <AdminLoadError onRetry={() => void load()}>{error}</AdminLoadError>)}
+    {staff.length ? <div aria-busy={loading}>{phone ? <div className="space-y-2">{staff.map(card)}</div> : <AdminCard><ul className="divide-y divide-line">{staff.map(row)}</ul></AdminCard>}</div>
+      : !error && <AdminCard>{loading ? <AdminLoading label="Loading employees…" /> : <AdminEmptyState icon={<UserRound />} title="No employees yet" description="Invite an employee so they can set their own hours." />}</AdminCard>}
+
+    {viewing && <StaffDetails key={viewing.id} person={viewing} today={today} phone={phone} onChanged={load} onClose={() => setViewingId(null)} />}
+
+    {inviting && <AdminDialog title="Invite employee" description="They will get an email with a link to create their password." busy={saving} onClose={() => setInviting(false)} onSubmit={submit} bodyClassName="grid gap-4 sm:grid-cols-2" footer={<>
+      <AdminButton type="button" disabled={saving} onClick={() => setInviting(false)}>Cancel</AdminButton>
       <AdminButton type="submit" variant="primary" loading={saving}>Send invitation</AdminButton>
     </>}>
-      {error && <AdminAlert tone="error" className="sm:col-span-2">{error}</AdminAlert>}
+      {inviteError && <AdminAlert tone="error" className="sm:col-span-2">{inviteError}</AdminAlert>}
       <AdminField label="First name" required><input required {...text("firstName")} /></AdminField>
       <AdminField label="Last name" required><input required {...text("lastName")} /></AdminField>
       <AdminField label="Email" required className="sm:col-span-2"><input required type="email" {...text("email")} /></AdminField>
