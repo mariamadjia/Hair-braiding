@@ -79,7 +79,7 @@ export type Appointment = {
 type WorkflowView = "NEEDS_ACTION" | "UPCOMING" | "CHECKOUT" | "HISTORY";
 type DetailFilter = "ALL" | "READY_FOR_APPROVAL" | "AWAITING_PAYMENT" | "CAPTURE_PROCESSING" | "PAYMENT_ISSUE" | "APPROVED" | "PAST" | "COMPLETED" | "DENIED" | "CANCELLED" | "NO_SHOW";
 type SortChoice = "appointment-asc" | "appointment-desc" | "requested-desc" | "payment";
-type ActionKind = "approve" | "deny" | "complete" | "cancel" | "no-show";
+type ActionKind = "approve" | "deny" | "cancel" | "no-show";
 
 const WORKFLOW_VIEWS: { value: WorkflowView; label: string }[] = [
     { value: "NEEDS_ACTION", label: "Needs action" },
@@ -144,7 +144,6 @@ const foundationOf = (appointment: Appointment) => appointment.selectedFoundatio
 const ACTION_TEXT: Record<ActionKind, { title: string; confirm: string; note: string }> = {
     approve: { title: "Approve appointment", confirm: "Approve", note: "Note" },
     deny: { title: "Deny appointment", confirm: "Deny appointment", note: "Reason" },
-    complete: { title: "Mark as completed", confirm: "Mark as completed", note: "Note" },
     cancel: { title: "Cancel appointment", confirm: "Cancel appointment", note: "Reason" },
     "no-show": { title: "Record a no-show", confirm: "Record no-show", note: "Private note" }
 };
@@ -457,7 +456,6 @@ function AppointmentManagement() {
             setNotice({
                 approve: `Approved. The deposit is being charged now.${told.assignedStaffName && !told.assignedToAdministrator ? ` ${told.assignedStaffName} will get a message.` : ""}`,
                 deny: "Appointment denied. Any deposit hold is being released.",
-                complete: "Appointment marked as completed.",
                 cancel: "Appointment cancelled. Any deposit hold is being released.",
                 "no-show": result.paymentStatus === "PAID"
                     ? `No-show recorded and ${formatCents(result.amountToChargeCents)} charged.`
@@ -578,7 +576,7 @@ function AppointmentManagement() {
             : null;
         const noShowRetry = appointment.status === "NO_SHOW" && appointment.noShowFee?.paymentStatus === "FAILED";
         const cancellable = openRequest || appointment.status === "APPROVED";
-        const hasMenu = cancellable || noShowRetry || hasNotificationIssue(appointment) || ["CAPTURE_FAILED", "CANCELLATION_FAILED"].includes(appointment.paymentStatus || "");
+        const hasMenu = cancellable || appointment.status === "COMPLETED" || noShowRetry || hasNotificationIssue(appointment) || ["CAPTURE_FAILED", "CANCELLATION_FAILED"].includes(appointment.paymentStatus || "");
         const name = `${appointment.customer.firstName} ${appointment.customer.lastName}`;
         return { past, busy, overdue, openRequest, checkoutReady, noShowTooEarly, expiryHours, noShowRetry, cancellable, hasMenu, name };
     };
@@ -593,6 +591,7 @@ function AppointmentManagement() {
     const moreActions = (appointment: Appointment) => {
         const { busy, checkoutReady, noShowTooEarly, noShowRetry, openRequest, cancellable } = factsOf(appointment);
         return <>
+            {appointment.status === "COMPLETED" && <AdminMenuItem onClick={() => setCheckoutAppointment(appointment)}>Payment and receipt</AdminMenuItem>}
             {canReschedule(appointment) && <AdminMenuItem disabled={busy} onClick={() => openReschedule(appointment)}>Reschedule</AdminMenuItem>}
             {awaitingOwnerDeposit(appointment) && <AdminMenuItem disabled={busy} onClick={() => void resendOwnerDepositLink(appointment)}>Resend deposit link</AdminMenuItem>}
             {hasNotificationIssue(appointment) && <AdminMenuItem disabled={busy} onClick={() => void retryNotification(appointment)}>Resend message</AdminMenuItem>}
@@ -757,11 +756,6 @@ function AppointmentManagement() {
                 appointmentId={checkoutAppointment.id}
                 onClose={() => setCheckoutAppointment(null)}
                 onChanged={refreshAll}
-                onComplete={() => {
-                    const appointment = checkoutAppointment;
-                    setCheckoutAppointment(null);
-                    start("complete", appointment);
-                }}
                 onNoShow={() => {
                     const appointment = checkoutAppointment;
                     setCheckoutAppointment(null);

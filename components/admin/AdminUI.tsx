@@ -151,8 +151,9 @@ export function AdminMenu({ label, text, disabled, children }: { label: string; 
       items[(items.indexOf(document.activeElement as HTMLElement) + step + items.length) % items.length]?.focus();
     };
     document.addEventListener("mousedown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => { document.removeEventListener("mousedown", onPointer); document.removeEventListener("keydown", onKey); };
+    // Before a window around the menu hears the key, so Escape closes only the menu.
+    document.addEventListener("keydown", onKey, true);
+    return () => { document.removeEventListener("mousedown", onPointer); document.removeEventListener("keydown", onKey, true); };
   }, [place]);
   const toggle = (event: MouseEventOf<HTMLButtonElement>) => {
     const { bottom, right } = event.currentTarget.getBoundingClientRect();

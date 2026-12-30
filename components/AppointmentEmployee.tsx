@@ -39,6 +39,16 @@ export const assignEmployee = async (appointmentId: number, choice: Choice): Pro
     return { assignedStaffId: body?.assignedStaffId ?? undefined, assignedStaffName: body?.assignedStaffName ?? undefined, assignedToAdministrator: body?.assignedToAdministrator ?? undefined };
 };
 
+export type Braider = { choice: Choice; name: string };
+/** Everyone who can have braided the hair: the owner first, then the active employees. */
+export const loadBraiders = async (): Promise<Braider[]> => {
+    const [staff, owner] = await Promise.all([request("/api/admin/staff") as Promise<Person[] | null>, (request("/api/admin/staff/owner") as Promise<Owner | null>).catch(() => null)]);
+    return [
+        ...(owner?.adminId ? [{ choice: owner.staffId ? `staff-${owner.staffId}` : `admin-${owner.adminId}`, name: OWNER }] : []),
+        ...(Array.isArray(staff) ? staff : []).filter(person => person.active && person.status === "ACTIVE").map(person => ({ choice: `staff-${person.id}`, name: `${person.firstName} ${person.lastName}` }))
+    ];
+};
+
 const endOf = (appointment: Appointment) => appointment.appointmentEndDateTime
     || new Date(Date.parse(`${appointment.appointmentDateTime.replace(/Z$/, "")}Z`) + (appointment.durationMinutes ?? 60) * 60_000).toISOString().slice(0, 19);
 
