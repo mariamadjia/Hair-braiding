@@ -20,8 +20,8 @@ export function appointmentStatus(item: StatusFields, isPast = false): string {
 type CardFields = StatusFields & { cancelledByCustomer?: boolean; paymentAuthorizationExpiresAt?: string };
 
 /**
- * What a phone card says: normally one thing, the most urgent.
- * When something went wrong but the card still offers Approve or Checkout, it says both.
+ * What an appointment says in the list on a phone: normally one thing, the most urgent.
+ * When something went wrong but the list still offers Approve or Checkout, it says both.
  */
 export function cardStatuses(item: CardFields, { past, canApprove, now = Date.now() }: { past: boolean; canApprove: boolean; now?: number }): { label: string; tone: Tone }[] {
   const problems: { label: string; tone: Tone }[] = [];
@@ -39,5 +39,9 @@ export function cardStatuses(item: CardFields, { past, canApprove, now = Date.no
   if (item.status === "PENDING" && past && !item.approvedAt) return [{ label: "Date has passed", tone: "error" }];
   if (item.cancelledByCustomer) return [{ label: "Cancelled by customer", tone: "neutral" }];
   const status = appointmentStatus(item, past);
-  return [{ label: status === "AWAITING_PAYMENT" ? "Awaiting deposit" : statusLabel(status), tone: statusTone(status) }];
+  return [{ label: status === "AWAITING_PAYMENT" ? "Waiting for deposit" : statusLabel(status), tone: statusTone(status) }];
 }
+
+/** The computer list only speaks up when there is something to know: its Approve and Checkout buttons already say the rest. */
+export const rowStatuses: typeof cardStatuses = (item, options) =>
+  cardStatuses(item, options).filter(({ label }) => !["Ready for checkout", statusLabel("READY_FOR_APPROVAL"), statusLabel("APPROVED")].includes(label));

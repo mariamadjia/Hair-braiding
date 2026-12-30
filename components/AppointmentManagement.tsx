@@ -1,13 +1,13 @@
 "use client";
 
 import { memo, useCallback, useDeferredValue, useEffect, useRef, useState, type ReactNode } from "react";
-import { Calendar, CalendarDays, Check, ChevronDown, CreditCard, Ellipsis, FileText, List, ListFilter, Mail, MessageSquare, Phone, Plus, Search } from "lucide-react";
+import { Calendar, CalendarDays, Check, ChevronDown, Ellipsis, FileText, List, ListFilter, MessageSquare, Phone, Plus, Search } from "lucide-react";
 import {
-    AdminAlert, AdminBadge, AdminButton, AdminCard, AdminDetails, AdminDialog, AdminEmptyState, AdminField, AdminIconButton, AdminLoading, AdminMenu, AdminMenuItem, AdminPage, AdminPageHeader,
+    AdminAlert, AdminButton, AdminCard, AdminDetails, AdminDialog, AdminEmptyState, AdminField, AdminIconButton, AdminLoading, AdminMenu, AdminMenuItem, AdminPage, AdminPageHeader,
     AdminPagination, AdminRefresh, AdminSearch, AdminSegmented, AdminSums, AdminTabs, PaymentBadge, StatusBadge, adminUi
 } from "@/components/admin/AdminUI";
-import { formatCents, formatMoney, formatSalonDateTime, humanize, paymentStatus, plural, updatedAt } from "@/lib/admin-format";
-import { appointmentStatus, cardStatuses, hasNotificationIssue, hasPaymentIssue } from "@/lib/appointment-status";
+import { formatCents, formatMoney, formatSalonDateTime, formatSalonTime, humanize, paymentStatus, plural, updatedAt } from "@/lib/admin-format";
+import { appointmentStatus, cardStatuses, hasNotificationIssue, hasPaymentIssue, rowStatuses } from "@/lib/appointment-status";
 import { usePhone } from "@/lib/use-phone";
 import { cn } from "@/lib/utils";
 import { getAuthToken, removeAuthToken } from "@/lib/utils/auth";
@@ -16,7 +16,7 @@ import { formatServerTime, parseServerTime } from "@/lib/server-time";
 import CalendarView, { CalendarRange } from "./CalendarView";
 import OwnerAppointmentModal from "./OwnerAppointmentModal";
 import ManageAvailabilityPicker, { ManageSlot } from "./ManageAvailabilityPicker";
-import { PhoneAppointmentCard, PhoneCalendar, PhoneDayGroups, StatusLines, dayLabel, dayOf } from "./AppointmentPhone";
+import { PhoneAppointmentCard, PhoneCalendar, PhoneDayGroups, StatusLines, dayLabel, dayOf, shortDay } from "./AppointmentPhone";
 import AppointmentCheckoutDialog from "./AppointmentCheckoutDialog";
 
 type NoShowFee = {
@@ -77,16 +77,16 @@ type DetailFilter = "ALL" | "READY_FOR_APPROVAL" | "AWAITING_PAYMENT" | "CAPTURE
 type SortChoice = "appointment-asc" | "appointment-desc" | "requested-desc" | "payment";
 type ActionKind = "approve" | "deny" | "complete" | "cancel" | "no-show";
 
-const WORKFLOW_VIEWS: { value: WorkflowView; label: string; description: string }[] = [
-    { value: "NEEDS_ACTION", label: "Needs action", description: "New requests and problems that need you." },
-    { value: "UPCOMING", label: "Upcoming", description: "Approved appointments still to come." },
-    { value: "CHECKOUT", label: "Checkout", description: "Visits that have started and are ready for payment." },
-    { value: "HISTORY", label: "History", description: "Everything that is finished, denied or cancelled." }
+const WORKFLOW_VIEWS: { value: WorkflowView; label: string }[] = [
+    { value: "NEEDS_ACTION", label: "Needs action" },
+    { value: "UPCOMING", label: "Upcoming" },
+    { value: "CHECKOUT", label: "Checkout" },
+    { value: "HISTORY", label: "History" }
 ];
 const DETAIL_OPTIONS: Record<WorkflowView, { value: DetailFilter; label: string }[]> = {
     NEEDS_ACTION: [
         { value: "ALL", label: "Everything that needs action" },
-        { value: "AWAITING_PAYMENT", label: "Awaiting deposit" },
+        { value: "AWAITING_PAYMENT", label: "Waiting for deposit" },
         { value: "READY_FOR_APPROVAL", label: "Ready for approval" },
         { value: "CAPTURE_PROCESSING", label: "Taking deposit" },
         { value: "PAYMENT_ISSUE", label: "Payment or message problem" }
@@ -136,6 +136,8 @@ const servicePrice = (value?: string) => {
 };
 const serviceOf = (appointment: Appointment) => appointment.selectedService || appointment.service?.name || "Service not specified";
 const foundationOf = (appointment: Appointment) => appointment.selectedFoundation && (appointment.selectedFoundation === "KNOTLESS" ? "Knotless" : "Regular");
+
+const textLink = (appointment: Appointment) => `sms:${appointment.customer.phoneNumber.replace(/[^+\d]/g, "")}`;
 
 const ACTION_TEXT: Record<ActionKind, { title: string; confirm: string; note: string }> = {
     approve: { title: "Approve appointment", confirm: "Approve", note: "Note" },
@@ -584,40 +586,32 @@ function AppointmentManagement() {
     };
 
     const appointmentRow = (appointment: Appointment) => {
-        const { past, busy, overdue, openRequest, checkoutReady, hasMenu, name } = factsOf(appointment);
-        const options = [["Size", appointment.selectedSize], ["Length", appointment.selectedLength], ["Foundation", foundationOf(appointment)]].filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`).join(" · ");
+        const { past, busy, checkoutReady, hasMenu, name } = factsOf(appointment);
+        const options = [appointment.selectedSize, appointment.selectedLength, servicePrice(appointment.price)?.replace(/\.00$/, "")].filter(Boolean).join(" · ");
+        const statuses = rowStatuses(appointment, { past, canApprove: canApprove(appointment) });
+        const note = appointment.notes?.trim();
 
-        return <li key={appointment.id} className="grid gap-3 px-4 py-4 sm:px-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-start lg:gap-6">
-            <div className="min-w-0">
-                <h2 className="font-semibold">{name}</h2>
-                <p className="mt-0.5 font-medium">{formatSalonDateTime(appointment.appointmentDateTime)}</p>
-                <p className="mt-0.5 text-soft [overflow-wrap:anywhere]"><a className="hover:underline" href={`mailto:${appointment.customer.email}`}>{appointment.customer.email}</a> · <a className="whitespace-nowrap hover:underline" href={`tel:${appointment.customer.phoneNumber}`}>{appointment.customer.phoneNumber}</a></p>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                    <StatusBadge status={appointmentStatus(appointment, past)} />
-                    {appointment.paymentStatus && <PaymentBadge status={appointment.paymentStatus} />}
-                    {overdue && <AdminBadge tone="error">Date has passed</AdminBadge>}
-                    {appointment.cancelledByCustomer ? <AdminBadge>Cancelled by customer</AdminBadge> : appointment.rescheduledFromDateTime && <AdminBadge>Rescheduled</AdminBadge>}
+        return <li key={appointment.id} className="@container">
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] items-center gap-x-6 gap-y-3 px-5 py-[1.125rem] @min-[52rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_19rem]">
+                <div className="min-w-0 self-start">
+                    <h2 className="text-base font-semibold leading-[1.375rem] [overflow-wrap:anywhere]">{name}</h2>
+                    <p className="mt-0.5 text-soft">{shortDay(dayOf(appointment), today)} · {formatSalonTime(appointment.appointmentDateTime)}</p>
+                    {statuses.length > 0 && <div className="mt-1.5 space-y-1"><StatusLines statuses={statuses} /></div>}
                 </div>
-            </div>
-            <div className="min-w-0">
-                <p className="font-medium">{serviceOf(appointment)}</p>
-                {options && <p className="text-soft">{options}</p>}
-                {servicePrice(appointment.price) && <p className="tabular-nums">{servicePrice(appointment.price)}</p>}
-                {paymentNotes(appointment)}
-                {appointment.rescheduledFromDateTime && <p className="admin-meta mt-1">Moved from {formatSalonDateTime(appointment.rescheduledFromDateTime)}</p>}
-                {appointment.cancelledByCustomer && appointment.customerCancellationReason && <p className="admin-meta mt-1">Reason: {appointment.customerCancellationReason}</p>}
-                <p className="admin-meta mt-1">Requested {formatServerTime(appointment.createdAt)}</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 lg:justify-end">
-                {openRequest && <AdminButton variant="primary" disabled={!canApprove(appointment) || busy}
-                    title={overdue ? "The date has passed, so this can no longer be approved" : !canApprove(appointment) ? "The deposit must be on hold first" : undefined}
-                    onClick={() => start("approve", appointment)}><Check />Approve</AdminButton>}
-                {checkoutReady && <AdminButton variant="primary" onClick={() => setCheckoutAppointment(appointment)}><CreditCard />Checkout</AdminButton>}
-                {hasNotificationIssue(appointment) && <AdminButton loading={busy} onClick={() => void retryNotification(appointment)}>{!busy && <Mail />}Resend message</AdminButton>}
-                <AdminButton aria-label={`Details for ${name}`} onClick={() => setSelectedAppointment(appointment)}>Details</AdminButton>
-                {hasMenu && <AdminMenu label={`More actions for ${name}`}>
-                    {moreActions(appointment)}
-                </AdminMenu>}
+                <div className="min-w-0 self-start">
+                    <p className="font-medium leading-[1.375rem]">{serviceOf(appointment)}</p>
+                    {options && <p className="mt-0.5 text-soft">{options}</p>}
+                    {note && <div className="admin-note mt-1.5"><MessageSquare aria-hidden="true" /><p className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]"><span className="sr-only">Note: </span>{note}</p></div>}
+                </div>
+                <div className="col-span-2 flex flex-wrap items-center justify-end gap-2 @min-[52rem]:col-span-1">
+                    {canApprove(appointment) && <AdminButton variant="primary" disabled={busy} onClick={() => start("approve", appointment)}>Approve</AdminButton>}
+                    {checkoutReady && <AdminButton variant="primary" onClick={() => setCheckoutAppointment(appointment)}>Checkout</AdminButton>}
+                    {hasNotificationIssue(appointment) && <AdminButton loading={busy} onClick={() => void retryNotification(appointment)}>Resend message</AdminButton>}
+                    <AdminButton aria-label={`Details for ${name}`} onClick={() => setSelectedAppointment(appointment)}>Details</AdminButton>
+                    {hasMenu ? <AdminMenu ghost label={`More actions for ${name}`}>
+                        {moreActions(appointment)}
+                    </AdminMenu> : <span aria-hidden="true" className="w-10" />}
+                </div>
             </div>
         </li>;
     };
@@ -662,7 +656,7 @@ function AppointmentManagement() {
                 <AdminTabs label="Appointment groups" className="admin-tabs-fit mt-1" value={workflow} onChange={changeWorkflow} tabs={WORKFLOW_VIEWS.map(item => ({ value: item.value, label: item.value === "NEEDS_ACTION" ? "Action" : item.label, count: item.value === "HISTORY" ? undefined : workflowCounts[item.value] ?? 0 }))} />
                 {detail !== "ALL" && <p className="mt-1 flex items-center justify-between gap-3 text-soft"><span>Only showing: {DETAIL_OPTIONS[workflow].find(item => item.value === detail)?.label}</span><button type="button" className="admin-text-action shrink-0" onClick={() => { setDetail("ALL"); setPage(0); }}>Show all</button></p>}
             </div> : <>
-                <AdminPageHeader title="Appointments" description="Review requests, take payments and manage upcoming visits." meta={updatedAt(lastUpdated)} actions={<>
+                <AdminPageHeader title="Appointments" meta={updatedAt(lastUpdated)} actions={<>
                     <AdminSegmented label="Show as" value={viewMode} onChange={setViewMode} options={[{ value: "list", label: "List", icon: <List /> }, { value: "calendar", label: "Calendar", icon: <CalendarDays /> }]} />
                     <AdminRefresh loading={loading || calendarLoading} onClick={() => void refreshCurrentView()} />
                     <AdminButton variant="primary" onClick={() => setCreateOpen(true)}><Plus />New appointment</AdminButton>
@@ -676,7 +670,6 @@ function AppointmentManagement() {
                         {detailSelect}
                         {viewMode === "list" && sortSelect}
                     </div>
-                    <p className="admin-meta mt-2">{WORKFLOW_VIEWS.find(item => item.value === workflow)?.description}</p>
                 </div>
             </>}
 
@@ -747,9 +740,9 @@ function AppointmentManagement() {
             {selectedAppointment && <AppointmentDialog appointment={selectedAppointment} status={appointmentStatus(selectedAppointment, isPast(selectedAppointment))} onClose={closeDetails}
                 onApprove={canApprove(selectedAppointment) ? () => { setSelectedAppointment(null); start("approve", selectedAppointment); } : undefined}
                 onDeny={selectedAppointment.status === "PENDING" && !selectedAppointment.approvedAt ? () => { setSelectedAppointment(null); start("deny", selectedAppointment); } : undefined}
+                paymentNotes={paymentNotes(selectedAppointment)}
                 phone={phone ? {
                     statuses: <StatusLines statuses={phoneStatuses(selectedAppointment)} />,
-                    paymentNotes: paymentNotes(selectedAppointment),
                     // Every action opens its own window or shows its result on the page, so the details close first.
                     footer: (mainAction(selectedAppointment) || factsOf(selectedAppointment).hasMenu) && <div className="flex gap-2">
                         <div className="flex flex-1" onClick={event => { if ((event.target as HTMLElement).closest("button")) closeDetails(); }}>{mainAction(selectedAppointment, true) ?? <AdminButton className="flex-1" onClick={closeDetails}>Close</AdminButton>}</div>
@@ -821,10 +814,10 @@ function AppointmentManagement() {
 
 const SheetFold = ({ title, children }: { title: string; children: ReactNode }) => <details className="admin-sheet-fold"><summary>{title}<ChevronDown className="size-4 text-faint" aria-hidden="true" /></summary><div>{children}</div></details>;
 
-function AppointmentDialog({ appointment, status, onClose, onApprove, onDeny, phone }: {
-    appointment: Appointment; status: string; onClose: () => void; onApprove?: () => void; onDeny?: () => void;
+function AppointmentDialog({ appointment, status, paymentNotes, onClose, onApprove, onDeny, phone }: {
+    appointment: Appointment; status: string; paymentNotes: ReactNode; onClose: () => void; onApprove?: () => void; onDeny?: () => void;
     /** Given on phones, where the details open from the bottom and hold the actions. */
-    phone?: { statuses: ReactNode; paymentNotes: ReactNode; footer: ReactNode };
+    phone?: { statuses: ReactNode; footer: ReactNode };
 }) {
     const [events, setEvents] = useState<{ id: number; eventType: string; appointmentStatus: string; paymentStatus?: string; actorName?: string; reason?: string; createdAt: string }[]>([]);
     const [eventsLoading, setEventsLoading] = useState(true);
@@ -900,6 +893,14 @@ function AppointmentDialog({ appointment, status, onClose, onApprove, onDeny, ph
         ["Changes made online", `${appointment.selfServiceChangeCount ?? 0} of 1`],
         ...(appointment.lastSelfServiceChangeAt ? [["Last online change", formatSalonDateTime(appointment.lastSelfServiceChangeAt)] as [string, string]] : [])
     ];
+    // A note on an appointment the salon created was typed by the salon, so there is no one to reply to.
+    const fromCustomer = appointment.bookingSource !== "OWNER";
+    // Phones have a Text button right above the notes.
+    const canReply = !phone && fromCustomer && Boolean(customer.phoneNumber);
+    const notes = ([[fromCustomer ? "Customer’s note" : "Note", appointment.notes, canReply], ["Salon note", appointment.adminNotes, false]] as const).map(([label, text, reply]) => text?.trim() && <div key={label} className="rounded-md bg-fill px-3 py-2.5">
+        <p className="admin-meta">{label}</p><p className="mt-0.5 whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</p>
+        {reply && <a href={textLink(appointment)} aria-label={`Reply to ${customer.firstName} ${customer.lastName} by text`} className="admin-text-action">Reply</a>}
+    </div>);
     const changes = <>
         {appointment.rescheduledFromDateTime && <AdminAlert>Moved from {formatSalonDateTime(appointment.rescheduledFromDateTime)}.</AdminAlert>}
         {appointment.cancelledByCustomer && <AdminAlert tone="neutral">Cancelled by the customer. Reason: {appointment.customerCancellationReason || "none given"}</AdminAlert>}
@@ -923,13 +924,13 @@ function AppointmentDialog({ appointment, status, onClose, onApprove, onDeny, ph
         ];
         return <AdminDialog size="md" title={`${customer.firstName} ${customer.lastName}`} description={formatSalonDateTime(appointment.appointmentDateTime)} onClose={onClose} footer={phone.footer || undefined}>
             <div className="space-y-1">{phone.statuses}</div>
-            {phone.paymentNotes}
+            {paymentNotes}
             <div className="mt-3 grid grid-cols-2 gap-2">
                 <a href={`tel:${customer.phoneNumber}`} className={adminUi.secondaryButton}><Phone aria-hidden="true" />Call</a>
-                <a href={`sms:${customer.phoneNumber.replace(/[^+\d]/g, "")}`} className={adminUi.secondaryButton}><MessageSquare aria-hidden="true" />Text</a>
+                <a href={textLink(appointment)} className={adminUi.secondaryButton}><MessageSquare aria-hidden="true" />Text</a>
             </div>
             <div className="mt-3 space-y-2">
-                {([["Customer’s note", appointment.notes], ["Salon note", appointment.adminNotes]] as const).map(([label, text]) => text?.trim() && <div key={label} className="rounded-md bg-fill px-3 py-2.5"><p className="admin-meta">{label}</p><p className="mt-0.5 whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</p></div>)}
+                {notes}
                 {changes}
             </div>
             <dl className="mt-1 divide-y divide-line">{rows.map(([label, value]) => value && <div key={label} className="flex justify-between gap-4 py-2.5"><dt className="shrink-0 text-soft">{label}</dt><dd className="min-w-0 text-right font-medium [overflow-wrap:anywhere]">{value}</dd></div>)}</dl>
@@ -950,6 +951,7 @@ function AppointmentDialog({ appointment, status, onClose, onApprove, onDeny, ph
             {appointment.paymentStatus && <PaymentBadge status={appointment.paymentStatus} />}
             <span className="admin-meta ml-auto">Appointment {appointment.id}</span>
         </div>
+        {(appointment.notes?.trim() || appointment.adminNotes?.trim()) && <div className="space-y-2">{notes}</div>}
         {changes}
 
         <section>
@@ -962,15 +964,15 @@ function AppointmentDialog({ appointment, status, onClose, onApprove, onDeny, ph
                 ["Foundation", foundationOf(appointment) || "—"],
                 ["Hair texture", appointment.selectedTexture || "—"],
                 ["Price", servicePrice(appointment.price) || "—"],
-                ["Deposit", appointment.depositAmount != null ? formatCents(Number(appointment.depositAmount)) : "—"]
+                ["Deposit", appointment.depositAmount != null ? formatCents(Number(appointment.depositAmount)) : "—"],
+                ["Requested", formatServerTime(appointment.createdAt)]
             ]} />
+            {paymentNotes}
         </section>
 
         <section className={section}>
             <h3 className="admin-subtitle">Customer</h3>
             <AdminDetails className="mt-3" items={contact} />
-            {appointment.notes && <div className="mt-4"><p className="admin-meta">Customer’s note</p><p className="mt-0.5 whitespace-pre-wrap">{appointment.notes}</p></div>}
-            {appointment.adminNotes && <div className="mt-4"><p className="admin-meta">Salon note</p><p className="mt-0.5 whitespace-pre-wrap">{appointment.adminNotes}</p></div>}
         </section>
 
         <section className={section}>

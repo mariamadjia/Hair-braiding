@@ -130,7 +130,7 @@ export function AdminIconButton({ label, ghost = false, danger = false, size = "
 export const AdminRefresh = ({ loading, onClick }: { loading: boolean; onClick: () => void }) => <AdminButton onClick={onClick} disabled={loading}><RefreshCw className={loading ? "animate-spin" : undefined} aria-hidden="true" />Refresh</AdminButton>;
 
 /** The three-dot menu, or a named button when `text` is given. Its children are AdminMenuItem buttons. */
-export function AdminMenu({ label, text, disabled, children }: { label: string; text?: string; disabled?: boolean; children: ReactNode }) {
+export function AdminMenu({ label, text, ghost, disabled, children }: { label: string; text?: string; ghost?: boolean; disabled?: boolean; children: ReactNode }) {
   const [place, setPlace] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -156,7 +156,7 @@ export function AdminMenu({ label, text, disabled, children }: { label: string; 
   const trigger = { disabled, "aria-haspopup": "menu", "aria-expanded": Boolean(place), onClick: toggle } as const;
   return (
     <div ref={root} className={cn("relative", place && "z-30")}>
-      {text ? <AdminButton type="button" title={label} {...trigger}>{text}<ChevronDown /></AdminButton> : <AdminIconButton label={label} {...trigger}><EllipsisVertical /></AdminIconButton>}
+      {text ? <AdminButton type="button" title={label} {...trigger}>{text}<ChevronDown /></AdminButton> : <AdminIconButton label={label} ghost={ghost} {...trigger}><EllipsisVertical /></AdminIconButton>}
       {place && <div role="menu" aria-label={label} onClick={() => setPlace(null)} className={cn("admin-menu absolute w-60", place)}>{children}</div>}
     </div>
   );

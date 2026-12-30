@@ -18,6 +18,7 @@
   --admin-brand-hover: #d9d9d9;
   --admin-on-brand: #191919;
   /* The main button on a page, such as Approve or Save. */
+  --admin-note: #6b4420;
   --admin-action: #ddefe3;
   --admin-action-hover: #cbe5d4;
   --admin-on-action: #14532d;
@@ -62,6 +63,7 @@
   --admin-brand: #3d3d3d;
   --admin-brand-hover: #4a4a4a;
   --admin-on-brand: #f5f5f5;
+  --admin-note: #e0bd93;
   --admin-action: #234a33;
   --admin-action-hover: #2c5b3f;
   --admin-on-action: #d6f0df;
@@ -219,6 +221,10 @@
   .admin-empty-state > div { margin-top: 1rem; display: flex; justify-content: center; }
   .admin-loading { display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 3rem 1.25rem; color: var(--admin-soft); }
   .admin-toast { position: fixed; z-index: 130; right: 1rem; bottom: 1rem; left: 1rem; box-shadow: var(--admin-shadow-pop); }
+
+  /* The customer's note in the appointment list. */
+  .admin-note { display: flex; align-items: flex-start; gap: 0.4375rem; font-weight: 500; color: var(--admin-note); }
+  .admin-note > svg { width: 0.9375rem; height: 0.9375rem; flex-shrink: 0; margin-top: 0.1875rem; }
 
   /* One status as a colored dot and words, for small cards. */
   .admin-status { display: flex; align-items: center; gap: 0.4375rem; font-size: 0.8125rem; line-height: 1.125rem; font-weight: 500; color: var(--admin-soft); }

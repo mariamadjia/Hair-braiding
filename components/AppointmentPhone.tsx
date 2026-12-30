@@ -16,11 +16,13 @@ const addDays = (day: string, count: number) => new Date(parseDay(day).getTime()
 const showDay = (day: string, options: Intl.DateTimeFormatOptions) => parseDay(day).toLocaleDateString("en-US", { ...options, timeZone: "UTC" });
 export const dayOf = (appointment: Appointment) => appointment.appointmentDateTime.slice(0, 10);
 
-/** "Tomorrow, Wed, Dec 30". The year is added for days far from today. */
+const daysAway = (day: string, today: string) => Math.round((parseDay(day).getTime() - parseDay(today).getTime()) / DAY);
+/** "Wed, Dec 30". The year is added for days far from today. */
+export const shortDay = (day: string, today: string) => showDay(day, { weekday: "short", month: "short", day: "numeric", ...(Math.abs(daysAway(day, today)) > 180 ? { year: "numeric" } : {}) });
+/** "Tomorrow, Wed, Dec 30" */
 export const dayLabel = (day: string, today: string) => {
-    const away = Math.round((parseDay(day).getTime() - parseDay(today).getTime()) / DAY);
-    const near = { "-1": "Yesterday, ", "0": "Today, ", "1": "Tomorrow, " }[String(away)] ?? "";
-    return near + showDay(day, { weekday: "short", month: "short", day: "numeric", ...(Math.abs(away) > 180 ? { year: "numeric" } : {}) });
+    const near = { "-1": "Yesterday, ", "0": "Today, ", "1": "Tomorrow, " }[String(daysAway(day, today))] ?? "";
+    return near + shortDay(day, today);
 };
 
 export const StatusLines = ({ statuses }: { statuses: { label: string; tone: Tone }[] }) => <>{statuses.map(({ label, tone }) => <span key={label} className={cn("admin-status", tone !== "neutral" && `admin-status-${tone}`)}>{label}</span>)}</>;
