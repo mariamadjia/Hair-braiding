@@ -2,8 +2,8 @@
 
 import { memo, useCallback, useEffect, useState } from "react";
 import { ChevronRight, ListFilter, Users } from "lucide-react";
-import { AdminButton, AdminCard, AdminDialog, AdminEmptyState, AdminField, AdminIconButton, AdminLoadError, AdminLoading, AdminPage, AdminPageHeader, AdminPagination, AdminRefresh, AdminSearch, adminUi } from "@/components/admin/AdminUI";
-import { formatMoney, formatSalonTime, plural, salonToday, smsLink, updatedAt } from "@/lib/admin-format";
+import { AdminButton, AdminCard, AdminDialog, AdminEmptyState, AdminField, AdminIconButton, AdminLoadError, AdminLoading, AdminPage, AdminPageHeader, AdminPagination, AdminRefresh, AdminSearch } from "@/components/admin/AdminUI";
+import { formatMoney, formatSalonTime, plural, salonToday, updatedAt } from "@/lib/admin-format";
 import { API_BASE_URL } from "@/lib/config/api";
 import { usePhone } from "@/lib/use-phone";
 import { cn } from "@/lib/utils";
@@ -79,15 +79,12 @@ function CustomerTable({ onViewDetails, state, onStateChange }: Props) {
                     <h2 className="text-base font-semibold leading-[1.375rem] [overflow-wrap:anywhere]">{name}</h2>
                     <a href={`tel:${customer.phoneNumber}`} className="block w-fit whitespace-nowrap text-soft hover:underline">{customer.phoneNumber}</a>
                 </div>
-                <div className="min-w-0">{next(customer) ? <><p className="font-medium">{next(customer)}</p><p className="text-soft">Next appointment</p></> : <p className="text-soft">Nothing booked</p>}</div>
+                <div className="min-w-0">{next(customer) ? <><p className="font-medium">{next(customer)}</p><p className="text-soft">Next appointment</p></> : <p className="text-soft">No upcoming appointment</p>}</div>
                 <div className="min-w-0">
                     <p className={customer.completedVisits ? "font-medium" : "text-soft"}>{visits(customer)}</p>
                     {(sortedBy(customer) || customer.lastAppointmentDate) && <p className="text-soft">{sortedBy(customer) ?? `Last visit: ${day(customer.lastAppointmentDate!)}`}</p>}
                 </div>
-                <div className="flex justify-end gap-2">
-                    {customer.phoneNumber && <a href={smsLink(customer.phoneNumber)} aria-label={`Text ${name}`} className={adminUi.secondaryButton}>Text</a>}
-                    <AdminButton aria-label={`Details for ${name}`} onClick={() => onViewDetails(customer.id)}>Details</AdminButton>
-                </div>
+                <AdminButton aria-label={`Details for ${name}`} onClick={() => onViewDetails(customer.id)} className="justify-self-end">Details</AdminButton>
             </div>
         </li>;
     };
@@ -95,7 +92,7 @@ function CustomerTable({ onViewDetails, state, onStateChange }: Props) {
         <button type="button" onClick={() => onViewDetails(customer.id)} className="admin-tap-card-open">
             <span className="flex items-center justify-between gap-3 text-base font-semibold"><span className="min-w-0 truncate">{customer.firstName} {customer.lastName}</span><ChevronRight className="size-[1.125rem] shrink-0 text-faint" aria-hidden="true" /></span>
             <span className="block text-soft">{[visits(customer), sortedBy(customer)].filter(Boolean).join(" · ")}</span>
-            {next(customer) ? <span className="block font-medium">Next: {next(customer)}</span> : <span className="block text-soft">Nothing booked</span>}
+            {next(customer) ? <span className="block font-medium">Next: {next(customer)}</span> : <span className="block text-soft">No upcoming appointment</span>}
         </button>
     </article>;
 

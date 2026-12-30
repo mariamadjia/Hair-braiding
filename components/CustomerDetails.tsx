@@ -1,8 +1,8 @@
 "use client";
 
 import { memo, useCallback, useEffect, useState } from "react";
-import { Calendar, Clock, DollarSign, Mail, MessageSquare, Phone } from "lucide-react";
-import { AdminDialog, AdminEmptyState, AdminLine, AdminLoadError, AdminLoading, AdminPagination, StatusBadge, adminUi } from "@/components/admin/AdminUI";
+import { Calendar, Clock, DollarSign, Phone } from "lucide-react";
+import { AdminDialog, AdminEmptyState, AdminLine, AdminLoadError, AdminLoading, AdminPagination, StatusBadge } from "@/components/admin/AdminUI";
 import { formatMoney, formatSalonTime, paymentStatus, plural, salonToday, smsLink } from "@/lib/admin-format";
 import { API_BASE_URL } from "@/lib/config/api";
 import { usePhone } from "@/lib/use-phone";
@@ -69,14 +69,8 @@ function CustomerDetails({ customerId, onClose }: { customerId: number; onClose:
 
     return <AdminDialog drawer={!phone} size="md" title={`${customer.firstName} ${customer.lastName}`} onClose={onClose}>
         {error && <div className="mb-3"><AdminLoadError onRetry={() => void fetchDetails()}>These details may be out of date. {error}</AdminLoadError></div>}
-        <div className="mb-2 flex gap-2 *:flex-1">
-            {customer.phoneNumber && <><a href={`tel:${customer.phoneNumber}`} className={adminUi.secondaryButton}><Phone aria-hidden="true" />Call</a>
-            <a href={smsLink(customer.phoneNumber)} className={adminUi.secondaryButton}><MessageSquare aria-hidden="true" />Text</a></>}
-            {customer.email && <a href={`mailto:${customer.email}`} className={adminUi.secondaryButton}><Mail aria-hidden="true" />Email</a>}
-        </div>
-
         <AdminLine icon={<Calendar className="text-soft" aria-hidden="true" />}>
-            {customer.nextAppointmentDate ? <p className="font-medium">Next: {when(customer.nextAppointmentDate)}</p> : <p className="text-soft">Nothing booked</p>}
+            {customer.nextAppointmentDate ? <p className="font-medium">Next: {when(customer.nextAppointmentDate)}</p> : <p className="text-soft">No upcoming appointment</p>}
             {customer.upcomingAppointments > 1 && <p className="text-soft">{customer.upcomingAppointments} upcoming appointments</p>}
         </AdminLine>
         <AdminLine icon={<Clock className="text-soft" aria-hidden="true" />}>
@@ -88,8 +82,11 @@ function CustomerDetails({ customerId, onClose }: { customerId: number; onClose:
             {customer.totalSpent > 0 && <p className="text-soft">{money(customer.averageAppointmentValue)} on average</p>}
         </AdminLine>
         <AdminLine icon={<Phone className="text-soft" aria-hidden="true" />}>
-            <p className="font-medium">{customer.phoneNumber || "No phone number"}</p>
-            {customer.email && <p className="text-soft">{customer.email}</p>}
+            {customer.phoneNumber ? <p className="font-medium">
+                <a href={`tel:${customer.phoneNumber}`} className="inline-block hover:underline max-sm:-my-3 max-sm:py-3">{customer.phoneNumber}</a>
+                <a href={smsLink(customer.phoneNumber)} aria-label={`Text ${customer.firstName} ${customer.lastName}`} className="admin-text-action -my-1.5 ml-2.5 text-sm font-normal max-sm:-my-3">Text</a>
+            </p> : <p className="font-medium">No phone number</p>}
+            {customer.email && <p className="text-soft"><a href={`mailto:${customer.email}`} className="inline-block hover:underline max-sm:-mb-3 max-sm:pb-3 max-sm:pt-1.5">{customer.email}</a></p>}
         </AdminLine>
 
         <section className="mt-2 border-t border-line pt-4">
