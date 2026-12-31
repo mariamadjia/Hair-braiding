@@ -137,7 +137,7 @@ export default function ReviewSpotlight() {
         >
           {reviews.map((review) => (
             <li key={review.name} className="flex w-full flex-none snap-start snap-always px-1 md:w-1/2 md:px-5 lg:w-1/3">
-              <figure className="flex w-full flex-col border-t border-[#CFC9C5] pb-2 pt-6 md:pt-8">
+              <figure className="flex w-full flex-col pb-2">
                 <span role="img" aria-label="5 out of 5 stars" className="text-[16px] tracking-[0.12em] text-[#6B4433]">
                   ★★★★★
                 </span>
