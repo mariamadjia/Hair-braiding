@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowLeft, ArrowRight } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 // The salon's own listing on Google Maps.
@@ -10,40 +11,36 @@ const allReviewsUrl = `https://search.google.com/local/reviews?placeid=${PLACE_I
 const reviewUrl = (reviewerId: string) =>
   `https://www.google.com/maps/contrib/${reviewerId}/place/${PLACE_ID}?hl=en`;
 
+// Each quote is a word-for-word excerpt; the Google link opens the full review.
 const reviews = [
   {
     quote:
-      "Excellent service... very easy to book and very helpful with the style I wanted. This was my second visit. The first time I was able to pull my braids up the same day-- no pain, not too tight. This time I got crochet boho braids. I’m very pleased with both and will be back",
-    name: "Kim Ervin",
-    source: "Google Review",
-    reviewerId: "115070349485538825094",
-  },
-  {
-    quote:
-      "First time here and I was impressed! Professional and kind from start to finish. They had me in and out in just 3 hours!! I’ve never had knotless braids done that quickly. My hair turned out great, the price was reasonable, and the hair was included. I’ll definitely be back and will update my review after future visits!",
-    name: "Ruta SD",
-    source: "Google Review",
-    reviewerId: "104076181694074372514",
-  },
-  {
-    quote:
-      "Had a wonderful experience getting my hair braided today. Got knotless braids. I am tender headed but even with two people braiding they never pulled or braided too tight. The. style was exactly what I wanted. I am so pleased.",
+      "I am tender headed but even with two people braiding they never pulled or braided too tight.",
     name: "Jowanna Tillman",
-    source: "Google Review",
     reviewerId: "115077777759240822689",
   },
   {
     quote:
-      "Miriam and her staff are the sweetest, most talented braiders. From beginning to end, the process was smooth, the salon was clean, and service was prompt and professional. I’m very happy and will definitely be back!!! Thank you!!!",
+      "They had me in and out in just 3 hours!! I’ve never had knotless braids done that quickly.",
+    name: "Ruta SD",
+    reviewerId: "104076181694074372514",
+  },
+  {
+    quote:
+      "Excellent service... very easy to book and very helpful with the style I wanted.",
+    name: "Kim Ervin",
+    reviewerId: "115070349485538825094",
+  },
+  {
+    quote:
+      "Miriam and her staff are the sweetest, most talented braiders.",
     name: "Jess Conrad",
-    source: "Google Review",
     reviewerId: "106924192576058337013",
   },
   {
     quote:
-      "I have been going to AH braiding for the last 2 years and can honestly say they are the best! Miriam and her team are very professional and create any braided style to perfection. As per pictures bellow, I have gone so long as to keep my braids in for (3 months) and they still looked great!",
+      "I have been going to AH braiding for the last 2 years and can honestly say they are the best!",
     name: "Zelnita Williams",
-    source: "Google Review",
     reviewerId: "106334529932890913163",
   },
 ];
@@ -53,36 +50,53 @@ const arrowButton =
 
 export default function ReviewSpotlight() {
   const trackRef = useRef<HTMLUListElement>(null);
-  const [atStart, setAtStart] = useState(true);
+  const [current, setCurrent] = useState(0);
+
   const [atEnd, setAtEnd] = useState(false);
 
-  const updateArrows = () => {
+  // One review shows on phones, two on tablets and three on desktop, all of equal width.
+  const slideWidth = (track: HTMLUListElement) =>
+    track.firstElementChild?.getBoundingClientRect().width ?? 0;
+
+  const updatePosition = () => {
     const track = trackRef.current;
     if (!track) return;
-    setAtStart(track.scrollLeft <= 2);
+    const width = slideWidth(track);
+    if (!width) return;
+    setCurrent(Math.round(track.scrollLeft / width));
     setAtEnd(track.scrollLeft + track.clientWidth >= track.scrollWidth - 2);
   };
 
   useEffect(() => {
-    updateArrows();
-    window.addEventListener("resize", updateArrows);
-    return () => window.removeEventListener("resize", updateArrows);
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    return () => window.removeEventListener("resize", updatePosition);
   }, []);
 
   const move = (direction: 1 | -1) => {
     const track = trackRef.current;
     if (!track) return;
-    const [first, second] = Array.from(track.children) as HTMLElement[];
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    track.scrollBy({
-      left: direction * (second.offsetLeft - first.offsetLeft),
+    track.scrollTo({
+      left: (current + direction) * slideWidth(track),
       behavior: reduceMotion ? "auto" : "smooth",
     });
   };
 
+  const previousButton = (
+    <button type="button" onClick={() => move(-1)} disabled={current === 0} aria-label="Previous review" className={arrowButton}>
+      <ArrowLeft size={20} strokeWidth={1.5} aria-hidden="true" />
+    </button>
+  );
+  const nextButton = (
+    <button type="button" onClick={() => move(1)} disabled={atEnd} aria-label="Next review" className={arrowButton}>
+      <ArrowRight size={20} strokeWidth={1.5} aria-hidden="true" />
+    </button>
+  );
+
   return (
-    <section aria-labelledby="client-reviews-title" className="bg-white py-12 md:py-20">
-      <div className="flex items-end justify-between gap-6 px-6 md:px-8 lg:px-12">
+    <section aria-labelledby="client-reviews-title" className="bg-white px-6 py-12 md:px-8 md:py-20 lg:px-12">
+      <div className="flex items-end justify-between gap-6">
         <h2
           id="client-reviews-title"
           className="font-[family-name:var(--font-forum)] text-[28px] font-normal uppercase leading-[1.1] tracking-[0.03em] text-neutral-900 md:text-[38px]"
@@ -90,28 +104,24 @@ export default function ReviewSpotlight() {
           What clients say
         </h2>
         <div className="hidden gap-3 md:flex">
-          <button type="button" onClick={() => move(-1)} disabled={atStart} aria-label="Previous reviews" className={arrowButton}>
-            <ArrowLeft size={20} strokeWidth={1.5} aria-hidden="true" />
-          </button>
-          <button type="button" onClick={() => move(1)} disabled={atEnd} aria-label="More reviews" className={arrowButton}>
-            <ArrowRight size={20} strokeWidth={1.5} aria-hidden="true" />
-          </button>
+          {previousButton}
+          {nextButton}
         </div>
       </div>
 
       <ul
         ref={trackRef}
-        onScroll={updateArrows}
-        className="relative mt-6 flex snap-x snap-mandatory scroll-px-6 gap-3 overflow-x-auto px-6 [scrollbar-width:none] md:mt-9 md:scroll-px-8 md:gap-4 md:px-8 lg:scroll-px-12 lg:px-12 [&::-webkit-scrollbar]:hidden"
+        onScroll={updatePosition}
+        className="relative -mx-1 mt-8 flex md:-mx-5 lg:-mx-6 snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] md:mt-14 [&::-webkit-scrollbar]:hidden"
       >
         {reviews.map((review) => (
-          <li key={review.name} className="flex w-[300px] max-w-[82vw] flex-none snap-start md:w-[420px]">
-            <figure className="flex w-full flex-col bg-[#F7F2EE] px-[22px] py-6 md:p-8">
+          <li key={review.name} className="flex w-full flex-none snap-start snap-always px-1 md:w-1/2 md:px-5 lg:w-1/3 lg:px-6">
+            <figure className="flex w-full flex-col border-t border-[#CFC9C5] pb-2 pt-6 md:pt-8">
               <span role="img" aria-label="5 out of 5 stars" className="text-[16px] tracking-[0.12em] text-[#6B4433]">
                 ★★★★★
               </span>
-              <blockquote className="mb-6 mt-3 font-[family-name:var(--font-forum)] text-[18px] font-normal leading-[1.45] tracking-[0.01em] text-neutral-900 md:text-[20px]">
-                {review.quote}
+              <blockquote className="mb-8 mt-4 font-[family-name:var(--font-forum)] text-[28px] font-normal leading-[1.3] tracking-[0.01em] text-neutral-900 md:text-[26px] md:leading-[1.35]">
+                “{review.quote}”
               </blockquote>
               <figcaption className="mt-auto flex flex-wrap items-baseline gap-x-4 gap-y-1 font-[family-name:var(--font-dm-mono)] text-[12px] uppercase tracking-[0.08em] md:text-[13px]">
                 <span className="font-medium text-[#2C1810]">{review.name}</span>
@@ -119,10 +129,10 @@ export default function ReviewSpotlight() {
                   href={reviewUrl(review.reviewerId)}
                   target="_blank"
                   rel="noreferrer"
-                  aria-label={`Read ${review.name}’s review on Google Maps`}
+                  aria-label={`Read ${review.name}’s full Google review`}
                   className="text-[#5F5854] underline underline-offset-4 transition-opacity hover:opacity-65 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2C1810]"
                 >
-                  {review.source}
+                  Google Review
                 </a>
               </figcaption>
             </figure>
@@ -130,7 +140,21 @@ export default function ReviewSpotlight() {
         ))}
       </ul>
 
-      <div className="mt-9 px-6 text-center md:mt-12">
+      <div className="mt-6 flex items-center justify-between md:hidden">
+        {previousButton}
+        <span className="font-[family-name:var(--font-dm-mono)] text-[12px] tracking-[0.08em] text-[#5F5854]">
+          {current + 1} / {reviews.length}
+        </span>
+        {nextButton}
+      </div>
+
+      <div className="mt-10 flex flex-col items-center gap-7 md:mt-14">
+        <Link
+          href="/services"
+          className="inline-flex min-h-[52px] items-center justify-center bg-[#2C1810] px-[30px] font-[family-name:var(--font-dm-mono)] text-[13px] font-medium uppercase tracking-[0.08em] text-white transition-colors hover:bg-[#4A2C24] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2C1810]"
+        >
+          Book an appointment
+        </Link>
         <a
           href={allReviewsUrl}
           target="_blank"
