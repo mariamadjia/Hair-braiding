@@ -230,15 +230,15 @@ export default function CategoryPageClient({ category }: { category: BookingCate
         <>
             <Navbar />
             <main className="capitals min-h-[calc(100dvh-62px)] bg-white font-[family-name:var(--font-figtree)] text-[#2A2523] lining-nums">
-                <header className="px-4 pb-3.5 pt-1.5 text-center sm:px-8 sm:pb-8 sm:pt-6">
+                <header className="px-4 pb-3.5 pt-1.5 text-center sm:px-8 sm:pb-8 sm:pt-6 pointer-wide:!pb-6 pointer-wide:!pt-3">
                     <Link href="/services" className={`${focus} cap-link inline-flex min-h-11 items-center gap-1 font-semibold text-[#2A2523] hover:text-[#5F5854]`}>
                         <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                         All services
                     </Link>
-                    <h1 className={`${serif} cap-title text-[38px] leading-[1.05] sm:mt-1.5 sm:text-[52px] lg:text-[64px]`}>{serviceName(category.name)}</h1>
-                    <p className="cap-text mt-1 text-base text-[#5F5854] sm:mt-3 sm:text-[19px]">
+                    <h1 className={`${serif} cap-title text-[38px] leading-[1.05] sm:mt-1.5 sm:text-[52px] lg:text-[64px] pointer-wide:!mt-0 pointer-wide:!text-[48px]`}>{serviceName(category.name)}</h1>
+                    <p className="cap-text mt-1 text-base text-[#5F5854] sm:mt-3 sm:text-[19px] pointer-wide:!mt-2">
                         <span className={hasSubcategories ? "pointer-wide:hidden" : undefined}>Choose your style.</span>
-                        {hasSubcategories && <span className="hidden pointer-wide:inline">Choose a style to see it.</span>}
+                        {hasSubcategories && <span className="hidden pointer-wide:inline">Choose a style to see sizes and prices.</span>}
                     </p>
                 </header>
 

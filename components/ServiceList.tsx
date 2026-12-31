@@ -80,7 +80,6 @@ export default function ServiceList({ services }: { services: ServiceCard[] }) {
       <PhotoPicker
         label="Services"
         testId="service-picker"
-        compact
         items={services.map(({ styles, ...service }) => ({
           ...service,
           count: styles > 0 ? stylesLabel(styles) : null,
