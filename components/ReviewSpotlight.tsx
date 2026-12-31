@@ -50,6 +50,9 @@ const arrowButton =
 
 export default function ReviewSpotlight() {
   const trackRef = useRef<HTMLUListElement>(null);
+  // Where the arrows are heading, so quick clicks add up instead of restarting mid-slide.
+  const targetRef = useRef<number | null>(null);
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [current, setCurrent] = useState(0);
 
   const [atEnd, setAtEnd] = useState(false);
@@ -70,15 +73,32 @@ export default function ReviewSpotlight() {
   useEffect(() => {
     updatePosition();
     window.addEventListener("resize", updatePosition);
-    return () => window.removeEventListener("resize", updatePosition);
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      clearTimeout(settleTimer.current);
+    };
   }, []);
+
+  const handleScroll = () => {
+    updatePosition();
+    clearTimeout(settleTimer.current);
+    settleTimer.current = setTimeout(() => {
+      targetRef.current = null;
+    }, 300);
+  };
 
   const move = (direction: 1 | -1) => {
     const track = trackRef.current;
     if (!track) return;
+    const width = slideWidth(track);
+    if (!width) return;
+    const last = Math.round((track.scrollWidth - track.clientWidth) / width);
+    const from = targetRef.current ?? Math.round(track.scrollLeft / width);
+    const target = Math.min(Math.max(from + direction, 0), last);
+    targetRef.current = target;
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     track.scrollTo({
-      left: (current + direction) * slideWidth(track),
+      left: target * width,
       behavior: reduceMotion ? "auto" : "smooth",
     });
   };
@@ -96,73 +116,75 @@ export default function ReviewSpotlight() {
 
   return (
     <section aria-labelledby="client-reviews-title" className="bg-white px-6 py-12 md:px-8 md:py-20 lg:px-12">
-      <div className="flex items-end justify-between gap-6">
-        <h2
-          id="client-reviews-title"
-          className="font-[family-name:var(--font-forum)] text-[28px] font-normal uppercase leading-[1.1] tracking-[0.03em] text-neutral-900 md:text-[38px]"
+      <div className="mx-auto max-w-[1040px]">
+        <div className="flex items-end justify-between gap-6">
+          <h2
+            id="client-reviews-title"
+            className="font-[family-name:var(--font-forum)] text-[28px] font-normal uppercase leading-[1.1] tracking-[0.03em] text-neutral-900 md:text-[38px]"
+          >
+            What clients say
+          </h2>
+          <div className="hidden gap-3 md:flex">
+            {previousButton}
+            {nextButton}
+          </div>
+        </div>
+
+        <ul
+          ref={trackRef}
+          onScroll={handleScroll}
+          className="relative -mx-1 mt-8 flex md:-mx-5 snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] md:mt-14 [&::-webkit-scrollbar]:hidden"
         >
-          What clients say
-        </h2>
-        <div className="hidden gap-3 md:flex">
+          {reviews.map((review) => (
+            <li key={review.name} className="flex w-full flex-none snap-start snap-always px-1 md:w-1/2 md:px-5 lg:w-1/3">
+              <figure className="flex w-full flex-col border-t border-[#CFC9C5] pb-2 pt-6 md:pt-8">
+                <span role="img" aria-label="5 out of 5 stars" className="text-[16px] tracking-[0.12em] text-[#6B4433]">
+                  ★★★★★
+                </span>
+                <blockquote className="mb-8 mt-4 font-[family-name:var(--font-forum)] text-[28px] font-normal leading-[1.3] tracking-[0.01em] text-neutral-900 md:text-[24px] md:leading-[1.35]">
+                  “{review.quote}”
+                </blockquote>
+                <figcaption className="mt-auto flex flex-wrap items-baseline gap-x-4 gap-y-1 font-[family-name:var(--font-dm-mono)] text-[12px] uppercase tracking-[0.08em] md:text-[13px]">
+                  <span className="font-medium text-[#2C1810]">{review.name}</span>
+                  <a
+                    href={reviewUrl(review.reviewerId)}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`Read ${review.name}’s full Google review`}
+                    className="text-[#5F5854] underline underline-offset-4 transition-opacity hover:opacity-65 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2C1810]"
+                  >
+                    Google Review
+                  </a>
+                </figcaption>
+              </figure>
+            </li>
+          ))}
+        </ul>
+
+        <div className="mt-6 flex items-center justify-between md:hidden">
           {previousButton}
+          <span className="font-[family-name:var(--font-dm-mono)] text-[12px] tracking-[0.08em] text-[#5F5854]">
+            {current + 1} / {reviews.length}
+          </span>
           {nextButton}
         </div>
-      </div>
 
-      <ul
-        ref={trackRef}
-        onScroll={updatePosition}
-        className="relative -mx-1 mt-8 flex md:-mx-5 lg:-mx-6 snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] md:mt-14 [&::-webkit-scrollbar]:hidden"
-      >
-        {reviews.map((review) => (
-          <li key={review.name} className="flex w-full flex-none snap-start snap-always px-1 md:w-1/2 md:px-5 lg:w-1/3 lg:px-6">
-            <figure className="flex w-full flex-col border-t border-[#CFC9C5] pb-2 pt-6 md:pt-8">
-              <span role="img" aria-label="5 out of 5 stars" className="text-[16px] tracking-[0.12em] text-[#6B4433]">
-                ★★★★★
-              </span>
-              <blockquote className="mb-8 mt-4 font-[family-name:var(--font-forum)] text-[28px] font-normal leading-[1.3] tracking-[0.01em] text-neutral-900 md:text-[26px] md:leading-[1.35]">
-                “{review.quote}”
-              </blockquote>
-              <figcaption className="mt-auto flex flex-wrap items-baseline gap-x-4 gap-y-1 font-[family-name:var(--font-dm-mono)] text-[12px] uppercase tracking-[0.08em] md:text-[13px]">
-                <span className="font-medium text-[#2C1810]">{review.name}</span>
-                <a
-                  href={reviewUrl(review.reviewerId)}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={`Read ${review.name}’s full Google review`}
-                  className="text-[#5F5854] underline underline-offset-4 transition-opacity hover:opacity-65 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2C1810]"
-                >
-                  Google Review
-                </a>
-              </figcaption>
-            </figure>
-          </li>
-        ))}
-      </ul>
-
-      <div className="mt-6 flex items-center justify-between md:hidden">
-        {previousButton}
-        <span className="font-[family-name:var(--font-dm-mono)] text-[12px] tracking-[0.08em] text-[#5F5854]">
-          {current + 1} / {reviews.length}
-        </span>
-        {nextButton}
-      </div>
-
-      <div className="mt-10 flex flex-col items-center gap-7 md:mt-14">
-        <Link
-          href="/services"
-          className="inline-flex min-h-[52px] items-center justify-center bg-[#2C1810] px-[30px] font-[family-name:var(--font-dm-mono)] text-[13px] font-medium uppercase tracking-[0.08em] text-white transition-colors hover:bg-[#4A2C24] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2C1810]"
-        >
-          Book an appointment
-        </Link>
-        <a
-          href={allReviewsUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-block border-b border-[#2C1810] pb-1 font-[family-name:var(--font-dm-mono)] text-[13px] font-medium uppercase tracking-[0.08em] text-[#2C1810] transition-opacity hover:opacity-65 focus-visible:outline-2 focus-visible:outline-offset-4"
-        >
-          Read all Google reviews
-        </a>
+        <div className="mt-10 flex flex-col items-center gap-7 md:mt-14">
+          <Link
+            href="/services"
+            className="inline-flex min-h-[52px] items-center justify-center bg-[#2C1810] px-[30px] font-[family-name:var(--font-dm-mono)] text-[13px] font-medium uppercase tracking-[0.08em] text-white transition-colors hover:bg-[#4A2C24] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2C1810]"
+          >
+            Book an appointment
+          </Link>
+          <a
+            href={allReviewsUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-block border-b border-[#2C1810] pb-1 font-[family-name:var(--font-dm-mono)] text-[13px] font-medium uppercase tracking-[0.08em] text-[#2C1810] transition-opacity hover:opacity-65 focus-visible:outline-2 focus-visible:outline-offset-4"
+          >
+            Read all Google reviews
+          </a>
+        </div>
       </div>
     </section>
   );
