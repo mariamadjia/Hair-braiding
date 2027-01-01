@@ -73,6 +73,8 @@ export default function OwnerAppointmentModal({ onClose, onCreated }: { onClose:
 
   const detailsValid = details.firstName.trim() && details.lastName.trim()
     && (!details.email.trim() || details.email.includes("@")) && details.phoneNumber.trim();
+  // The payment link is only in the email, because texts with links are not delivered.
+  const needsEmail = depositRequired && !details.email.trim();
   const serviceValid = Boolean(selectedService && quote);
   const resetServiceOptions = () => { setServiceId(null); setLengthOptionId(null); setTexture(""); setAddOnIds([]); };
   const chooseCategory = (category: Category) => {
@@ -114,7 +116,7 @@ export default function OwnerAppointmentModal({ onClose, onCreated }: { onClose:
     {step > 1 && <AdminButton type="button" disabled={loading} onClick={() => setStep(step - 1)} className="sm:mr-auto">Back</AdminButton>}
     {step === 1 && <><AdminButton type="button" onClick={onClose}>Cancel</AdminButton><AdminButton type="button" variant="primary" disabled={!detailsValid} onClick={() => setStep(2)}>Next: service</AdminButton></>}
     {step === 2 && <AdminButton type="button" variant="primary" disabled={!serviceValid} onClick={() => setStep(3)}>Next: date and time</AdminButton>}
-    {step === 4 && <AdminButton type="button" variant="primary" loading={loading} onClick={() => void submit()}>{depositRequired ? "Create and send payment link" : "Create and send confirmation"}</AdminButton>}
+    {step === 4 && <AdminButton type="button" variant="primary" loading={loading} disabled={needsEmail} onClick={() => void submit()}>{depositRequired ? "Create and send payment link" : "Create and send confirmation"}</AdminButton>}
   </>}>
     <ol aria-hidden="true" className="grid grid-cols-4 gap-2">{steps.map((label, index) => <li key={label} className={cn("border-t-2 pt-1.5 text-xs", step > index ? "border-strong" : "border-line", step === index + 1 ? "font-medium" : "text-faint")}>{label}</li>)}</ol>
     {error && <AdminAlert tone="error" onDismiss={() => setError(null)}>{error}</AdminAlert>}
@@ -125,7 +127,7 @@ export default function OwnerAppointmentModal({ onClose, onCreated }: { onClose:
       <AdminField label="Phone number" required><input required type="tel" {...field("phoneNumber")}/></AdminField>
       <AdminField label="Email" optional><input type="email" {...field("email")}/></AdminField>
       <AdminField label="Notes" optional className="sm:col-span-2"><textarea maxLength={1000} rows={3} {...field("notes")}/></AdminField>
-      <div className="sm:col-span-2"><p className="text-soft">Confirmations and payment links go to the phone and email you enter.</p><RequiredNote/></div>
+      <div className="sm:col-span-2"><p className="text-soft">Confirmations go to the phone and email you enter. The payment link only goes to the email.</p><RequiredNote/></div>
     </div>}
 
     {step === 2 && <>
@@ -153,7 +155,8 @@ export default function OwnerAppointmentModal({ onClose, onCreated }: { onClose:
       <AdminDetails items={[["Customer", `${details.firstName} ${details.lastName}`], ["Date and time", formatSalonDateTime(appointmentDateTime)], ["Service", chosen]]}/>
       <div className="flex items-center justify-between gap-4 border-t border-line pt-5"><div><h3 className="admin-subtitle">Ask for a deposit</h3><p className="text-soft">Uses the deposit set for this service.</p></div><AdminSwitch label="Ask for a deposit" checked={depositRequired} onChange={setDepositRequired}/></div>
       <AdminSums className="rounded-md bg-subtle p-4" rows={[["Service price", money(quote.servicePriceCents)], ["Deposit", depositRequired ? money(quote.depositCents) : "None"]]} total={["Due at the visit", money(depositRequired ? quote.remainingBalanceCents : quote.servicePriceCents)]}/>
-      <p className="text-soft">{depositRequired ? "The customer gets a payment link by email and text. The appointment is confirmed once they pay." : "The appointment is confirmed right away. The customer gets a confirmation by email and text."}</p>
+      <p className="text-soft">{depositRequired ? "The customer gets a payment link by email, and a text telling them to check it. The appointment is confirmed once they pay." : "The appointment is confirmed right away. The customer gets a confirmation by email and text."}</p>
+      {needsEmail && <AdminAlert tone="warning">Add the customer’s email in step 1 so they can get the payment link, or turn off the deposit.</AdminAlert>}
     </div>}
   </AdminDialog>;
 }

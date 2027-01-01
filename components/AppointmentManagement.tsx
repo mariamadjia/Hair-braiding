@@ -379,12 +379,13 @@ function AppointmentManagement() {
     };
 
     const resendOwnerDepositLink = async (appointment: Appointment) => {
+        if (!appointment.customer.email) { setNotice(null); setError("This customer has no email, so the payment link can’t be sent."); return; }
         setActionLoading(appointment.id); setError(null); setNotice(null);
         try {
             await readResponse(await fetch(`${API_BASE_URL}/api/admin/appointments/${appointment.id}/deposit-link/resend`, {
                 method: "POST", headers: authHeaders(), credentials: "include"
             }));
-            setNotice("Deposit link sent again by email and text.");
+            setNotice("Deposit link sent again by email.");
             await refreshCurrentView();
         } catch (reason) { setError(reason instanceof Error ? reason.message : "That did not work. Try again."); }
         finally { setActionLoading(null); }
