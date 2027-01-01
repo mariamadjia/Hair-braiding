@@ -208,6 +208,8 @@ export default function NotificationAdmin() {
     setSelectedMessageId(group.messages[0]?.id ?? null);
   };
 
+  // "Sent" only means the texting service accepted it; the phone company confirms later. Emails are never confirmed.
+  const shownStatus = (item: Notification) => item.channel === "SMS" && item.status === "SENT" ? "UNCONFIRMED" : item.status;
   const messageType = (item: Notification) => item.channel === "EMAIL" ? "Email" : "Text";
   const filtered = Boolean(query) || status !== "ALL" || channel !== "ALL";
 
@@ -216,7 +218,7 @@ export default function NotificationAdmin() {
       {error && !selectedCustomer && <AdminLoadError onRetry={() => void load()}>{error}</AdminLoadError>}
       {system && (
         <AdminCard>
-          <AdminCardHeader title="Services" description={system.failedNotifications || system.pendingNotifications ? `${plural(system.failedNotifications, "message")} failed, ${system.pendingNotifications} waiting to be sent` : "Every message has been sent"} actions={<AdminRefresh loading={loading} onClick={() => void load()} />} />
+          <AdminCardHeader title="Services" description={system.failedNotifications || system.pendingNotifications ? `${plural(system.failedNotifications, "message")} failed, ${system.pendingNotifications} waiting to be sent` : "No failed or waiting messages"} actions={<AdminRefresh loading={loading} onClick={() => void load()} />} />
           <ul className="admin-card-body grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-5">
             {services.map(([label, available]) => <li key={label} className="flex items-center justify-between gap-2 lg:block"><p>{label}</p><AdminBadge tone={available ? "success" : "warning"} className="lg:mt-1">{available ? "Working" : "Not available"}</AdminBadge></li>)}
           </ul>
@@ -230,6 +232,7 @@ export default function NotificationAdmin() {
           <option value="PENDING">Pending</option>
           <option value="PROCESSING">Processing</option>
           <option value="SENT">Sent</option>
+          <option value="DELIVERED">Delivered</option>
         </select>
         <select aria-label="Show by type" value={channel} onChange={(event) => { setChannel(event.target.value); setPage(0); }} className="admin-input">
           <option value="ALL">Emails and texts</option>
@@ -242,7 +245,7 @@ export default function NotificationAdmin() {
           <ul className={`divide-y divide-line ${loading ? "opacity-60" : ""}`}>
             {customers.map((group) => {
               const latest = group.messages[0];
-              const sent = group.messages.filter(item => item.status === "SENT").length;
+              const sent = group.messages.filter(item => item.status === "SENT" || item.status === "DELIVERED").length;
               const failed = group.messages.filter(item => item.status === "FAILED").length;
               const waiting = group.messages.length - sent - failed;
               const appointments = new Set(group.messages.map(item => item.appointmentId)).size;
@@ -270,7 +273,7 @@ export default function NotificationAdmin() {
         <AdminDialog drawer size="xl" title={selectedMessage.customerName} description={plural(selectedCustomer.messages.length, "message")} onClose={() => setSelectedCustomerId(null)} bodyClassName="!p-0">
           <AdminListDetail backLabel="All messages" className="min-h-full" list={selectedCustomer.messages.map(item => (
             <AdminListItem key={item.id} current={selectedMessage.id === item.id} onClick={() => setSelectedMessageId(item.id)}>
-              <span className="flex items-center justify-between gap-2"><span className="font-medium">{messageType(item)}</span><StatusBadge status={item.status} /></span>
+              <span className="flex items-center justify-between gap-2"><span className="font-medium">{messageType(item)}</span><StatusBadge status={shownStatus(item)} /></span>
               <span className="mt-1 line-clamp-2 text-soft">{item.subject || item.body}</span>
               <span className="admin-meta mt-1 block">Appointment {item.appointmentId} · {formatServerTime(item.createdAt)}</span>
             </AdminListItem>
@@ -280,14 +283,15 @@ export default function NotificationAdmin() {
                 <h3 className="admin-section-title">{selectedMessage.subject || "Text message"}</h3>
                 <p className="text-soft [overflow-wrap:anywhere]">To {selectedMessage.recipient}</p>
                 <p className="admin-meta mt-1">{selectedMessage.serviceName || "Appointment"} · {formatSalonDateTime(selectedMessage.appointmentDateTime)}</p>
-                <div className="mt-2 flex items-center gap-2"><StatusBadge status={selectedMessage.status} /><span className="admin-meta">{plural(selectedMessage.attempts, "attempt")}</span></div>
+                <div className="mt-2 flex items-center gap-2"><StatusBadge status={shownStatus(selectedMessage)} /><span className="admin-meta">{plural(selectedMessage.attempts, "attempt")}</span></div>
               </div>
               <div className="flex shrink-0 flex-wrap gap-2">
                 {selectedMessage.channel === "EMAIL" && <AdminButton onClick={() => downloadEmailPdf(selectedMessage)}><Download />Save as PDF</AdminButton>}
-                {selectedMessage.status !== "SENT" && <AdminButton variant="primary" loading={retrying === selectedMessage.id} onClick={() => void retry(selectedMessage.id)}>Send again</AdminButton>}
+                {selectedMessage.status !== "SENT" && selectedMessage.status !== "DELIVERED" && <AdminButton variant="primary" loading={retrying === selectedMessage.id} onClick={() => void retry(selectedMessage.id)}>Send again</AdminButton>}
               </div>
             </div>
             {error && <AdminAlert tone="error" className="mt-4">{error}</AdminAlert>}
+            {shownStatus(selectedMessage) === "UNCONFIRMED" && <AdminAlert tone="info" className="mt-4">The phone company has not confirmed that this text arrived.</AdminAlert>}
             {selectedMessage.lastError && <AdminAlert tone="error" className="mt-4">This message was not delivered. {selectedMessage.lastError}</AdminAlert>}
             <div className="mt-5">
               {selectedMessage.channel === "EMAIL"

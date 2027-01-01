@@ -22,6 +22,8 @@ const STATUSES: Record<string, [string, Tone]> = {
   PAYMENT_ISSUE: ["Payment issue", "error"],
   NOTIFICATION_ISSUE: ["Message not delivered", "error"],
   SENT: ["Sent", "success"],
+  DELIVERED: ["Delivered", "success"],
+  UNCONFIRMED: ["Sent, not confirmed", "info"],
   FAILED: ["Failed", "error"],
   PROCESSING: ["Processing", "info"],
 };
