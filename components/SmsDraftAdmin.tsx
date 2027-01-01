@@ -28,6 +28,7 @@ const samples: Record<string, string> = {
   serviceName: "Bohemian Box Braids",
   appointmentDate: "Saturday, November 14, 2026",
   appointmentTime: "9:30 AM CT",
+  appointmentDay: "Saturday, November 14",
   appointmentShortDate: "November 14",
   depositAmount: "$50.00",
   remainingBalance: "$130.00",

@@ -6,6 +6,7 @@ const VARIABLE_LABELS: Record<string, string> = {
   serviceName: "Service name",
   appointmentDate: "Appointment date",
   appointmentTime: "Appointment time",
+  appointmentDay: "Appointment day",
   appointmentShortDate: "Short appointment date",
   depositAmount: "Deposit amount",
   remainingBalance: "Remaining balance",
